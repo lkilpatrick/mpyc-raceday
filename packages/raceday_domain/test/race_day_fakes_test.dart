@@ -1,4 +1,4 @@
-import 'package:raceday_domain/raceday_domain.dart';
+import 'package:raceday_domain/data.dart';
 import 'package:raceday_domain/testing.dart';
 import 'package:test/test.dart';
 

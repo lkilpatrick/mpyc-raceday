@@ -38,5 +38,9 @@ jobs:
         run: flutter test
         working-directory: packages/raceday_ui
 
+      - name: Supabase backend package tests
+        run: dart test
+        working-directory: packages/raceday_backend_supabase
+
       - name: Build web admin
         run: flutter build web --release -t lib/main_web.dart

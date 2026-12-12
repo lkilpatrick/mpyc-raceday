@@ -1,0 +1,129 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:raceday_backend_supabase/raceday_backend_supabase.dart';
+import 'package:raceday_backend_supabase/src/mappers.dart';
+import 'package:raceday_backend_supabase/src/rows.dart';
+import 'package:raceday_domain/data.dart';
+import 'package:supabase/supabase.dart';
+import 'package:test/test.dart';
+
+void main() {
+  group('row helpers', () {
+    test('date and time round trip', () {
+      expect(dateStr(date('2026-06-03')), '2026-06-03');
+      expect(timeMin('18:30:00'), 1110);
+      expect(timeStr(1110), '18:30:00');
+    });
+
+    test('withoutEmptyId drops blank ids only', () {
+      expect(withoutEmptyId({'id': '', 'a': null}), {'a': null});
+      expect(withoutEmptyId({'id': 'x'}), {'id': 'x'});
+    });
+
+    test('numeric columns arrive as strings or numbers', () {
+      expect(dbl('12.50'), 12.5);
+      expect(dbl(3), 3.0);
+      expect(integer('7'), 7);
+    });
+  });
+
+  test('course legs survive a row round trip', () {
+    const course = Course(
+      id: 'c1',
+      clubId: 'club',
+      courseNumber: '12',
+      name: 'Windward',
+      distanceNm: 3.4,
+      finishType: FinishType.clubMark,
+      finishMarkId: 'm9',
+      legs: [
+        CourseLeg(order: 0, markCode: '1', rounding: Rounding.port),
+        CourseLeg(order: 1, markCode: 'X', rounding: Rounding.starboard),
+      ],
+    );
+    final row = courseToRow(course);
+    // jsonb comes back decoded, so go through JSON like PostgREST would.
+    final back = courseFromRow(jsonDecode(jsonEncode(row)) as Row);
+    expect(back.legs.map((l) => '${l.markCode}${l.rounding.name}'), [
+      '1port',
+      'Xstarboard',
+    ]);
+    expect(back.finishType, FinishType.clubMark);
+    expect(back.distanceNm, 3.4);
+  });
+
+  test('race event keeps calendar date and minutes start time', () {
+    final e = RaceEvent(
+      id: '',
+      clubId: 'club',
+      name: 'Wednesday Night',
+      eventDate: DateTime(2026, 6, 3),
+      startTime: 18 * 60 + 25,
+      fleetCourses: const {
+        'PHRF A': FleetCourse(courseId: 'c1', multiplier: 2),
+      },
+    );
+    final row = raceEventToRow(e);
+    expect(row.containsKey('id'), isFalse);
+    expect(row['event_date'], '2026-06-03');
+    expect(row['start_time'], '18:25:00');
+    final back = raceEventFromRow(
+      jsonDecode(jsonEncode({...row, 'id': 'e1'})) as Row,
+    );
+    expect(back.startTime, 1105);
+    expect(back.fleetCourses['PHRF A']?.multiplier, 2);
+  });
+
+  test('finish record score codes map to the Postgres enum', () {
+    for (final code in ScoreCode.values) {
+      final row = finishToRow(
+        FinishRecord(
+          id: 'f',
+          clubId: 'c',
+          eventId: 'e',
+          sailNumber: '1',
+          code: code,
+        ),
+      );
+      expect(row['score_code'], code.name);
+      expect(scoreCodeFrom(row['score_code'] as String), code);
+    }
+  });
+
+  test('check-in save upserts on (event_id, sail_number)', () async {
+    late http.Request seen;
+    final client = SupabaseClient(
+      'http://localhost:54321',
+      'anon',
+      httpClient: MockClient((req) async {
+        seen = req;
+        return http.Response(
+          jsonEncode({'id': 'new-id'}),
+          201,
+          headers: {'content-type': 'application/json'},
+          request: req,
+        );
+      }),
+    );
+    final repo = SupabaseCheckinRepository(client);
+    final id = await repo.saveCheckin(
+      const BoatCheckin(
+        id: '',
+        clubId: 'club',
+        eventId: 'e1',
+        sailNumber: '42',
+      ),
+    );
+    expect(id, 'new-id');
+    expect(seen.method, 'POST');
+    expect(seen.url.path, '/rest/v1/boat_checkins');
+    expect(seen.url.queryParameters['on_conflict'], 'event_id,sail_number');
+    expect(seen.headers['Prefer'], contains('resolution=merge-duplicates'));
+    final body = jsonDecode(seen.body) as Map;
+    expect(body['sail_number'], '42');
+    expect(body.containsKey('id'), isFalse);
+    await client.dispose();
+  });
+}

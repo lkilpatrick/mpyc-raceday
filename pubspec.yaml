@@ -24,6 +24,7 @@ environment:
 workspace:
   - packages/raceday_domain
   - packages/raceday_ui
+  - packages/raceday_backend_supabase
 
 # Dependencies specify other packages that your package needs in order to work.
 # To automatically upgrade your package dependencies to the latest versions
