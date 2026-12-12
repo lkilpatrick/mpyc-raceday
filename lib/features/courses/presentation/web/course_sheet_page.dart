@@ -33,8 +33,12 @@ class _CourseSheetPageState extends ConsumerState<CourseSheetPage> {
     final coursesGrouped = ref.watch(coursesGroupedByWindProvider);
     final allCourses = ref.watch(allCoursesProvider);
 
-    final liveWindDir = weatherAsync.value?.dirDeg.toDouble() ?? 0;
-    final liveWindSpeed = weatherAsync.value?.speedKts ?? 0;
+    final liveWeather = weatherAsync.value;
+    final liveWindDir = liveWeather?.dirDeg.toDouble() ?? 0;
+    final liveWindSpeed = liveWeather?.speedKts ?? 0;
+    // With no live data and no manual override there is no wind direction:
+    // don't treat that as wind from 0° and recommend the Northerly courses.
+    final hasWind = _windOverride != null || liveWeather != null;
     final windDir = _windOverride ?? liveWindDir;
 
     return Column(
@@ -103,9 +107,11 @@ class _CourseSheetPageState extends ConsumerState<CourseSheetPage> {
             liveWindDir: liveWindDir,
             liveWindSpeed: liveWindSpeed,
             isOverride: _windOverride != null,
+            hasWind: hasWind,
             weatherAsync: weatherAsync,
-            recommendedCount:
-                ref.watch(recommendedCoursesProvider(windDir)).length,
+            recommendedCount: hasWind
+                ? ref.watch(recommendedCoursesProvider(windDir)).length
+                : 0,
             onChanged: (v) => setState(() => _windOverride = v),
             onReset: () => setState(() => _windOverride = null),
           ),
@@ -148,6 +154,7 @@ class _CourseSheetPageState extends ConsumerState<CourseSheetPage> {
                               group: g.group,
                               courses: g.courses,
                               windDir: windDir,
+                              hasWind: hasWind,
                             ),
                             const SizedBox(height: 8),
                           ],
@@ -164,6 +171,7 @@ class _CourseSheetPageState extends ConsumerState<CourseSheetPage> {
                               group: g.group,
                               courses: g.courses,
                               windDir: windDir,
+                              hasWind: hasWind,
                             ),
                             const SizedBox(height: 8),
                           ],
@@ -215,6 +223,7 @@ class _WindDirectionBar extends StatelessWidget {
     required this.liveWindDir,
     required this.liveWindSpeed,
     required this.isOverride,
+    required this.hasWind,
     required this.weatherAsync,
     required this.recommendedCount,
     required this.onChanged,
@@ -225,6 +234,7 @@ class _WindDirectionBar extends StatelessWidget {
   final double liveWindDir;
   final double liveWindSpeed;
   final bool isOverride;
+  final bool hasWind;
   final AsyncValue<LiveWeather?> weatherAsync;
   final int recommendedCount;
   final ValueChanged<double> onChanged;
@@ -249,15 +259,24 @@ class _WindDirectionBar extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Transform.rotate(
-            angle: (windDir * math.pi / 180) + math.pi,
-            child: const Icon(Icons.navigation,
-                color: AppColors.primary, size: 20),
-          ),
+          if (hasWind)
+            Transform.rotate(
+              angle: (windDir * math.pi / 180) + math.pi,
+              child: const Icon(Icons.navigation,
+                  color: AppColors.primary, size: 20),
+            )
+          else
+            Icon(Icons.air, color: Colors.grey.shade500, size: 20),
           const SizedBox(width: 8),
           Text(
-            '${_degToCompass(windDir)} ${windDir.toInt()}°',
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+            hasWind
+                ? '${_degToCompass(windDir)} ${windDir.toInt()}°'
+                : 'No wind data',
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              fontSize: 15,
+              color: hasWind ? null : Colors.grey.shade600,
+            ),
           ),
           const SizedBox(width: 8),
           if (isOverride) ...[
@@ -282,7 +301,11 @@ class _WindDirectionBar extends StatelessWidget {
             ),
           ] else
             weatherAsync.when(
-              data: (_) => Container(
+              data: (live) => live == null
+                  ? Text('set wind manually',
+                      style: TextStyle(
+                          fontSize: 9, color: Colors.grey.shade600))
+                  : Container(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                 decoration: BoxDecoration(
@@ -342,11 +365,13 @@ class _WindGroupBlock extends StatelessWidget {
     required this.group,
     required this.courses,
     required this.windDir,
+    this.hasWind = true,
   });
 
   final WindGroup group;
   final List<CourseConfig> courses;
   final double windDir;
+  final bool hasWind;
 
   @override
   Widget build(BuildContext context) {
@@ -443,7 +468,8 @@ class _WindGroupBlock extends StatelessWidget {
           ...sorted.asMap().entries.map((entry) {
             final i = entry.key;
             final course = entry.value;
-            final rec = getCourseRecommendation(course, windDir);
+            final rec =
+                hasWind ? getCourseRecommendation(course, windDir) : '';
             return _CompactCourseRow(
               course: course,
               recommendation: rec,

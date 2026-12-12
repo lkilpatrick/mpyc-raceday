@@ -1,20 +1,32 @@
-// Seed test admin using Firebase Admin SDK directly
-// Usage: node scripts/seed_admin_local.js
+// Seed a test admin into the LOCAL Firebase emulators.
 //
-// Requires GOOGLE_APPLICATION_CREDENTIALS env var pointing to a service account key,
-// or run after: npx firebase-tools login
+// Usage:
+//   export FIRESTORE_EMULATOR_HOST=127.0.0.1:8080
+//   export FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099
+//   export SEED_ADMIN_PASSWORD='<any password for local testing>'
+//   NODE_PATH=functions/node_modules node scripts/seed_admin_local.js
+//
+// This script refuses to run against production. Production admins are
+// created by giving an existing member the web_admin role in the Members
+// page (or in Clubspot); never commit a real password to this repo.
 
 const admin = require("firebase-admin");
 
-// Initialize with project ID — will use Application Default Credentials
-admin.initializeApp({ projectId: "mpyc-raceday" });
+if (!process.env.FIRESTORE_EMULATOR_HOST || !process.env.FIREBASE_AUTH_EMULATOR_HOST) {
+  console.error("Refusing to run: set FIRESTORE_EMULATOR_HOST and FIREBASE_AUTH_EMULATOR_HOST.");
+  process.exit(1);
+}
+const testPassword = process.env.SEED_ADMIN_PASSWORD;
+if (!testPassword || testPassword.length < 8) {
+  console.error("Set SEED_ADMIN_PASSWORD (8+ characters) for the local admin account.");
+  process.exit(1);
+}
+const testEmail = process.env.SEED_ADMIN_EMAIL || "admin@mpyc.org";
 
+admin.initializeApp({ projectId: "mpyc-raceday" });
 const db = admin.firestore();
 
 async function seedAdmin() {
-  const testEmail = "admin@mpyc.org";
-  const testPassword = "RaceDay2024!";
-
   let uid;
   try {
     const existing = await admin.auth().getUserByEmail(testEmail);
@@ -22,25 +34,18 @@ async function seedAdmin() {
     await admin.auth().updateUser(uid, { password: testPassword });
     console.log("Auth user already exists, password updated. UID:", uid);
   } catch (err) {
-    if (err.code === "auth/user-not-found") {
-      const newUser = await admin.auth().createUser({
-        email: testEmail,
-        password: testPassword,
-        displayName: "MPYC Admin",
-      });
-      uid = newUser.uid;
-      console.log("Auth user created. UID:", uid);
-    } else {
-      console.error("Auth error:", err.message);
-      process.exit(1);
-    }
+    if (err.code !== "auth/user-not-found") throw err;
+    const newUser = await admin.auth().createUser({
+      email: testEmail,
+      password: testPassword,
+      displayName: "MPYC Admin",
+    });
+    uid = newUser.uid;
+    console.log("Auth user created. UID:", uid);
   }
 
-  // Set custom claims
   await admin.auth().setCustomUserClaims(uid, { roles: ["web_admin"], memberId: "test-admin" });
-  console.log("Custom claims set.");
 
-  // Create member document
   await db.collection("members").doc("test-admin").set({
     firstName: "MPYC",
     lastName: "Admin",
@@ -60,13 +65,15 @@ async function seedAdmin() {
     isActive: true,
   }, { merge: true });
 
-  console.log("Member document created/updated.");
-  console.log("");
-  console.log("=== Test Admin Credentials ===");
-  console.log("Email:    " + testEmail);
-  console.log("Password: " + testPassword);
-  console.log("==============================");
+  // Firestore rules read roles from /user_roles/{uid}. In production the
+  // syncMyRoles function writes this; the emulator may not run functions.
+  await db.collection("user_roles").doc(uid).set({
+    roles: ["web_admin"],
+    memberId: "test-admin",
+    updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+  });
 
+  console.log(`Local admin ready: ${testEmail} (password from SEED_ADMIN_PASSWORD)`);
   process.exit(0);
 }
 

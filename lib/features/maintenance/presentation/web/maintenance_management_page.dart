@@ -115,6 +115,9 @@ class _MaintenanceManagementPageState
             data: (requests) {
               final filtered = requests.where(_matchesFilter).toList();
               return DataTable2(
+                // Scroll horizontally rather than squeezing 10 columns until
+                // words break mid-word on laptop-width screens.
+                minWidth: 1500,
                 columns: const [
                   DataColumn2(label: Text('ID'), size: ColumnSize.S),
                   DataColumn2(label: Text('Boat')),
@@ -165,9 +168,14 @@ class _MaintenanceManagementPageState
                     }),
                     onTap: () => _openDetail(r.id),
                     cells: [
-                      DataCell(Text(r.id.length > 6
-                          ? r.id.substring(0, 6)
-                          : r.id)),
+                      DataCell(Text(
+                        r.id.startsWith('maint_')
+                            ? r.id.substring(6)
+                            : r.id.length > 6
+                            ? r.id.substring(r.id.length - 6)
+                            : r.id,
+                        style: const TextStyle(fontFamily: 'monospace'),
+                      )),
                       DataCell(Text(r.boatName)),
                       DataCell(Text(r.title)),
                       DataCell(Text(r.category.name)),

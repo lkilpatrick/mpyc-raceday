@@ -7,6 +7,19 @@ class LeaderboardScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Inside the mobile shell this is a tab (the shell supplies the app
+    // bar). Opened on its own via /leaderboard it needs its own app bar and
+    // back button, and a solid background instead of the burgee art.
+    if (Scaffold.maybeOf(context) == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Leaderboard')),
+        body: _buildBody(context),
+      );
+    }
+    return _buildBody(context);
+  }
+
+  Widget _buildBody(BuildContext context) {
     final now = DateTime.now();
     final todayStart = DateTime(now.year, now.month, now.day);
     final todayEnd = todayStart.add(const Duration(days: 1));

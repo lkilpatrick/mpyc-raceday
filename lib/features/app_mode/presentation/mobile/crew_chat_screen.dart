@@ -15,20 +15,10 @@ class CrewChatScreen extends ConsumerStatefulWidget {
 
 class _CrewChatScreenState extends ConsumerState<CrewChatScreen> {
   final _msgController = TextEditingController();
+  // The boat chat is keyed by the member's sail number. Read it from the
+  // provider in build so it still resolves if the profile loads after this
+  // screen opens.
   String? _boatId;
-
-  @override
-  void initState() {
-    super.initState();
-    _resolveBoat();
-  }
-
-  Future<void> _resolveBoat() async {
-    final member = ref.read(currentUserProvider).value;
-    if (member?.sailNumber != null) {
-      setState(() => _boatId = member!.sailNumber);
-    }
-  }
 
   @override
   void dispose() {
@@ -59,12 +49,41 @@ class _CrewChatScreenState extends ConsumerState<CrewChatScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final memberAsync = ref.watch(currentUserProvider);
+    final sail = memberAsync.value?.sailNumber?.trim();
+    _boatId = (sail == null || sail.isEmpty) ? null : sail;
+
     if (_boatId == null) {
       return Scaffold(
         appBar: AppBar(title: const Text('Crew Chat')),
-        body: const Center(
-          child: Text('No boat assigned — chat requires a sail number'),
-        ),
+        body: memberAsync.isLoading
+            ? const Center(child: CircularProgressIndicator())
+            : Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(32),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.forum_outlined,
+                          size: 56, color: Colors.grey.shade400),
+                      const SizedBox(height: 16),
+                      const Text(
+                        'No boat chat yet',
+                        style: TextStyle(
+                            fontSize: 18, fontWeight: FontWeight.w600),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        "Crew Chat is shared by everyone on a boat. You'll "
+                        'see it here once your profile has a boat and sail '
+                        'number. Ask your skipper or a club admin to add it.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: Colors.grey.shade700),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
       );
     }
 

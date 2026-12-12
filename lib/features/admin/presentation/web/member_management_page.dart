@@ -44,11 +44,25 @@ class _MemberManagementPageState extends State<MemberManagementPage> {
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
       stream: stream,
       builder: (context, snapshot) {
-        final members =
-            snapshot.data?.docs
-                .map((doc) => {'id': doc.id, ...doc.data()})
-                .toList() ??
-            <Map<String, dynamic>>[];
+        final docs = snapshot.data?.docs ?? const [];
+        // Hide legacy UID-keyed mirror docs (old sign-ins created a second
+        // copy of each member keyed by their auth UID). migrateUserRoles
+        // deletes them; until it has run, don't list anyone twice.
+        final canonicalUids = <String>{
+          for (final d in docs)
+            if (d.data()['firebaseUid'] is String &&
+                d.id != d.data()['firebaseUid'])
+              d.data()['firebaseUid'] as String,
+        };
+        final members = docs
+            .where((doc) {
+              final uid = doc.data()['firebaseUid'];
+              final isMirror =
+                  doc.data()['isUidMirror'] == true || doc.id == uid;
+              return !(isMirror && canonicalUids.contains(uid));
+            })
+            .map((doc) => {'id': doc.id, ...doc.data()})
+            .toList();
 
         final filtered =
             members.where((member) {
