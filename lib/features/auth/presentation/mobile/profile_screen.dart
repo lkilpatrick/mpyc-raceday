@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mpyc_raceday/core/theme.dart';
+import 'package:mpyc_raceday/features/app_mode/application/mode_access.dart';
 import 'package:mpyc_raceday/features/app_mode/data/app_mode.dart';
 import 'package:mpyc_raceday/features/auth/data/auth_providers.dart';
 import 'package:mpyc_raceday/features/auth/data/models/member.dart';
@@ -287,7 +288,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 class _AppModeCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final mode = ref.watch(appModeProvider).value ?? currentAppMode();
+    final mode = ref.watch(effectiveAppModeProvider);
+    final allowed = ref.watch(allowedAppModesProvider) ?? {mode};
+    final modes = AppMode.values.where(allowed.contains).toList();
 
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -343,7 +346,7 @@ class _AppModeCard extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
             child: Row(
-              children: AppMode.values.map((m) {
+              children: modes.map((m) {
                 final isActive = m == mode;
                 return Expanded(
                   child: Padding(

@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../application/mode_access.dart';
 import '../../data/app_mode.dart';
 
 class ModeSwitcherScreen extends ConsumerWidget {
@@ -9,7 +12,12 @@ class ModeSwitcherScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final currentMode = ref.watch(appModeProvider).value ?? currentAppMode();
+    final currentMode = ref.watch(effectiveAppModeProvider);
+    final allowed = ref.watch(allowedAppModesProvider);
+    final modes = AppMode.values
+        .where((m) => allowed == null ? m == currentMode : allowed.contains(m))
+        .toList();
+    final viewerHidden = allowed != null && !allowed.contains(viewerMode);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Switch Mode')),
@@ -22,11 +30,21 @@ class ModeSwitcherScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            'The app will adapt its navigation and features to match your role.',
+            'You can use the modes you are assigned to. Everyone can use the '
+            'race viewer, which shows races with a '
+            '${viewerDelay.inMinutes}-minute delay.',
             style: Theme.of(context).textTheme.bodySmall,
           ),
+          if (viewerHidden) ...[
+            const SizedBox(height: 8),
+            Text(
+              'The race viewer is off for skippers and crew while a race is '
+              'running (RRS 41, outside help).',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
           const SizedBox(height: 16),
-          ...AppMode.values.map((mode) {
+          ...modes.map((mode) {
             final selected = mode == currentMode;
             return Card(
               color: selected ? mode.color.withValues(alpha: 0.1) : null,
@@ -38,14 +56,8 @@ class ModeSwitcherScreen extends ConsumerWidget {
               ),
               child: InkWell(
                 onTap: () {
-                  setAppMode(ref, mode);
-                  final homeRoute = switch (mode) {
-                    AppMode.raceCommittee => '/rc-home',
-                    AppMode.skipper => '/skipper-home',
-                    AppMode.crew => '/crew-home',
-                    AppMode.onshore => '/onshore-home',
-                  };
-                  context.go(homeRoute);
+                  unawaited(setAppMode(ref, mode));
+                  context.go(homeRouteFor(mode));
                 },
                 borderRadius: BorderRadius.circular(12),
                 child: Padding(

@@ -6,6 +6,8 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:mpyc_raceday/core/map_config.dart';
+import 'package:mpyc_raceday/features/app_mode/application/mode_access.dart';
+import 'package:mpyc_raceday/features/race_mode/presentation/race_replay_viewer.dart';
 
 import '../../../weather/data/models/live_weather.dart';
 import '../../../weather/presentation/live_weather_providers.dart';
@@ -813,17 +815,73 @@ class _LeaderboardCard extends StatelessWidget {
 }
 
 // ═══════════════════════════════════════════════════════════════════
+// 4b) DELAYED RACE MAP (race viewer)
+// ═══════════════════════════════════════════════════════════════════
+
+class _DelayedMapCard extends StatelessWidget {
+  const _DelayedMapCard({required this.eventId});
+  final String? eventId;
+
+  @override
+  Widget build(BuildContext context) {
+    final id = eventId;
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
+            child: Row(
+              children: [
+                const Icon(Icons.map, color: Colors.blue, size: 20),
+                const SizedBox(width: 6),
+                const Text(
+                  'Race Map',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                ),
+                const Spacer(),
+                Text(
+                  '${viewerDelay.inMinutes} min delay',
+                  style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+                ),
+              ],
+            ),
+          ),
+          SizedBox(
+            height: 300,
+            child: id == null
+                ? const Center(child: Text('No race today'))
+                : RaceReplayViewer(
+                    eventId: id,
+                    embedded: true,
+                    delayDuration: viewerDelay,
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════
 // 4) LIVE RACE MAP CARD
 // ═══════════════════════════════════════════════════════════════════
 
-class _LiveMapCard extends StatelessWidget {
+class _LiveMapCard extends ConsumerWidget {
   const _LiveMapCard({required this.mapController});
   final MapController mapController;
 
   static const _mpycCenter = LatLng(36.6022, -121.8899);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // The race viewer shows positions with a delay; only race committee on
+    // duty, RC chairs and admins see them in real time.
+    if (!ref.watch(seesRealTimePositionsProvider)) {
+      final races = ref.watch(todaysRacesProvider).value ?? const [];
+      return _DelayedMapCard(eventId: races.firstOrNull?.eventId);
+    }
     return Card(
       clipBehavior: Clip.antiAlias,
       child: Column(
