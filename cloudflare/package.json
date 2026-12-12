@@ -1,0 +1,14 @@
+{
+  "name": "mpyc-raceday-worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:web": "cd .. && flutter build web --release --no-web-resources-cdn --dart-define=CARTO_BASEMAPS_API_KEY=\"$CARTO_BASEMAPS_API_KEY\"",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "node --test test/*.test.js"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}
