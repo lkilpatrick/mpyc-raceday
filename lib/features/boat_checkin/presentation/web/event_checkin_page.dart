@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:mpyc_raceday/features/crew_assignment/domain/crew_assignment_repository.dart';
+import 'package:mpyc_raceday/features/crew_assignment/presentation/crew_assignment_providers.dart';
 
 import '../../data/models/boat_checkin.dart';
 import '../boat_checkin_providers.dart';
-import 'package:mpyc_raceday/features/crew_assignment/domain/crew_assignment_repository.dart';
-import 'package:mpyc_raceday/features/crew_assignment/presentation/crew_assignment_providers.dart';
 
 class EventCheckinPage extends ConsumerStatefulWidget {
   const EventCheckinPage({super.key});
