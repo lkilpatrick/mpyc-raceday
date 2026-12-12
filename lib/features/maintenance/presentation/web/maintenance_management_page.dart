@@ -1,9 +1,9 @@
 import 'package:data_table_2/data_table_2.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/current_user.dart';
 import '../../data/models/maintenance_request.dart';
 import '../maintenance_providers.dart';
 import 'maintenance_detail_panel.dart';
@@ -313,7 +313,7 @@ class _MaintenanceManagementPageState
                   description: descCtrl.text.trim(),
                   priority: priority,
                   reportedBy:
-                      FirebaseAuth.instance.currentUser?.displayName ?? 'Admin',
+                      currentUserName(fallback: 'Admin'),
                   reportedAt: DateTime.now(),
                   status: MaintenanceStatus.reported,
                   photos: const [],

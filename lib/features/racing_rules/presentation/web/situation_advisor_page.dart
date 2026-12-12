@@ -1,7 +1,7 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/current_user.dart';
 import '../../../../shared/utils/web_utils.dart';
 import '../../../incidents/data/models/race_incident.dart';
 import '../../../incidents/data/services/protest_form_generator.dart';
@@ -1164,7 +1164,7 @@ class _AdvisorProtestBridgeState extends ConsumerState<_AdvisorProtestBridge> {
       raceNumber: _raceNumber,
       reportedAt: now,
       reportedBy:
-          FirebaseAuth.instance.currentUser?.displayName ?? 'Admin',
+          currentUserName(fallback: 'Admin'),
       incidentTime: now,
       description: _descCtrl.text.trim(),
       locationOnCourse: _location,

@@ -1,10 +1,9 @@
-import 'dart:io';
 
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../../core/club_files.dart';
 import '../../../boat_checkin/data/models/boat_checkin.dart';
 import '../../../boat_checkin/presentation/boat_checkin_providers.dart';
 import '../../data/models/race_incident.dart';
@@ -277,10 +276,12 @@ class _QuickIncidentScreenState extends ConsumerState<QuickIncidentScreen> {
       final file = await picker.pickImage(source: source, imageQuality: 70);
       if (file == null) return;
 
-      final ref = FirebaseStorage.instance
-          .ref('incidents/${DateTime.now().millisecondsSinceEpoch}_${file.name}');
-      await ref.putFile(File(file.path));
-      final url = await ref.getDownloadURL();
+      final url = await uploadClubFile(
+        ref,
+        folder: 'incidents',
+        name: file.name,
+        bytes: await file.readAsBytes(),
+      );
       setState(() => _attachmentUrls.add(url));
     } catch (e) {
       if (mounted) {

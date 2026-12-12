@@ -1,11 +1,11 @@
 import 'dart:typed_data';
 
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../../core/current_user.dart';
 import '../../data/models/maintenance_request.dart';
 import '../maintenance_providers.dart';
 
@@ -220,7 +220,7 @@ class _MaintenanceQuickReportScreenState
 
     setState(() => _submitting = true);
     final repo = ref.read(maintenanceRepositoryProvider);
-    final userId = FirebaseAuth.instance.currentUser?.uid ?? '';
+    final userId = currentUserId();
 
     final request = MaintenanceRequest(
       id: '',

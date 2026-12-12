@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../shared/utils/web_utils.dart';
+import '../../../../shared/widgets/stored_image.dart';
 import '../../data/models/race_incident.dart';
 import '../../data/services/protest_form_generator.dart';
 import '../incidents_providers.dart';
@@ -241,7 +242,7 @@ class _IncidentDetailPanelState extends ConsumerState<IncidentDetailPanel> {
                 padding: const EdgeInsets.only(right: 6),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(6),
-                  child: Image.network(
+                  child: StoredImage(
                     incident.attachments[i],
                     width: 80, height: 80, fit: BoxFit.cover,
                     errorBuilder: (context, error, stackTrace) => Container(

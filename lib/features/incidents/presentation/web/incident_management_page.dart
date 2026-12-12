@@ -1,7 +1,7 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 
 import '../../../boat_checkin/data/models/boat.dart';
 import '../../../boat_checkin/presentation/boat_checkin_providers.dart';
@@ -921,7 +921,7 @@ class _ReportIncidentDialogState extends State<_ReportIncidentDialog> {
       eventName: _selectedEvent?.name ?? '',
       raceNumber: _raceNumber,
       reportedAt: now,
-      reportedBy: FirebaseAuth.instance.currentUser?.displayName ?? 'Admin',
+      reportedBy: Supabase.instance.client.auth.currentUser?.id ?? '',
       incidentTime: now,
       description: _descCtrl.text.trim(),
       locationOnCourse: _mapLocationToEnum(_locationChoice),

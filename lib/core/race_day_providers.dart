@@ -203,7 +203,7 @@ final nextEventProvider = StreamProvider.autoDispose<RaceEvent?>((ref) {
 });
 
 /// The next [3] events from now on.
-final upcomingEventsProvider = StreamProvider.autoDispose<List<RaceEvent>>((
+final nextEventsProvider = StreamProvider.autoDispose<List<RaceEvent>>((
   ref,
 ) {
   final now = DateTime.now();

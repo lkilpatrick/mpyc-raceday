@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../shared/widgets/stored_image.dart';
 import '../../data/models/maintenance_request.dart';
 import '../maintenance_providers.dart';
 
@@ -96,7 +97,7 @@ class _MaintenanceDetailPanelState
                         onTap: () => _showLightbox(context, request.photos, i),
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(8),
-                          child: Image.network(
+                          child: StoredImage(
                             request.photos[i],
                             width: 120,
                             height: 120,
@@ -227,7 +228,7 @@ class _MaintenanceDetailPanelState
                             if (c.photoUrl != null)
                               Padding(
                                 padding: const EdgeInsets.only(top: 6),
-                                child: Image.network(c.photoUrl!,
+                                child: StoredImage(c.photoUrl!,
                                     height: 80, fit: BoxFit.cover),
                               ),
                           ],
@@ -287,7 +288,7 @@ class _MaintenanceDetailPanelState
           child: PageView.builder(
             controller: PageController(initialPage: initialIndex),
             itemCount: photos.length,
-            itemBuilder: (_, i) => Image.network(photos[i], fit: BoxFit.contain),
+            itemBuilder: (_, i) => StoredImage(photos[i], fit: BoxFit.contain),
           ),
         ),
       ),

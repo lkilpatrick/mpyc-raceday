@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../shared/widgets/stored_image.dart';
 import '../../data/models/checklist.dart';
 import '../checklist_providers.dart';
 
@@ -364,7 +365,7 @@ class _ChecklistItemTileState extends ConsumerState<_ChecklistItemTile> {
                 padding: const EdgeInsets.fromLTRB(60, 0, 12, 8),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(8),
-                  child: Image.network(
+                  child: StoredImage(
                     completed!.photoUrl!,
                     height: 80,
                     width: 80,

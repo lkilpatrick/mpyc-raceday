@@ -1,11 +1,12 @@
 import 'dart:typed_data';
 
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/current_user.dart';
+import '../../../../shared/widgets/stored_image.dart';
 import '../../data/models/maintenance_request.dart';
 import '../maintenance_providers.dart';
 
@@ -103,7 +104,7 @@ class _MaintenanceDetailScreenState
                     onPageChanged: (i) => setState(() => _photoPage = i),
                     itemBuilder: (_, i) => ClipRRect(
                       borderRadius: BorderRadius.circular(12),
-                      child: Image.network(
+                      child: StoredImage(
                         request.photos[i],
                         fit: BoxFit.cover,
                         errorBuilder: (context, error, stackTrace) =>
@@ -183,7 +184,7 @@ class _MaintenanceDetailScreenState
                               padding: const EdgeInsets.only(top: 6),
                               child: ClipRRect(
                                 borderRadius: BorderRadius.circular(8),
-                                child: Image.network(
+                                child: StoredImage(
                                   c.photoUrl!,
                                   height: 100,
                                   fit: BoxFit.cover,
@@ -264,7 +265,7 @@ class _MaintenanceDetailScreenState
   Future<void> _addComment(MaintenanceRequest request) async {
     final text = _commentController.text.trim();
     if (text.isEmpty) return;
-    final userId = FirebaseAuth.instance.currentUser?.uid ?? '';
+    final userId = currentUserId();
     await ref.read(maintenanceRepositoryProvider).addComment(
           request.id,
           MaintenanceComment(
@@ -292,7 +293,7 @@ class _MaintenanceDetailScreenState
       imageBytes: Uint8List.fromList(bytes),
       fileName: 'comment_${DateTime.now().millisecondsSinceEpoch}.jpg',
     );
-    final userId = FirebaseAuth.instance.currentUser?.uid ?? '';
+    final userId = currentUserId();
     await repo.addComment(
       request.id,
       MaintenanceComment(

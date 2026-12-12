@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../shared/widgets/stored_image.dart';
 import '../../data/models/maintenance_request.dart';
 import '../maintenance_providers.dart';
 
@@ -153,7 +154,7 @@ class _RequestCard extends StatelessWidget {
               if (request.photos.isNotEmpty)
                 ClipRRect(
                   borderRadius: BorderRadius.circular(8),
-                  child: Image.network(
+                  child: StoredImage(
                     request.photos.first,
                     width: 56,
                     height: 56,

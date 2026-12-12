@@ -1,6 +1,6 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/current_user.dart';
 import '../data/crew_assignment_repository_impl.dart';
 import '../domain/crew_assignment_repository.dart';
 
@@ -11,7 +11,7 @@ final crewAssignmentRepositoryProvider = Provider<CrewAssignmentRepository>((
 });
 
 final currentUserIdProvider = Provider<String>((ref) {
-  return FirebaseAuth.instance.currentUser?.uid ?? '';
+  return currentUserId();
 });
 
 final upcomingEventsProvider = StreamProvider<List<RaceEvent>>((ref) {

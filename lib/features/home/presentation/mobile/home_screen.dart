@@ -817,7 +817,7 @@ class _UpcomingRacesCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final docs = ref.watch(upcomingEventsProvider).value ?? const <d.RaceEvent>[];
+    final docs = ref.watch(nextEventsProvider).value ?? const <d.RaceEvent>[];
     return Builder(
       builder: (context) {
         if (docs.isEmpty) return const SizedBox.shrink();

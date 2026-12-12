@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../shared/widgets/stored_image.dart';
 import '../../data/models/checklist.dart';
 import '../checklist_providers.dart';
 
@@ -151,7 +152,7 @@ class _CompletionDetail extends StatelessWidget {
                         padding: const EdgeInsets.only(top: 4),
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(8),
-                          child: Image.network(
+                          child: StoredImage(
                             completed!.photoUrl!,
                             height: 60,
                             width: 60,

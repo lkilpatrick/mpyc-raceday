@@ -1,10 +1,10 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/current_user.dart';
 import '../../../incidents/data/models/race_incident.dart';
 import '../../../incidents/presentation/incidents_providers.dart';
 import '../../data/racing_rules_service.dart';
@@ -487,7 +487,7 @@ class _SituationAdvisorScreenState
 
     if (confirmed != true || !mounted) return;
 
-    final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+    final uid = currentUserId();
     final gpsNote = position != null
         ? 'GPS: ${position.latitude.toStringAsFixed(5)}, ${position.longitude.toStringAsFixed(5)}'
         : '';

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../shared/widgets/stored_image.dart';
 import '../../data/models/checklist.dart';
 import '../checklist_providers.dart';
 
@@ -235,7 +236,7 @@ class _CompletionDetailView extends StatelessWidget {
                           if (completed?.photoUrl != null)
                             Padding(
                               padding: const EdgeInsets.only(top: 4),
-                              child: Image.network(
+                              child: StoredImage(
                                 completed!.photoUrl!,
                                 height: 80,
                                 width: 80,

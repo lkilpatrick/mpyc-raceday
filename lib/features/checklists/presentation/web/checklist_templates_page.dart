@@ -1,8 +1,8 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/current_user.dart';
 import '../../data/models/checklist.dart';
 import '../checklist_providers.dart';
 
@@ -127,7 +127,7 @@ class _ChecklistTemplatesPageState
       type: ChecklistType.custom,
       items: const [],
       version: 0,
-      lastModifiedBy: FirebaseAuth.instance.currentUser?.uid ?? '',
+      lastModifiedBy: currentUserId(),
       lastModifiedAt: now,
       isActive: true,
     );
@@ -142,7 +142,7 @@ class _ChecklistTemplatesPageState
       type: t.type,
       items: t.items,
       version: 1,
-      lastModifiedBy: FirebaseAuth.instance.currentUser?.uid ?? '',
+      lastModifiedBy: currentUserId(),
       lastModifiedAt: now,
       isActive: true,
     );
@@ -452,7 +452,7 @@ class _TemplateEditorState extends ConsumerState<_TemplateEditor> {
       type: _type,
       items: _items,
       version: widget.checklist.version + 1,
-      lastModifiedBy: FirebaseAuth.instance.currentUser?.uid ?? '',
+      lastModifiedBy: currentUserId(),
       lastModifiedAt: DateTime.now(),
     );
     await ref.read(checklistsRepositoryProvider).saveTemplate(updated);

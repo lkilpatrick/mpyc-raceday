@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../shared/widgets/stored_image.dart';
 import '../../data/models/race_incident.dart';
 import '../incidents_providers.dart';
 
@@ -183,7 +184,7 @@ class _IncidentDetailScreenState extends ConsumerState<IncidentDetailScreen> {
                 padding: const EdgeInsets.only(right: 8),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(8),
-                  child: Image.network(
+                  child: StoredImage(
                     incident.attachments[i],
                     width: 100,
                     height: 100,

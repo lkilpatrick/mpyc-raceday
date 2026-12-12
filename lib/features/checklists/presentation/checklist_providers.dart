@@ -1,12 +1,27 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../data/checklists_repository_impl.dart';
+import '../../../core/backend_providers.dart' as backend;
+import '../../../core/club_files.dart';
+import '../../../core/current_user.dart';
+import '../data/checklists_repository_domain.dart';
 import '../data/models/checklist.dart';
 import '../domain/checklists_repository.dart';
 
 final checklistsRepositoryProvider = Provider<ChecklistsRepository>((ref) {
-  return ChecklistsRepositoryImpl();
+  final club = ref.watch(backend.currentClubProvider).value;
+  if (club == null) throw StateError('Sign in to a club to see checklists');
+  final storage = ref.watch(backend.fileStorageProvider);
+  return DomainChecklistsRepository(
+    clubId: club.id,
+    repo: ref.watch(backend.checklistRepositoryProvider),
+    upload: (folder, name, bytes) => uploadClubFileWith(
+      storage,
+      club.id,
+      folder: folder,
+      name: name,
+      bytes: bytes,
+    ),
+  );
 });
 
 final checklistTemplatesProvider = StreamProvider<List<Checklist>>((ref) {
@@ -25,7 +40,7 @@ final completionProvider =
 
 final completionHistoryProvider =
     StreamProvider<List<ChecklistCompletion>>((ref) {
-  final userId = FirebaseAuth.instance.currentUser?.uid;
+  final userId = (currentUserId().isEmpty ? null : currentUserId());
   return ref.watch(checklistsRepositoryProvider).watchCompletionHistory(
         userId: userId,
       );

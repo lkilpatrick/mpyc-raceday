@@ -1,5 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import '../../core/current_user.dart';
 
 /// Service to create a demo race event with sample boats and check-ins
 /// for testing features without affecting real data or sending notifications.
@@ -50,7 +50,7 @@ class DemoModeService {
     final existing = await getTodaysDemoEventId();
     if (existing != null) return existing;
 
-    final uid = FirebaseAuth.instance.currentUser?.uid ?? 'demo';
+    final uid = (currentUserId().isEmpty ? 'demo' : currentUserId());
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day, 10, 0); // 10 AM
 
@@ -178,7 +178,7 @@ class DemoModeService {
     }
 
     // Re-create sample check-ins
-    final uid = FirebaseAuth.instance.currentUser?.uid ?? 'demo';
+    final uid = (currentUserId().isEmpty ? 'demo' : currentUserId());
     final now = DateTime.now();
     final checkinBatch = _fs.batch();
     for (var i = 0; i < 6 && i < _sampleBoats.length; i++) {

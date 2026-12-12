@@ -1,9 +1,9 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/current_user.dart';
 import '../../data/models/checklist.dart';
 import '../checklist_providers.dart';
 
@@ -165,7 +165,7 @@ class _TemplateCard extends ConsumerWidget {
   }
 
   Future<void> _startChecklist(BuildContext context, WidgetRef ref) async {
-    final userId = FirebaseAuth.instance.currentUser?.uid ?? '';
+    final userId = currentUserId();
     final repo = ref.read(checklistsRepositoryProvider);
     final completion = await repo.startChecklist(
       checklistId: template.id,
