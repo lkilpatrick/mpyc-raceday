@@ -1,13 +1,13 @@
-import 'dart:async';
-
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/app_config.dart';
 import '../../../demo/demo_mode_service.dart';
+import '../../../rc_race/presentation/rc_race_providers.dart';
+import 'rc_session_header.dart';
 
 /// RC Timing hub — shows today's event, start sequence, finish recording,
 /// check-in management, and scoring all in one place.
@@ -19,24 +19,7 @@ class RcTimingScreen extends ConsumerStatefulWidget {
 }
 
 class _RcTimingScreenState extends ConsumerState<RcTimingScreen> {
-  String? _eventId;
-  String _eventName = '';
-  String _status = '';
   bool _creatingDemo = false;
-
-  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _eventSub;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadTodaysEvent();
-  }
-
-  @override
-  void dispose() {
-    _eventSub?.cancel();
-    super.dispose();
-  }
 
   Future<void> _createDemoRace() async {
     setState(() => _creatingDemo = true);
@@ -46,72 +29,53 @@ class _RcTimingScreenState extends ConsumerState<RcTimingScreen> {
     if (mounted) setState(() => _creatingDemo = false);
   }
 
-  /// Listens to today's race event so the status badge stays current as the
-  /// race moves through the guided flow (it used to load once).
-  void _loadTodaysEvent() {
-    final now = DateTime.now();
-    final todayStart = DateTime(now.year, now.month, now.day);
-    final todayEnd = todayStart.add(const Duration(days: 1));
-    _eventSub?.cancel();
-    _eventSub = FirebaseFirestore.instance
-        .collection('race_events')
-        .where('date', isGreaterThanOrEqualTo: Timestamp.fromDate(todayStart))
-        .where('date', isLessThan: Timestamp.fromDate(todayEnd))
-        .limit(1)
-        .snapshots()
-        .listen((snap) {
-      if (!mounted) return;
-      if (snap.docs.isEmpty) {
-        setState(() => _eventId = null);
-        return;
-      }
-      final d = snap.docs.first.data();
-      setState(() {
-        _eventId = snap.docs.first.id;
-        _eventName = d['name'] as String? ?? 'Race Day';
-        _status = d['status'] as String? ?? 'setup';
-      });
-    }, onError: (_) {});
-  }
-
   @override
   Widget build(BuildContext context) {
-    if (_eventId == null) {
+    final today = ref.watch(todaysSessionProvider);
+    if (today.isLoading || today.hasError) {
+      return RcSessionFeedback(failed: today.hasError);
+    }
+    final session = today.value;
+    final eventId = session?.id;
+    if (eventId == null) {
       return Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(Icons.event_busy, size: 64, color: Colors.grey.shade300),
             const SizedBox(height: 12),
-            const Text('No race event today',
-                style: TextStyle(fontSize: 16, color: Colors.grey)),
-            const SizedBox(height: 16),
-            FilledButton.icon(
-              onPressed: _creatingDemo ? null : _createDemoRace,
-              icon: _creatingDemo
-                  ? const SizedBox(
-                      width: 18, height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Icon(Icons.science),
-              label: Text(_creatingDemo ? 'Creating...' : 'Create Demo Race'),
-              style: FilledButton.styleFrom(
-                backgroundColor: Colors.amber.shade700,
-              ),
+            const Text(
+              'No race event today',
+              style: TextStyle(fontSize: 16, color: Colors.grey),
             ),
-            const SizedBox(height: 4),
-            const Text('Creates a test event with sample boats',
-                style: TextStyle(fontSize: 11, color: Colors.grey)),
+            const SizedBox(height: 16),
+            if (!AppConfig.useSupabase) ...[
+              FilledButton.icon(
+                onPressed: _creatingDemo ? null : _createDemoRace,
+                icon: _creatingDemo
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.science),
+                label: Text(_creatingDemo ? 'Creating...' : 'Create Demo Race'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.amber.shade700,
+                ),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Creates a test event with sample boats',
+                style: TextStyle(fontSize: 11, color: Colors.grey),
+              ),
+            ],
           ],
         ),
       );
     }
 
-    final (statusLabel, statusColor) = switch (_status) {
-      'setup' => ('Setup', Colors.orange),
-      'racing' => ('Racing', Colors.green),
-      'complete' => ('Complete', Colors.blue),
-      _ => ('—', Colors.grey),
-    };
+    final (statusLabel, statusColor) = rcStatus(session?.status);
 
     return ListView(
       padding: const EdgeInsets.all(12),
@@ -129,27 +93,40 @@ class _RcTimingScreenState extends ConsumerState<RcTimingScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(_eventName,
-                          style: const TextStyle(
-                              fontSize: 18, fontWeight: FontWeight.bold)),
-                      Text(DateFormat.yMMMd().format(DateTime.now()),
-                          style: const TextStyle(
-                              fontSize: 12, color: Colors.grey)),
+                      Text(
+                        session?.name ?? 'Race Day',
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      Text(
+                        DateFormat.yMMMd().format(DateTime.now()),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Colors.grey,
+                        ),
+                      ),
                     ],
                   ),
                 ),
                 Container(
                   padding: const EdgeInsets.symmetric(
-                      horizontal: 10, vertical: 4),
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: statusColor,
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Text(statusLabel,
-                      style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold)),
+                  child: Text(
+                    statusLabel,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -161,7 +138,7 @@ class _RcTimingScreenState extends ConsumerState<RcTimingScreen> {
         Card(
           color: Colors.indigo.shade50,
           child: InkWell(
-            onTap: () => context.push('/rc-race/$_eventId'),
+            onTap: () => context.push('/rc-race/$eventId'),
             borderRadius: BorderRadius.circular(12),
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -173,18 +150,25 @@ class _RcTimingScreenState extends ConsumerState<RcTimingScreen> {
                       color: Colors.indigo.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Icon(Icons.flag, color: Colors.indigo, size: 28),
+                    child: const Icon(
+                      Icons.flag,
+                      color: Colors.indigo,
+                      size: 28,
+                    ),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Run Race',
-                            style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 18,
-                                color: Colors.indigo.shade800)),
+                        Text(
+                          'Run Race',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 18,
+                            color: Colors.indigo.shade800,
+                          ),
+                        ),
                         const Text(
                           'Guided flow: Course → Check-In → Start → Score → Review',
                           style: TextStyle(fontSize: 12, color: Colors.grey),
@@ -192,8 +176,11 @@ class _RcTimingScreenState extends ConsumerState<RcTimingScreen> {
                       ],
                     ),
                   ),
-                  const Icon(Icons.arrow_forward_ios,
-                      color: Colors.indigo, size: 18),
+                  const Icon(
+                    Icons.arrow_forward_ios,
+                    color: Colors.indigo,
+                    size: 18,
+                  ),
                 ],
               ),
             ),
@@ -207,7 +194,7 @@ class _RcTimingScreenState extends ConsumerState<RcTimingScreen> {
           label: 'Select Course',
           subtitle: 'Choose and broadcast course to fleet',
           color: Colors.blue,
-          onTap: () => context.push('/courses/select/$_eventId'),
+          onTap: () => context.push('/courses/select/$eventId'),
         ),
         const SizedBox(height: 8),
         _RcActionCard(
@@ -215,7 +202,7 @@ class _RcTimingScreenState extends ConsumerState<RcTimingScreen> {
           label: 'Start Sequence',
           subtitle: 'Horn detection & countdown timer',
           color: Colors.green,
-          onTap: () => context.push('/timing/start/$_eventId'),
+          onTap: () => context.push('/timing/start/$eventId'),
         ),
         const SizedBox(height: 8),
         _RcActionCard(
@@ -223,7 +210,7 @@ class _RcTimingScreenState extends ConsumerState<RcTimingScreen> {
           label: 'Record Finishes',
           subtitle: 'Tap to record each boat crossing the line',
           color: Colors.orange,
-          onTap: () => context.push('/timing/$_eventId'),
+          onTap: () => context.push('/timing/$eventId'),
         ),
         const SizedBox(height: 8),
         _RcActionCard(
@@ -231,7 +218,7 @@ class _RcTimingScreenState extends ConsumerState<RcTimingScreen> {
           label: 'Race Check-In',
           subtitle: 'Manage boat check-ins & souls on board',
           color: Colors.teal,
-          onTap: () => context.push('/checkin/$_eventId'),
+          onTap: () => context.push('/checkin/$eventId'),
         ),
         const SizedBox(height: 8),
         _RcActionCard(
@@ -247,7 +234,7 @@ class _RcTimingScreenState extends ConsumerState<RcTimingScreen> {
           label: 'Fleet Broadcast',
           subtitle: 'Send course/status notifications to fleet',
           color: Colors.red,
-          onTap: () => context.push('/courses/broadcast/$_eventId'),
+          onTap: () => context.push('/courses/broadcast/$eventId'),
         ),
         const SizedBox(height: 8),
         _RcActionCard(
@@ -255,7 +242,7 @@ class _RcTimingScreenState extends ConsumerState<RcTimingScreen> {
           label: 'Incidents',
           subtitle: 'View and manage race incidents',
           color: Colors.amber,
-          onTap: () => context.push('/incidents/$_eventId'),
+          onTap: () => context.push('/incidents/$eventId'),
         ),
         const SizedBox(height: 8),
         _RcActionCard(
@@ -308,12 +295,17 @@ class _RcActionCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(label,
-                        style: const TextStyle(
-                            fontWeight: FontWeight.bold, fontSize: 15)),
-                    Text(subtitle,
-                        style: const TextStyle(
-                            fontSize: 12, color: Colors.grey)),
+                    Text(
+                      label,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                      ),
+                    ),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(fontSize: 12, color: Colors.grey),
+                    ),
                   ],
                 ),
               ),

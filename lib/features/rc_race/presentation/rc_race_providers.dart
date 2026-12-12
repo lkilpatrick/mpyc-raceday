@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/app_config.dart';
@@ -17,7 +19,21 @@ final rcRaceRepositoryProvider = Provider<RcRaceRepository>((ref) {
   );
 });
 
-final todaysSessionProvider = StreamProvider<RaceSession?>((ref) {
+final todaysSessionProvider = StreamProvider.autoDispose<RaceSession?>((ref) {
+  // Both repositories capture the local date when the stream is created.
+  final now = DateTime.now();
+  final tomorrow = DateTime(now.year, now.month, now.day + 1);
+  final rollover = Timer(tomorrow.difference(now), () => ref.invalidateSelf());
+  ref.onDispose(rollover.cancel);
+  if (AppConfig.useSupabase) {
+    final club = ref.watch(currentClubProvider);
+    if (club.isLoading) return const Stream.empty();
+    if (club.hasError || club.value == null) {
+      return Stream.error(
+        club.error ?? StateError('Sign in to a club to run races'),
+      );
+    }
+  }
   return ref.watch(rcRaceRepositoryProvider).watchTodaysSession();
 });
 

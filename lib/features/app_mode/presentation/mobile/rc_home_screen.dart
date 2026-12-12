@@ -1,6 +1,3 @@
-import 'dart:async';
-
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,7 +6,11 @@ import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:mpyc_raceday/core/map_config.dart';
 
+import '../../../../core/app_config.dart';
 import '../../../demo/demo_mode_service.dart';
+import '../../../rc_race/presentation/rc_live_providers.dart';
+import '../../../rc_race/presentation/rc_race_providers.dart';
+import 'rc_session_header.dart';
 
 /// RC-specific home screen — focused on Race Control, Fleet Broadcast, and Live Map.
 class RcHomeScreen extends ConsumerStatefulWidget {
@@ -20,67 +21,14 @@ class RcHomeScreen extends ConsumerStatefulWidget {
 }
 
 class _RcHomeScreenState extends ConsumerState<RcHomeScreen> {
-  String? _eventId;
-  String _eventName = '';
-  String _status = '';
-  bool _isDemo = false;
-
-  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _eventSub;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadTodaysEvent();
-  }
-
-  @override
-  void dispose() {
-    _eventSub?.cancel();
-    super.dispose();
-  }
-
-  /// Listens to today's race event so the card picks up demo races created
-  /// and status changes made elsewhere (it used to load once in initState).
-  void _loadTodaysEvent() {
-    final now = DateTime.now();
-    final todayStart = DateTime(now.year, now.month, now.day);
-    final todayEnd = todayStart.add(const Duration(days: 1));
-    _eventSub?.cancel();
-    _eventSub = FirebaseFirestore.instance
-        .collection('race_events')
-        .where('date', isGreaterThanOrEqualTo: Timestamp.fromDate(todayStart))
-        .where('date', isLessThan: Timestamp.fromDate(todayEnd))
-        .limit(1)
-        .snapshots()
-        .listen((snap) {
-      if (!mounted) return;
-      if (snap.docs.isEmpty) {
-        setState(() {
-          _eventId = null;
-          _eventName = '';
-          _status = '';
-          _isDemo = false;
-        });
-        return;
-      }
-      final d = snap.docs.first.data();
-      setState(() {
-        _eventId = snap.docs.first.id;
-        _eventName = d['name'] as String? ?? 'Race Day';
-        _status = d['status'] as String? ?? 'setup';
-        _isDemo = d['isDemo'] as bool? ?? false;
-      });
-    }, onError: (_) {});
-  }
-
-  Future<void> _resetDemo() async {
-    if (_eventId == null) return;
+  Future<void> _resetDemo(String eventId) async {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Reset Demo Race?'),
         content: const Text(
-            'This will clear all check-ins, starts, finishes, and broadcasts for this demo race and reset it to setup.'),
+          'This will clear all check-ins, starts, finishes, and broadcasts for this demo race and reset it to setup.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -96,7 +44,7 @@ class _RcHomeScreenState extends ConsumerState<RcHomeScreen> {
     );
     if (confirm != true) return;
     try {
-      await DemoModeService.resetDemoRace(_eventId!);
+      await DemoModeService.resetDemoRace(eventId);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Demo race reset to setup')),
@@ -104,28 +52,24 @@ class _RcHomeScreenState extends ConsumerState<RcHomeScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Reset failed: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Reset failed: $e')));
       }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final hasEvent = _eventId != null;
+    final today = ref.watch(todaysSessionProvider);
+    if (today.isLoading || today.hasError) {
+      return RcSessionFeedback(failed: today.hasError);
+    }
+    final session = today.value;
+    final eventId = session?.id;
+    final hasEvent = eventId != null;
 
-    final (statusLabel, statusColor) = switch (_status) {
-      'setup' => ('Setup', Colors.orange),
-      'checkin_open' => ('Check-In Open', Colors.teal),
-      'start_pending' => ('Start Pending', Colors.amber),
-      'running' => ('Racing', Colors.green),
-      'scoring' => ('Scoring', Colors.blue),
-      'review' => ('Review', Colors.purple),
-      'finalized' => ('Complete', Colors.indigo),
-      'abandoned' => ('Abandoned', Colors.red),
-      _ => ('—', Colors.grey),
-    };
+    final (statusLabel, statusColor) = rcStatus(session?.status);
 
     return ListView(
       padding: const EdgeInsets.all(12),
@@ -146,40 +90,59 @@ class _RcHomeScreenState extends ConsumerState<RcHomeScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(_eventName,
-                                style: const TextStyle(
-                                    fontSize: 18, fontWeight: FontWeight.bold)),
-                            Text(DateFormat.yMMMd().format(DateTime.now()),
-                                style: const TextStyle(
-                                    fontSize: 12, color: Colors.grey)),
+                            Text(
+                              session?.name ?? 'Race Day',
+                              style: const TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            Text(
+                              DateFormat.yMMMd().format(DateTime.now()),
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: Colors.grey,
+                              ),
+                            ),
                           ],
                         ),
                       ),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 4),
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
                         decoration: BoxDecoration(
                           color: statusColor,
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: Text(statusLabel,
-                            style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold)),
+                        child: Text(
+                          statusLabel,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                       ),
                     ],
                   ),
-                  if (_isDemo) ...[
+                  if (!AppConfig.useSupabase && session!.isDemo) ...[
                     const SizedBox(height: 8),
                     SizedBox(
                       width: double.infinity,
                       height: 36,
                       child: OutlinedButton.icon(
-                        onPressed: _resetDemo,
-                        icon: const Icon(Icons.refresh, size: 16, color: Colors.orange),
-                        label: const Text('Reset Demo Race',
-                            style: TextStyle(fontSize: 12, color: Colors.orange)),
+                        onPressed: () => _resetDemo(eventId),
+                        icon: const Icon(
+                          Icons.refresh,
+                          size: 16,
+                          color: Colors.orange,
+                        ),
+                        label: const Text(
+                          'Reset Demo Race',
+                          style: TextStyle(fontSize: 12, color: Colors.orange),
+                        ),
                         style: OutlinedButton.styleFrom(
                           side: const BorderSide(color: Colors.orange),
                         ),
@@ -203,24 +166,33 @@ class _RcHomeScreenState extends ConsumerState<RcHomeScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('No race event today',
-                            style: TextStyle(
-                                fontWeight: FontWeight.bold, fontSize: 16)),
-                        Text(DateFormat.yMMMd().format(DateTime.now()),
-                            style: const TextStyle(
-                                fontSize: 12, color: Colors.grey)),
+                        const Text(
+                          'No race event today',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                          ),
+                        ),
+                        Text(
+                          DateFormat.yMMMd().format(DateTime.now()),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Colors.grey,
+                          ),
+                        ),
                       ],
                     ),
                   ),
-                  FilledButton.icon(
-                    onPressed: () => context.push('/demo'),
-                    icon: const Icon(Icons.play_arrow, size: 16),
-                    label: const Text('Demo', style: TextStyle(fontSize: 12)),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: Colors.orange,
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                  if (!AppConfig.useSupabase)
+                    FilledButton.icon(
+                      onPressed: () => context.push('/demo'),
+                      icon: const Icon(Icons.play_arrow, size: 16),
+                      label: const Text('Demo', style: TextStyle(fontSize: 12)),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: Colors.orange,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                      ),
                     ),
-                  ),
                 ],
               ),
             ),
@@ -232,7 +204,7 @@ class _RcHomeScreenState extends ConsumerState<RcHomeScreen> {
           Card(
             color: Colors.indigo.shade50,
             child: InkWell(
-              onTap: () => context.push('/rc-race/$_eventId'),
+              onTap: () => context.push('/rc-race/$eventId'),
               borderRadius: BorderRadius.circular(12),
               child: Padding(
                 padding: const EdgeInsets.all(16),
@@ -244,29 +216,37 @@ class _RcHomeScreenState extends ConsumerState<RcHomeScreen> {
                         color: Colors.indigo.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      child: const Icon(Icons.flag,
-                          color: Colors.indigo, size: 28),
+                      child: const Icon(
+                        Icons.flag,
+                        color: Colors.indigo,
+                        size: 28,
+                      ),
                     ),
                     const SizedBox(width: 14),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Run Race',
-                              style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 18,
-                                  color: Colors.indigo.shade800)),
+                          Text(
+                            'Run Race',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 18,
+                              color: Colors.indigo.shade800,
+                            ),
+                          ),
                           const Text(
                             'Setup → Check-In → Start → Score → Review',
-                            style:
-                                TextStyle(fontSize: 12, color: Colors.grey),
+                            style: TextStyle(fontSize: 12, color: Colors.grey),
                           ),
                         ],
                       ),
                     ),
-                    const Icon(Icons.arrow_forward_ios,
-                        color: Colors.indigo, size: 18),
+                    const Icon(
+                      Icons.arrow_forward_ios,
+                      color: Colors.indigo,
+                      size: 18,
+                    ),
                   ],
                 ),
               ),
@@ -286,9 +266,13 @@ class _RcHomeScreenState extends ConsumerState<RcHomeScreen> {
                   children: [
                     Icon(Icons.flag, color: Colors.indigo, size: 20),
                     SizedBox(width: 8),
-                    Text('Race Control',
-                        style: TextStyle(
-                            fontWeight: FontWeight.bold, fontSize: 15)),
+                    Text(
+                      'Race Control',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 10),
@@ -300,36 +284,33 @@ class _RcHomeScreenState extends ConsumerState<RcHomeScreen> {
                       _QuickAction(
                         icon: Icons.how_to_reg,
                         label: 'Check-In',
-                        onTap: () => context.push('/checkin/$_eventId'),
+                        onTap: () => context.push('/checkin/$eventId'),
                       ),
                       _QuickAction(
                         icon: Icons.timer,
                         label: 'Start Sequence',
-                        onTap: () =>
-                            context.push('/timing/start/$_eventId'),
+                        onTap: () => context.push('/timing/start/$eventId'),
                       ),
                       _QuickAction(
                         icon: Icons.sports_score,
                         label: 'Record Finishes',
-                        onTap: () => context.push('/timing/$_eventId'),
+                        onTap: () => context.push('/timing/$eventId'),
                       ),
                       _QuickAction(
                         icon: Icons.map,
                         label: 'Select Course',
-                        onTap: () =>
-                            context.push('/courses/select/$_eventId'),
+                        onTap: () => context.push('/courses/select/$eventId'),
                       ),
                       _QuickAction(
                         icon: Icons.report,
                         label: 'Incident',
-                        onTap: () =>
-                            context.push('/incidents/report/$_eventId'),
+                        onTap: () => context.push('/incidents/report/$eventId'),
                       ),
                       _QuickAction(
                         icon: Icons.campaign,
                         label: 'Broadcast',
                         onTap: () =>
-                            context.push('/courses/broadcast/$_eventId'),
+                            context.push('/courses/broadcast/$eventId'),
                       ),
                     ],
                     _QuickAction(
@@ -347,11 +328,12 @@ class _RcHomeScreenState extends ConsumerState<RcHomeScreen> {
                       label: 'Maintenance',
                       onTap: () => context.push('/maintenance/feed'),
                     ),
-                    _QuickAction(
-                      icon: Icons.play_circle,
-                      label: 'Demo Race',
-                      onTap: () => context.push('/demo'),
-                    ),
+                    if (!AppConfig.useSupabase)
+                      _QuickAction(
+                        icon: Icons.play_circle,
+                        label: 'Demo Race',
+                        onTap: () => context.push('/demo'),
+                      ),
                   ],
                 ),
               ],
@@ -365,7 +347,7 @@ class _RcHomeScreenState extends ConsumerState<RcHomeScreen> {
           Card(
             color: Colors.red.shade50,
             child: InkWell(
-              onTap: () => context.push('/courses/broadcast/$_eventId'),
+              onTap: () => context.push('/courses/broadcast/$eventId'),
               borderRadius: BorderRadius.circular(12),
               child: Padding(
                 padding: const EdgeInsets.all(14),
@@ -377,23 +359,28 @@ class _RcHomeScreenState extends ConsumerState<RcHomeScreen> {
                         color: Colors.red.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: const Icon(Icons.campaign,
-                          color: Colors.red, size: 24),
+                      child: const Icon(
+                        Icons.campaign,
+                        color: Colors.red,
+                        size: 24,
+                      ),
                     ),
                     const SizedBox(width: 14),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Fleet Broadcast',
-                              style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 15,
-                                  color: Colors.red.shade800)),
+                          Text(
+                            'Fleet Broadcast',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 15,
+                              color: Colors.red.shade800,
+                            ),
+                          ),
                           const Text(
                             'Send messages to all racers, skippers, or onshore',
-                            style:
-                                TextStyle(fontSize: 12, color: Colors.grey),
+                            style: TextStyle(fontSize: 12, color: Colors.grey),
                           ),
                         ],
                       ),
@@ -407,7 +394,7 @@ class _RcHomeScreenState extends ConsumerState<RcHomeScreen> {
           const SizedBox(height: 12),
 
           // Live Race Map (expandable to fullscreen)
-          _RcLiveMapCard(eventId: _eventId!),
+          _RcLiveMapCard(eventId: eventId),
           const SizedBox(height: 16),
         ],
       ],
@@ -443,9 +430,10 @@ class _QuickAction extends StatelessWidget {
           children: [
             Icon(icon, size: 18, color: Colors.indigo),
             const SizedBox(width: 6),
-            Text(label,
-                style: const TextStyle(
-                    fontSize: 12, fontWeight: FontWeight.w500)),
+            Text(
+              label,
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+            ),
           ],
         ),
       ),
@@ -461,8 +449,6 @@ class _RcLiveMapCard extends StatelessWidget {
   const _RcLiveMapCard({required this.eventId});
   final String eventId;
 
-  static const _mpycCenter = LatLng(36.6022, -121.8899);
-
   @override
   Widget build(BuildContext context) {
     return Card(
@@ -476,11 +462,12 @@ class _RcLiveMapCard extends StatelessWidget {
               children: [
                 const Icon(Icons.map, color: Colors.blue, size: 20),
                 const SizedBox(width: 6),
-                const Text('Live Race Map',
-                    style: TextStyle(
-                        fontWeight: FontWeight.bold, fontSize: 14)),
+                const Text(
+                  'Live Race Map',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                ),
                 const Spacer(),
-                _LiveBoatCount(),
+                _LiveBoatCount(eventId),
                 const SizedBox(width: 8),
                 IconButton(
                   icon: const Icon(Icons.fullscreen, size: 22),
@@ -492,10 +479,7 @@ class _RcLiveMapCard extends StatelessWidget {
               ],
             ),
           ),
-          SizedBox(
-            height: 300,
-            child: _buildMap(),
-          ),
+          SizedBox(height: 300, child: _FleetMap(eventId)),
           Padding(
             padding: const EdgeInsets.all(10),
             child: Row(
@@ -516,205 +500,42 @@ class _RcLiveMapCard extends StatelessWidget {
   }
 
   void _openFullscreen(BuildContext context) {
-    Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => const _FullscreenMapPage(),
-    ));
-  }
-
-  Widget _buildMap() {
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('live_positions')
-          .snapshots(),
-      builder: (context, liveSnap) {
-        final markers = <Marker>[];
-        final liveDocs = liveSnap.data?.docs ?? [];
-
-        for (final doc in liveDocs) {
-          final d = doc.data() as Map<String, dynamic>;
-          final lat = (d['lat'] as num?)?.toDouble();
-          final lon = (d['lon'] as num?)?.toDouble();
-          final sail = d['sailNumber'] as String? ?? '';
-          final boat = d['boatName'] as String? ?? '';
-          final speed = (d['speedKnots'] as num?)?.toDouble() ?? 0;
-          final updatedAt = d['updatedAt'] as Timestamp?;
-          final age = updatedAt != null
-              ? DateTime.now().difference(updatedAt.toDate())
-              : const Duration(hours: 1);
-          final isStale = age.inSeconds > 60;
-          final source = d['source'] as String? ?? 'skipper';
-          final color = source == 'rc'
-              ? Colors.red
-              : isStale
-                  ? Colors.grey
-                  : Colors.blue;
-          final label = sail.isNotEmpty ? sail : boat;
-
-          if (lat != null && lon != null) {
-            markers.add(Marker(
-              point: LatLng(lat, lon),
-              width: 80,
-              height: 46,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 6, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: color,
-                      borderRadius: BorderRadius.circular(8),
-                      boxShadow: isStale
-                          ? null
-                          : [
-                              BoxShadow(
-                                color: color.withValues(alpha: 0.4),
-                                blurRadius: 5,
-                              ),
-                            ],
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.sailing,
-                            color: Colors.white, size: 11),
-                        const SizedBox(width: 3),
-                        Flexible(
-                          child: Text(label,
-                              style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.bold),
-                              overflow: TextOverflow.ellipsis),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Text('${speed.toStringAsFixed(1)} kn',
-                      style: TextStyle(
-                          fontSize: 8,
-                          fontWeight: FontWeight.bold,
-                          color:
-                              isStale ? Colors.grey : Colors.black87)),
-                ],
-              ),
-            ));
-          }
-        }
-
-        // Course marks
-        return StreamBuilder<QuerySnapshot>(
-          stream: FirebaseFirestore.instance
-              .collection('marks')
-              .snapshots(),
-          builder: (context, markSnap) {
-            final markDocs = markSnap.data?.docs ?? [];
-            for (final doc in markDocs) {
-              final md = doc.data() as Map<String, dynamic>;
-              final lat = (md['lat'] as num?)?.toDouble();
-              final lon = (md['lon'] as num?)?.toDouble();
-              final name = md['name'] as String? ?? doc.id;
-              if (lat != null && lon != null) {
-                markers.add(Marker(
-                  point: LatLng(lat, lon),
-                  width: 40,
-                  height: 40,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.location_on,
-                          color: Colors.orange, size: 20),
-                      Text(name,
-                          style: const TextStyle(
-                              fontSize: 8,
-                              fontWeight: FontWeight.bold)),
-                    ],
-                  ),
-                ));
-              }
-            }
-
-            if (liveDocs.isEmpty && markDocs.isEmpty) {
-              return Stack(
-                children: [
-                  FlutterMap(
-                    options: MapOptions(
-                      initialCenter: _mpycCenter,
-                      initialZoom: 13.5,
-                    ),
-                    children: [
-                      TileLayer(
-                        urlTemplate:
-                            MapConfig.cartoTileUrl,
-                        ),
-                    ],
-                  ),
-                  Center(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 10),
-                      decoration: BoxDecoration(
-                        color: Colors.black54,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Text(
-                        'Waiting for boats to transmit positions',
-                        style:
-                            TextStyle(color: Colors.white, fontSize: 13),
-                      ),
-                    ),
-                  ),
-                ],
-              );
-            }
-
-            return FlutterMap(
-              options: MapOptions(
-                initialCenter: _mpycCenter,
-                initialZoom: 13.5,
-              ),
-              children: [
-                TileLayer(
-                  urlTemplate:
-                      MapConfig.cartoTileUrl,
-                  ),
-                if (markers.isNotEmpty) MarkerLayer(markers: markers),
-              ],
-            );
-          },
-        );
-      },
-    );
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => _FullscreenMapPage(eventId)));
   }
 }
 
-class _LiveBoatCount extends StatelessWidget {
+class _LiveBoatCount extends ConsumerWidget {
+  const _LiveBoatCount(this.eventId);
+  final String eventId;
   @override
-  Widget build(BuildContext context) {
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('live_positions')
-          .snapshots(),
-      builder: (context, snap) {
-        final count = snap.data?.docs.length ?? 0;
-        if (count == 0) {
-          return Text('No boats',
-              style: TextStyle(fontSize: 11, color: Colors.grey.shade500));
-        }
-        return Container(
-          padding:
-              const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-          decoration: BoxDecoration(
-            color: Colors.blue.shade50,
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Text('$count live',
-              style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.blue)),
-        );
-      },
+  Widget build(BuildContext context, WidgetRef ref) {
+    final positions = ref.watch(rcLivePositionsProvider(eventId));
+    if (positions.hasError || positions.isLoading) {
+      return const SizedBox.shrink();
+    }
+    final count = positions.requireValue.length;
+    if (count == 0) {
+      return Text(
+        'No boats',
+        style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
+      );
+    }
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: Colors.blue.shade50,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        '$count live',
+        style: const TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.bold,
+          color: Colors.blue,
+        ),
+      ),
     );
   }
 }
@@ -732,12 +553,10 @@ class _LegendDot extends StatelessWidget {
         Container(
           width: 8,
           height: 8,
-          decoration:
-              BoxDecoration(color: color, shape: BoxShape.circle),
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
         const SizedBox(width: 3),
-        Text(label,
-            style: const TextStyle(fontSize: 10, color: Colors.grey)),
+        Text(label, style: const TextStyle(fontSize: 10, color: Colors.grey)),
       ],
     );
   }
@@ -748,153 +567,169 @@ class _LegendDot extends StatelessWidget {
 // ═══════════════════════════════════════════════════════════════════
 
 class _FullscreenMapPage extends StatelessWidget {
-  const _FullscreenMapPage();
-
-  static const _mpycCenter = LatLng(36.6022, -121.8899);
+  const _FullscreenMapPage(this.eventId);
+  final String eventId;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Live Race Map'),
-        actions: [
-          _LiveBoatCount(),
-          const SizedBox(width: 12),
-        ],
+        actions: [_LiveBoatCount(eventId), const SizedBox(width: 12)],
       ),
-      body: StreamBuilder<QuerySnapshot>(
-        stream: FirebaseFirestore.instance
-            .collection('live_positions')
-            .snapshots(),
-        builder: (context, liveSnap) {
-          final markers = <Marker>[];
-          final liveDocs = liveSnap.data?.docs ?? [];
+      body: _FleetMap(eventId, fullscreen: true),
+    );
+  }
+}
 
-          for (final doc in liveDocs) {
-            final d = doc.data() as Map<String, dynamic>;
-            final lat = (d['lat'] as num?)?.toDouble();
-            final lon = (d['lon'] as num?)?.toDouble();
-            final sail = d['sailNumber'] as String? ?? '';
-            final boat = d['boatName'] as String? ?? '';
-            final speed =
-                (d['speedKnots'] as num?)?.toDouble() ?? 0;
-            final updatedAt = d['updatedAt'] as Timestamp?;
-            final age = updatedAt != null
-                ? DateTime.now().difference(updatedAt.toDate())
-                : const Duration(hours: 1);
-            final isStale = age.inSeconds > 60;
-            final source = d['source'] as String? ?? 'skipper';
-            final color = source == 'rc'
-                ? Colors.red
-                : isStale
-                    ? Colors.grey
-                    : Colors.blue;
-            final label = sail.isNotEmpty ? sail : boat;
+class _FleetMap extends ConsumerWidget {
+  const _FleetMap(this.eventId, {this.fullscreen = false});
+  final String eventId;
+  final bool fullscreen;
+  static const _mpycCenter = LatLng(36.6022, -121.8899);
 
-            if (lat != null && lon != null) {
-              markers.add(Marker(
-                point: LatLng(lat, lon),
-                width: 90,
-                height: 50,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: color,
-                        borderRadius: BorderRadius.circular(8),
-                        boxShadow: isStale
-                            ? null
-                            : [
-                                BoxShadow(
-                                  color:
-                                      color.withValues(alpha: 0.4),
-                                  blurRadius: 6,
-                                ),
-                              ],
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.sailing,
-                              color: Colors.white, size: 13),
-                          const SizedBox(width: 4),
-                          Flexible(
-                            child: Text(label,
-                                style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.bold),
-                                overflow: TextOverflow.ellipsis),
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final positions = ref.watch(rcLivePositionsProvider(eventId));
+    final marks = ref.watch(rcMarksProvider);
+    if (positions.hasError) {
+      return Center(
+        child: TextButton(
+          onPressed: () => ref.invalidate(rcLivePositionsProvider(eventId)),
+          child: const Text('Retry live positions'),
+        ),
+      );
+    }
+    if (positions.isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    final markers = <Marker>[];
+    for (final position in positions.requireValue) {
+      final sail = position.sailNumber;
+      final boat = position.boatName;
+      final speed = position.speedKts;
+      final updatedAt = position.updatedAt;
+      final age = updatedAt != null
+          ? DateTime.now().difference(updatedAt)
+          : const Duration(hours: 1);
+      final isStale = age.inSeconds > 60;
+      final source = position.source;
+      final color = source == 'rc'
+          ? Colors.red
+          : isStale
+          ? Colors.grey
+          : Colors.blue;
+      final label = sail.isNotEmpty ? sail : boat;
+
+      markers.add(
+        Marker(
+          point: LatLng(position.lat, position.lon),
+          width: 90,
+          height: 50,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: color,
+                  borderRadius: BorderRadius.circular(8),
+                  boxShadow: isStale
+                      ? null
+                      : [
+                          BoxShadow(
+                            color: color.withValues(alpha: 0.4),
+                            blurRadius: 6,
                           ),
                         ],
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.sailing, color: Colors.white, size: 13),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        label,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                        ),
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    Text('${speed.toStringAsFixed(1)} kn',
-                        style: TextStyle(
-                            fontSize: 9,
-                            fontWeight: FontWeight.bold,
-                            color: isStale
-                                ? Colors.grey
-                                : Colors.black87)),
                   ],
                 ),
-              ));
-            }
-          }
-
-          // Marks
-          return StreamBuilder<QuerySnapshot>(
-            stream: FirebaseFirestore.instance
-                .collection('marks')
-                .snapshots(),
-            builder: (context, markSnap) {
-              final markDocs = markSnap.data?.docs ?? [];
-              for (final doc in markDocs) {
-                final md = doc.data() as Map<String, dynamic>;
-                final lat = (md['lat'] as num?)?.toDouble();
-                final lon = (md['lon'] as num?)?.toDouble();
-                final name = md['name'] as String? ?? doc.id;
-                if (lat != null && lon != null) {
-                  markers.add(Marker(
-                    point: LatLng(lat, lon),
-                    width: 50,
-                    height: 50,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.location_on,
-                            color: Colors.orange, size: 24),
-                        Text(name,
-                            style: const TextStyle(
-                                fontSize: 9,
-                                fontWeight: FontWeight.bold)),
-                      ],
-                    ),
-                  ));
-                }
-              }
-
-              return FlutterMap(
-                options: MapOptions(
-                  initialCenter: _mpycCenter,
-                  initialZoom: 14.0,
+              ),
+              Text(
+                '${speed.toStringAsFixed(1)} kn',
+                style: TextStyle(
+                  fontSize: 9,
+                  fontWeight: FontWeight.bold,
+                  color: isStale ? Colors.grey : Colors.black87,
                 ),
-                children: [
-                  TileLayer(
-                    urlTemplate:
-                        MapConfig.cartoTileUrl,
-                    ),
-                  if (markers.isNotEmpty)
-                    MarkerLayer(markers: markers),
-                ],
-              );
-            },
-          );
-        },
-      ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    for (final mark in marks.value ?? const <RcMapMark>[]) {
+      final name = mark.name;
+      markers.add(
+        Marker(
+          point: LatLng(mark.lat, mark.lon),
+          width: 50,
+          height: 50,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.location_on, color: Colors.orange, size: 24),
+              Text(
+                name,
+                style: const TextStyle(
+                  fontSize: 9,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Stack(
+      children: [
+        FlutterMap(
+          options: MapOptions(
+            initialCenter: _mpycCenter,
+            initialZoom: fullscreen ? 14 : 13.5,
+          ),
+          children: [
+            TileLayer(urlTemplate: MapConfig.cartoTileUrl),
+            MarkerLayer(markers: markers),
+          ],
+        ),
+        if (marks.hasError || markers.isEmpty)
+          Center(
+            child: IgnorePointer(
+              child: ColoredBox(
+                color: Colors.black54,
+                child: Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: Text(
+                    marks.hasError
+                        ? 'Course marks unavailable'
+                        : 'Waiting for boats to transmit positions',
+                    style: const TextStyle(color: Colors.white),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

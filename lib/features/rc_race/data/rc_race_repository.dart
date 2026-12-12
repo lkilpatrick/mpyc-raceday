@@ -55,7 +55,7 @@ class FirestoreRcRaceRepository implements RcRaceRepository {
   Stream<RaceSession?> watchTodaysSession() {
     final now = DateTime.now();
     final todayStart = DateTime(now.year, now.month, now.day);
-    final todayEnd = todayStart.add(const Duration(days: 1));
+    final todayEnd = DateTime(now.year, now.month, now.day + 1);
 
     return _events
         .where('date', isGreaterThanOrEqualTo: Timestamp.fromDate(todayStart))
