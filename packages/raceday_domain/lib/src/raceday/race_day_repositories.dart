@@ -2,6 +2,7 @@ import 'race_day.dart';
 
 abstract interface class RaceStartRepository {
   Stream<List<RaceStart>> watchStarts(String eventId);
+  Stream<RaceStart?> watchStart(String startId);
   Future<String> saveStart(RaceStart start);
   Future<void> deleteStart(String startId);
 }
@@ -24,6 +25,9 @@ abstract interface class FinishRecordRepository {
     String eventId, {
     String? raceStartId,
   });
+
+  /// Finishes for one start, in position order.
+  Stream<List<FinishRecord>> watchFinishesForStart(String raceStartId);
   Future<String> saveFinish(FinishRecord record);
 
   /// Writes a whole scored sheet at once (positions/corrected times).

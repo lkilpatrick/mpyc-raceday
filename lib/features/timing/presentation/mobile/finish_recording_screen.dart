@@ -21,8 +21,7 @@ class FinishRecordingScreen extends ConsumerStatefulWidget {
       _FinishRecordingScreenState();
 }
 
-class _FinishRecordingScreenState
-    extends ConsumerState<FinishRecordingScreen> {
+class _FinishRecordingScreenState extends ConsumerState<FinishRecordingScreen> {
   DateTime? _startTime;
   final _sailController = TextEditingController();
   DateTime? _pendingFinishTime;
@@ -42,8 +41,7 @@ class _FinishRecordingScreenState
 
   @override
   Widget build(BuildContext context) {
-    final finishesAsync =
-        ref.watch(finishRecordsProvider(widget.raceStartId));
+    final finishesAsync = ref.watch(finishRecordsProvider(widget.raceStartId));
 
     return Scaffold(
       backgroundColor: const Color(0xFF0D1B2A),
@@ -93,8 +91,10 @@ class _FinishRecordingScreenState
             // Sail number entry (shown after FINISH tap)
             if (_pendingFinishTime != null)
               Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 4,
+                ),
                 child: Card(
                   color: Colors.green.shade900,
                   child: Padding(
@@ -127,8 +127,9 @@ class _FinishRecordingScreenState
                                   hintStyle: TextStyle(color: Colors.white54),
                                   border: OutlineInputBorder(),
                                   enabledBorder: OutlineInputBorder(
-                                    borderSide:
-                                        BorderSide(color: Colors.white54),
+                                    borderSide: BorderSide(
+                                      color: Colors.white54,
+                                    ),
                                   ),
                                 ),
                                 onSubmitted: (_) => _confirmFinish(),
@@ -181,9 +182,14 @@ class _FinishRecordingScreenState
             Expanded(
               child: finishesAsync.when(
                 loading: () => const Center(
-                    child: CircularProgressIndicator(color: Colors.white)),
-                error: (e, _) =>
-                    Center(child: Text('Error: $e', style: const TextStyle(color: Colors.white))),
+                  child: CircularProgressIndicator(color: Colors.white),
+                ),
+                error: (e, _) => Center(
+                  child: Text(
+                    'Error: $e',
+                    style: const TextStyle(color: Colors.white),
+                  ),
+                ),
                 data: (finishes) {
                   if (finishes.isEmpty) {
                     return const Center(
@@ -199,7 +205,8 @@ class _FinishRecordingScreenState
                     itemBuilder: (_, i) {
                       final f = finishes[i];
                       final elapsed = Duration(
-                          seconds: f.elapsedSeconds.toInt());
+                        seconds: f.elapsedSeconds.toInt(),
+                      );
                       final label = f.letterScore == LetterScore.finished
                           ? '${elapsed.inMinutes}:${(elapsed.inSeconds % 60).toString().padLeft(2, '0')}'
                           : f.letterScore.name.toUpperCase();
@@ -230,8 +237,10 @@ class _FinishRecordingScreenState
                           ),
                           trailing: i == finishes.length - 1
                               ? IconButton(
-                                  icon: const Icon(Icons.undo,
-                                      color: Colors.orange),
+                                  icon: const Icon(
+                                    Icons.undo,
+                                    color: Colors.orange,
+                                  ),
                                   onPressed: () => _undoLast(f),
                                 )
                               : null,
@@ -263,10 +272,7 @@ class _FinishRecordingScreenState
           ),
           child: Text(
             label,
-            style: const TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.bold,
-            ),
+            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
           ),
         ),
       ),
@@ -314,8 +320,9 @@ class _FinishRecordingScreenState
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Cancel')),
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
           FilledButton(
             onPressed: () =>
                 Navigator.pop(dialogContext, sailController.text.trim()),
@@ -371,14 +378,18 @@ class _FinishRecordingScreenState
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Undo Last Finish?'),
-        content: Text('Remove ${record.sailNumber} at position ${record.position}?'),
+        content: Text(
+          'Remove ${record.sailNumber} at position ${record.position}?',
+        ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Cancel')),
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
           FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('Undo')),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Undo'),
+          ),
         ],
       ),
     );
@@ -485,10 +496,8 @@ class _BoatFinishGrid extends ConsumerWidget {
           loading: () => const SizedBox.shrink(),
           error: (e, s) => const SizedBox.shrink(),
           data: (checkins) {
-            final finishedSails = finishesAsync.value
-                    ?.map((f) => f.sailNumber)
-                    .toSet() ??
-                {};
+            final finishedSails =
+                finishesAsync.value?.map((f) => f.sailNumber).toSet() ?? {};
             final remaining = checkins
                 .where((c) => !finishedSails.contains(c.sailNumber))
                 .toList();
@@ -503,8 +512,7 @@ class _BoatFinishGrid extends ConsumerWidget {
                 children: [
                   Text(
                     'Tap boat to finish (${remaining.length} remaining)',
-                    style: const TextStyle(
-                        color: Colors.white54, fontSize: 11),
+                    style: const TextStyle(color: Colors.white54, fontSize: 11),
                   ),
                   const SizedBox(height: 4),
                   Expanded(
@@ -512,11 +520,11 @@ class _BoatFinishGrid extends ConsumerWidget {
                       scrollDirection: Axis.horizontal,
                       gridDelegate:
                           const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 2,
-                        mainAxisSpacing: 6,
-                        crossAxisSpacing: 6,
-                        childAspectRatio: 0.5,
-                      ),
+                            crossAxisCount: 2,
+                            mainAxisSpacing: 6,
+                            crossAxisSpacing: 6,
+                            childAspectRatio: 0.5,
+                          ),
                       itemCount: remaining.length,
                       itemBuilder: (_, i) {
                         final c = remaining[i];
@@ -530,7 +538,9 @@ class _BoatFinishGrid extends ConsumerWidget {
                                 _showSpecialMenu(context, c, ref),
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 6, vertical: 4),
+                                horizontal: 6,
+                                vertical: 4,
+                              ),
                               child: Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
@@ -547,8 +557,9 @@ class _BoatFinishGrid extends ConsumerWidget {
                                     Text(
                                       c.boatName,
                                       style: const TextStyle(
-                                          color: Colors.white70,
-                                          fontSize: 9),
+                                        color: Colors.white70,
+                                        fontSize: 9,
+                                      ),
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                 ],
@@ -569,7 +580,10 @@ class _BoatFinishGrid extends ConsumerWidget {
   }
 
   void _showSpecialMenu(
-      BuildContext context, BoatCheckin checkin, WidgetRef ref) {
+    BuildContext context,
+    BoatCheckin checkin,
+    WidgetRef ref,
+  ) {
     showModalBottomSheet(
       context: context,
       builder: (sheetContext) => SafeArea(
@@ -581,7 +595,9 @@ class _BoatFinishGrid extends ConsumerWidget {
               child: Text(
                 '${checkin.sailNumber} — ${checkin.boatName}',
                 style: const TextStyle(
-                    fontWeight: FontWeight.bold, fontSize: 16),
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                ),
               ),
             ),
             ListTile(
@@ -632,7 +648,10 @@ class _BoatFinishGrid extends ConsumerWidget {
   }
 
   Future<void> _recordSpecialForBoat(
-      WidgetRef ref, BoatCheckin checkin, LetterScore score) async {
+    WidgetRef ref,
+    BoatCheckin checkin,
+    LetterScore score,
+  ) async {
     try {
       await ref
           .read(finishRecorderProvider(raceStartId).notifier)

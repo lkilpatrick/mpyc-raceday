@@ -242,6 +242,13 @@ class SupabaseRaceStartRepository extends SupabaseRepo
   ).map((rows) => rows.map(raceStartFromRow).toList());
 
   @override
+  Stream<RaceStart?> watchStart(String startId) => streamWhere(
+    'race_starts',
+    'id',
+    startId,
+  ).map((rows) => rows.isEmpty ? null : raceStartFromRow(rows.first));
+
+  @override
   Future<String> saveStart(RaceStart start) =>
       upsertReturningId('race_starts', raceStartToRow(start));
 
@@ -308,6 +315,15 @@ class SupabaseFinishRecordRepository extends SupabaseRepo
             .where((f) => raceStartId == null || f.raceStartId == raceStartId)
             .toList(),
       );
+
+  @override
+  Stream<List<FinishRecord>> watchFinishesForStart(String raceStartId) =>
+      streamWhere(
+        'finish_records',
+        'race_start_id',
+        raceStartId,
+        orderBy: 'position',
+      ).map((rows) => rows.map(finishFromRow).toList());
 
   @override
   Future<String> saveFinish(FinishRecord record) => upsertReturningId(

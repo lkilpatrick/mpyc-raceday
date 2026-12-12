@@ -35,4 +35,14 @@ abstract final class AppConfig {
     'CLUB_SLUG',
     defaultValue: 'mpyc',
   );
+
+  /// Which backend the screens use while they move over (Phase 3):
+  /// 'firebase' (default) or 'supabase'. Features switch one by one behind
+  /// this flag; once all have, Supabase becomes the default.
+  static const backend = String.fromEnvironment(
+    'BACKEND',
+    defaultValue: 'firebase',
+  );
+
+  static bool get useSupabase => backend == 'supabase';
 }

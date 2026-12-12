@@ -51,6 +51,11 @@ class FakeRaceStartRepository implements RaceStartRepository {
   );
 
   @override
+  Stream<RaceStart?> watchStart(String startId) => _t
+      .watch((s) => s.id == startId, (a, b) => 0)
+      .map((l) => l.isEmpty ? null : l.first);
+
+  @override
   Future<String> saveStart(RaceStart start) async {
     final id = start.id.isEmpty ? _t.newId('start') : start.id;
     _t.put(
@@ -149,6 +154,13 @@ class FakeCheckinRepository implements CheckinRepository {
 /// In-memory [FinishRecordRepository].
 class FakeFinishRecordRepository implements FinishRecordRepository {
   final _t = _Table<FinishRecord>((r) => r.id);
+
+  @override
+  Stream<List<FinishRecord>> watchFinishesForStart(String raceStartId) =>
+      _t.watch(
+        (f) => f.raceStartId == raceStartId,
+        (a, b) => (a.position ?? 1 << 30).compareTo(b.position ?? 1 << 30),
+      );
 
   @override
   Stream<List<FinishRecord>> watchFinishes(

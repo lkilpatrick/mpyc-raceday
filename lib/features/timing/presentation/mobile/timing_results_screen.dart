@@ -26,8 +26,7 @@ class _TimingResultsScreenState extends ConsumerState<TimingResultsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final finishesAsync =
-        ref.watch(finishRecordsProvider(widget.raceStartId));
+    final finishesAsync = ref.watch(finishRecordsProvider(widget.raceStartId));
     final ratingsAsync = ref.watch(handicapRatingsProvider);
 
     return Scaffold(
@@ -43,7 +42,10 @@ class _TimingResultsScreenState extends ConsumerState<TimingResultsScreen> {
             itemBuilder: (_) => const [
               PopupMenuItem(value: 'publish', child: Text('Publish Results')),
               PopupMenuItem(value: 'csv', child: Text('Export CSV')),
-              PopupMenuItem(value: 'clipboard', child: Text('Copy to Clipboard')),
+              PopupMenuItem(
+                value: 'clipboard',
+                child: Text('Copy to Clipboard'),
+              ),
             ],
           ),
         ],
@@ -65,8 +67,9 @@ class _TimingResultsScreenState extends ConsumerState<TimingResultsScreen> {
                 ChoiceChip(
                   label: const Text('Time-on-Distance'),
                   selected: _system == HandicapSystem.phrfTimeOnDistance,
-                  onSelected: (_) =>
-                      setState(() => _system = HandicapSystem.phrfTimeOnDistance),
+                  onSelected: (_) => setState(
+                    () => _system = HandicapSystem.phrfTimeOnDistance,
+                  ),
                 ),
                 if (_system == HandicapSystem.phrfTimeOnDistance) ...[
                   const SizedBox(width: 12),
@@ -92,13 +95,11 @@ class _TimingResultsScreenState extends ConsumerState<TimingResultsScreen> {
           // Results table
           Expanded(
             child: finishesAsync.when(
-              loading: () =>
-                  const Center(child: CircularProgressIndicator()),
+              loading: () => const Center(child: CircularProgressIndicator()),
               error: (e, _) => Center(child: Text('Error: $e')),
               data: (finishes) {
                 final ratings = ratingsAsync.value ?? [];
-                final results =
-                    _calculateResults(finishes, ratings);
+                final results = _calculateResults(finishes, ratings);
 
                 if (results.isEmpty) {
                   return const Center(child: Text('No finishes recorded.'));
@@ -121,17 +122,20 @@ class _TimingResultsScreenState extends ConsumerState<TimingResultsScreen> {
                             ? _formatDuration(r.elapsedSeconds)
                             : r.letterScore.name.toUpperCase();
                         final correctedStr =
-                            r.correctedSeconds != null && r.letterScore == LetterScore.finished
-                                ? _formatDuration(r.correctedSeconds!)
-                                : '—';
-                        return DataRow(cells: [
-                          DataCell(Text('${r.position}')),
-                          DataCell(Text(r.sailNumber)),
-                          DataCell(Text(r.boatClass)),
-                          DataCell(Text(elapsedStr)),
-                          DataCell(Text(correctedStr)),
-                          DataCell(Text(r.pointsLabel)),
-                        ]);
+                            r.correctedSeconds != null &&
+                                r.letterScore == LetterScore.finished
+                            ? _formatDuration(r.correctedSeconds!)
+                            : '—';
+                        return DataRow(
+                          cells: [
+                            DataCell(Text('${r.position}')),
+                            DataCell(Text(r.sailNumber)),
+                            DataCell(Text(r.boatClass)),
+                            DataCell(Text(elapsedStr)),
+                            DataCell(Text(correctedStr)),
+                            DataCell(Text(r.pointsLabel)),
+                          ],
+                        );
                       }).toList(),
                     ),
                   ),
@@ -183,9 +187,9 @@ class _TimingResultsScreenState extends ConsumerState<TimingResultsScreen> {
         .publishResults(widget.raceStartId, updatedRecords);
 
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Results published!')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Results published!')));
     }
   }
 
@@ -205,11 +209,15 @@ class _TimingResultsScreenState extends ConsumerState<TimingResultsScreen> {
           ? _formatDuration(r.correctedSeconds!)
           : '';
       buffer.writeln(
-          '${r.position},${r.sailNumber},${r.boatClass},$elapsed,$corrected,${r.pointsLabel}');
+        '${r.position},${r.sailNumber},${r.boatClass},$elapsed,$corrected,${r.pointsLabel}',
+      );
     }
 
-    final uri =
-        Uri.dataFromString(buffer.toString(), mimeType: 'text/csv', encoding: utf8);
+    final uri = Uri.dataFromString(
+      buffer.toString(),
+      mimeType: 'text/csv',
+      encoding: utf8,
+    );
     launchUrl(uri);
   }
 
@@ -229,7 +237,8 @@ class _TimingResultsScreenState extends ConsumerState<TimingResultsScreen> {
           ? _formatDuration(r.correctedSeconds!)
           : '';
       buffer.writeln(
-          '${r.position}\t${r.sailNumber}\t${r.boatClass}\t$elapsed\t$corrected\t${r.pointsLabel}');
+        '${r.position}\t${r.sailNumber}\t${r.boatClass}\t$elapsed\t$corrected\t${r.pointsLabel}',
+      );
     }
 
     Clipboard.setData(ClipboardData(text: buffer.toString()));
