@@ -34,3 +34,11 @@ Use the existing trial Worker and linked RaceDay Supabase project. Keep the
 original Firebase site and main branch unchanged. The unapplied policy split
 now runs after viewer mode because viewer mode alters the original policy names.
 Keep contact spreadsheets out of the Worker asset upload.
+
+## 2026-12-12 - Club identity and approval
+
+Each club has a dedicated Supabase project and Worker. Use Supabase email
+signup and require verified email plus admin-assigned roles. No open viewer
+enrollment. The first administrator is designated by an operator in the
+private deployment table and can claim access once. Never put the address
+or admin keys into a client bundle. A Firebase UID is not a Supabase UUID.

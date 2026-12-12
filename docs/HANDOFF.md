@@ -1,6 +1,18 @@
 # RaceDay handoff · 2026-12-12
 
-**Codex | Razer PC | `integration/raceday` | 2026-12-12 13:16 PST**
+**Codex | Razer PC | `integration/raceday` | 2026-12-12 13:30 PST**
+
+- WIP deployment. Supabase signup and role migration applied to the existing
+  project. Confirmation and reset URLs point to the MPYC Worker. Verified
+  first admin claim pending, address stored privately in the database.
+- Anonymous and pending accounts have no club membership. SQL signup tests,
+  31 access tests and 10 viewer tests passed with rolled-back fixtures.
+- Supabase login on web and mobile is the default. Flutter tests passed (343).
+  Recheck web recovery changes and deploy the new Worker bundle.
+  Firebase-backed data screens still need migration. Firebase logins are
+  available only in an explicit legacy MPYC build.
+- Keep the original checkout's firebase.json changes. Do not merge main.
+- Earlier deployment baseline follows.
 
 - Deployed [RaceDay](https://mpyc-raceday-trial.luke-5a1.workers.dev)
   on the existing trial Worker, version `cab59c51-9ce8-40c1-ac22-fde76f305014`.
@@ -15,11 +27,6 @@
   Flutter analysis clean, 338 default app tests, 3 Supabase-mode widget
   tests and 2 Worker weather tests passed. Android was last built at the
   previous integration baseline. Rebuild after the RC changes.
-- Next, implement Supabase sign-in and club membership for admin web and
-  mobile. Verify an authorized test account, routes and in-app reads before
-  retiring Firebase. Check CARTO and redirect domain settings. Preserve
-  uncommitted firebase.json changes in the original Razer checkout.
-
 ## Resume from either machine
 
 Fetch origin and inspect `origin/integration/raceday` before resuming.
