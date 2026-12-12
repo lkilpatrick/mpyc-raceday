@@ -1,6 +1,6 @@
 # RaceDay handoff · 2026-12-12
 
-**Claude Code · cloud · `claude/project-thread-pdaw3c` (PR #22) · 2026-12-12 16:10 PST · WIP**
+**Claude Code · cloud · `claude/project-thread-pdaw3c` (PR #22) · 2026-12-12 14:50 PST · WIP, deploying**
 
 - Merged `origin/integration/raceday` at `18008bb`. Working Luke's brief:
   Resend SMTP via Cloudflare DNS, verify signup/reset/first admin,
@@ -21,11 +21,20 @@
   `bucket/path` and shown via signed URLs (StoredImage). Migration
   20261212221509_storage_buckets applied.
 - Domain: `RaceEventRepository.signOffCrew` and `watchClubCrewSlots`.
-- Still on Firebase: member_management_page, system_settings_page,
-  reports_page, weather (live_weather_providers, polling/alert services),
+- Still on Firebase: system_settings_page, reports_page,
   demo_mode_service/demo_gps_service, race_mode gps_track_service,
   models race_track.dart/race_session.dart (Timestamp), bootstrap's
   Firebase.initializeApp. No FCM code exists in lib yet.
+- Email: Resend SMTP live on the MPYC Supabase project (sender
+  team@mpyc-raceday.app, domain verified via Cloudflare auto-DNS, Resend
+  Supabase integration). Owner signed in and claimed web_admin.
+- Weather: Worker /api/weather now includes MPYC Ambient (primary; REST
+  via optional secrets AMBIENT_APP_KEY/AMBIENT_API_KEY, else public
+  dashboard scrape), NWS, CO-OPS and WU, plus `primary`. App reads it via
+  lib/core/weather_feed.dart (FeedWeatherRepository). Weather log entries
+  and alert thresholds (club_settings key weather_alerts) on Supabase.
+- Member roster admin page on Supabase (roles via assign_club_roles).
+- Luke approved deploying this branch to mpyc-raceday.app (2026-12-12).
 - Gaps: `notifyCrew` calls Edge/Worker function `send-crew-notification`,
   which does not exist yet. Resend SMTP not started (needs Luke's
   browser session for Resend/Cloudflare/Supabase consent).
