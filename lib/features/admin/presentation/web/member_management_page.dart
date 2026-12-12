@@ -1,20 +1,39 @@
 import 'dart:async';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:data_table_2/data_table_2.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:mpyc_raceday/features/admin/data/member_roster.dart';
 import 'package:mpyc_raceday/shared/services/audit_service.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-class MemberManagementPage extends StatefulWidget {
+class MemberManagementPage extends ConsumerStatefulWidget {
   const MemberManagementPage({super.key});
 
   @override
-  State<MemberManagementPage> createState() => _MemberManagementPageState();
+  ConsumerState<MemberManagementPage> createState() =>
+      _MemberManagementPageState();
 }
 
-class _MemberManagementPageState extends State<MemberManagementPage> {
+class _MemberManagementPageState extends ConsumerState<MemberManagementPage> {
+  MemberRosterActions get _actions => ref.read(memberRosterActionsProvider);
+
+  void _toast(String message, {bool error = false}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: error ? Colors.red : null,
+      ),
+    );
+  }
+
+  Map<String, dynamic>? _byId(String id) =>
+      (ref.read(memberRosterProvider).value ?? const [])
+          .where((m) => m['id'] == id)
+          .firstOrNull;
+
   final _searchController = TextEditingController();
   final Set<String> _selectedIds = <String>{};
   String _search = '';
@@ -29,6 +48,7 @@ class _MemberManagementPageState extends State<MemberManagementPage> {
     ('rc_chair', 'RC Chair', Colors.blue, Icons.flag),
     ('skipper', 'Skipper', Colors.teal, Icons.sailing),
     ('crew', 'Crew', Colors.grey, Icons.person),
+    ('member', 'Member', Colors.green, Icons.badge),
   ];
 
   @override
@@ -39,30 +59,18 @@ class _MemberManagementPageState extends State<MemberManagementPage> {
 
   @override
   Widget build(BuildContext context) {
-    final stream = FirebaseFirestore.instance.collection('members').snapshots();
+    final snapshot = ref.watch(memberRosterProvider);
 
-    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: stream,
-      builder: (context, snapshot) {
-        final docs = snapshot.data?.docs ?? const [];
-        // Hide legacy UID-keyed mirror docs (old sign-ins created a second
-        // copy of each member keyed by their auth UID). migrateUserRoles
-        // deletes them; until it has run, don't list anyone twice.
-        final canonicalUids = <String>{
-          for (final d in docs)
-            if (d.data()['firebaseUid'] is String &&
-                d.id != d.data()['firebaseUid'])
-              d.data()['firebaseUid'] as String,
-        };
-        final members = docs
-            .where((doc) {
-              final uid = doc.data()['firebaseUid'];
-              final isMirror =
-                  doc.data()['isUidMirror'] == true || doc.id == uid;
-              return !(isMirror && canonicalUids.contains(uid));
-            })
-            .map((doc) => {'id': doc.id, ...doc.data()})
-            .toList();
+    return Builder(
+      builder: (context) {
+        if (snapshot.hasError) {
+          return Center(child: Text('Could not load members: ${snapshot.error}'));
+        }
+        final members = snapshot.value ?? const <Map<String, dynamic>>[];
+        // Keep the open detail panel in step with live data.
+        final detail = _detailMember == null
+            ? null
+            : members.where((m) => m['id'] == _detailMember!['id']).firstOrNull;
 
         final filtered =
             members.where((member) {
@@ -228,16 +236,21 @@ class _MemberManagementPageState extends State<MemberManagementPage> {
               ),
             ),
             // Detail panel
-            if (_detailMember != null) ...[
+            if (detail != null) ...[
               const VerticalDivider(width: 1),
               SizedBox(
                 width: 380,
                 child: _MemberDetailPanel(
-                  member: _detailMember!,
+                  member: detail,
                   onClose: () => setState(() => _detailMember = null),
-                  onRolesChanged: () => setState(() {}),
-                  onEdit: () => _showEditMemberDialog(_detailMember!),
-                  onDelete: () => _deleteMember(_detailMember!['id'] as String),
+                  onToggleRole: (role, add) => _setRole(detail, role, add),
+                  onToggleActive: () => _actions
+                      .setActive(detail, detail['isActive'] == false)
+                      .catchError(
+                        (Object e) => _toast('Update failed: $e', error: true),
+                      ),
+                  onEdit: () => _showEditMemberDialog(detail),
+                  onDelete: () => _deleteMember(detail['id'] as String),
                 ),
               ),
             ],
@@ -335,11 +348,34 @@ class _MemberManagementPageState extends State<MemberManagementPage> {
     return map[_sortBy];
   }
 
+  Future<void> _setRole(
+    Map<String, dynamic> member,
+    String role,
+    bool add,
+  ) async {
+    try {
+      await _actions.setRole(member, role, add: add);
+      unawaited(AuditService().log(
+        action: add ? 'add_role' : 'remove_role',
+        entityType: 'member',
+        entityId: member['id'] as String,
+        category: 'settings',
+        details: {
+          'role': role,
+          'memberName': '${member['firstName']} ${member['lastName']}',
+        },
+      ));
+    } on StateError catch (e) {
+      _toast('${e.message}. Roles go to app accounts; approve them under '
+          'Accounts once they sign up.');
+    } catch (e) {
+      _toast('Role change failed: $e', error: true);
+    }
+  }
+
   String _relativeTime(Object? value) {
     DateTime? dt;
-    if (value is Timestamp) {
-      dt = value.toDate();
-    } else if (value is String) {
+    if (value is String) {
       dt = DateTime.tryParse(value);
     }
     if (dt == null) return 'Never';
@@ -384,31 +420,20 @@ class _MemberManagementPageState extends State<MemberManagementPage> {
     );
     if (selected == null) return;
 
-    final batch = FirebaseFirestore.instance.batch();
+    var skipped = 0;
     for (final id in _selectedIds) {
-      final doc = FirebaseFirestore.instance.collection('members').doc(id);
-      if (add) {
-        batch.update(doc, {
-          'roles': FieldValue.arrayUnion([selected]),
-        });
-      } else {
-        batch.update(doc, {
-          'roles': FieldValue.arrayRemove([selected]),
-        });
+      final member = _byId(id);
+      if (member == null || member['userId'] == null) {
+        skipped++;
+        continue;
       }
-    }
-    await batch.commit();
-    final audit = AuditService();
-    for (final id in _selectedIds) {
-      unawaited(audit.log(
-        action: add ? 'add_role' : 'remove_role',
-        entityType: 'member',
-        entityId: id,
-        category: 'settings',
-        details: {'role': selected},
-      ));
+      await _setRole(member, selected, add);
     }
     setState(_selectedIds.clear);
+    if (skipped > 0) {
+      _toast('$skipped selected member(s) have no app account, so no role '
+          'was changed for them.');
+    }
   }
 
   Future<void> _bulkDeactivate() async {
@@ -430,13 +455,11 @@ class _MemberManagementPageState extends State<MemberManagementPage> {
     );
     if (confirm != true) return;
 
-    final batch = FirebaseFirestore.instance.batch();
     final audit = AuditService();
     for (final id in _selectedIds) {
-      final doc = FirebaseFirestore.instance.collection('members').doc(id);
-      batch.update(doc, {'isActive': false});
+      final member = _byId(id);
+      if (member != null) await _actions.setActive(member, false);
     }
-    await batch.commit();
     for (final id in _selectedIds) {
       unawaited(audit.log(
         action: 'deactivate_member',
@@ -518,7 +541,8 @@ class _MemberManagementPageState extends State<MemberManagementPage> {
                     Expanded(child: TextFormField(controller: phrfCtrl, decoration: const InputDecoration(labelText: 'PHRF Rating'), keyboardType: TextInputType.number)),
                   ]),
                   const SizedBox(height: 12),
-                  Text('New members default to Crew role.',
+                  Text('Roles are set on the app account once this member '
+                      'signs up and is approved.',
                       style: TextStyle(fontSize: 12, color: Colors.grey[600])),
                 ],
               ),
@@ -533,7 +557,7 @@ class _MemberManagementPageState extends State<MemberManagementPage> {
           FilledButton(
             onPressed: () async {
               if (!formKey.currentState!.validate()) return;
-              await FirebaseFirestore.instance.collection('members').add({
+              await _actions.save({
                 'firstName': firstNameCtrl.text.trim(),
                 'lastName': lastNameCtrl.text.trim(),
                 'email': emailCtrl.text.trim(),
@@ -544,13 +568,8 @@ class _MemberManagementPageState extends State<MemberManagementPage> {
                 'sailNumber': sailNumCtrl.text.trim(),
                 'boatClass': boatClassCtrl.text.trim(),
                 'phrfRating': int.tryParse(phrfCtrl.text.trim()),
-                'roles': ['crew'],
                 'membershipStatus': 'active',
-                'membershipCategory': '',
-                'memberTags': <String>[],
                 'isActive': true,
-                'emergencyContact': {'name': '', 'phone': ''},
-                'createdAt': FieldValue.serverTimestamp(),
               });
               if (dialogContext.mounted) Navigator.pop(dialogContext);
             },
@@ -562,7 +581,6 @@ class _MemberManagementPageState extends State<MemberManagementPage> {
   }
 
   void _showEditMemberDialog(Map<String, dynamic> member) {
-    final id = member['id'] as String;
     final firstNameCtrl = TextEditingController(text: member['firstName'] as String? ?? '');
     final lastNameCtrl = TextEditingController(text: member['lastName'] as String? ?? '');
     final emailCtrl = TextEditingController(text: member['email'] as String? ?? '');
@@ -632,7 +650,8 @@ class _MemberManagementPageState extends State<MemberManagementPage> {
           ),
           FilledButton(
             onPressed: () async {
-              await FirebaseFirestore.instance.collection('members').doc(id).update({
+              await _actions.save({
+                ...member,
                 'firstName': firstNameCtrl.text.trim(),
                 'lastName': lastNameCtrl.text.trim(),
                 'email': emailCtrl.text.trim(),
@@ -647,7 +666,6 @@ class _MemberManagementPageState extends State<MemberManagementPage> {
                   'name': ecNameCtrl.text.trim(),
                   'phone': ecPhoneCtrl.text.trim(),
                 },
-                'updatedAt': FieldValue.serverTimestamp(),
               });
               if (dialogContext.mounted) Navigator.pop(dialogContext);
               setState(() => _detailMember = null);
@@ -683,7 +701,7 @@ class _MemberManagementPageState extends State<MemberManagementPage> {
     );
     if (confirm != true) return;
     try {
-      await FirebaseFirestore.instance.collection('members').doc(id).delete();
+      await _actions.delete(id);
       setState(() => _detailMember = null);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -721,11 +739,9 @@ class _MemberManagementPageState extends State<MemberManagementPage> {
       ),
     );
     if (confirm != true) return;
-    final batch = FirebaseFirestore.instance.batch();
     for (final id in _selectedIds) {
-      batch.delete(FirebaseFirestore.instance.collection('members').doc(id));
+      await _actions.delete(id);
     }
-    await batch.commit();
     setState(_selectedIds.clear);
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -796,14 +812,16 @@ class _MemberDetailPanel extends StatelessWidget {
   const _MemberDetailPanel({
     required this.member,
     required this.onClose,
-    required this.onRolesChanged,
+    required this.onToggleRole,
+    required this.onToggleActive,
     required this.onEdit,
     required this.onDelete,
   });
 
   final Map<String, dynamic> member;
   final VoidCallback onClose;
-  final VoidCallback onRolesChanged;
+  final void Function(String role, bool add) onToggleRole;
+  final VoidCallback onToggleActive;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
 
@@ -813,6 +831,7 @@ class _MemberDetailPanel extends StatelessWidget {
     ('rc_chair', 'RC Chair', Colors.blue, Icons.flag),
     ('skipper', 'Skipper', Colors.teal, Icons.sailing),
     ('crew', 'Crew', Colors.grey, Icons.person),
+    ('member', 'Member', Colors.green, Icons.badge),
   ];
 
   List<String> get _roles {
@@ -825,7 +844,6 @@ class _MemberDetailPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final id = member['id'] as String;
     final firstName = member['firstName'] as String? ?? '';
     final lastName = member['lastName'] as String? ?? '';
     final initials =
@@ -914,33 +932,17 @@ class _MemberDetailPanel extends StatelessWidget {
                 label: Text(entry.$2),
                 selected: hasRole,
                 selectedColor: entry.$3.withValues(alpha: 0.2),
-                onSelected: (selected) {
-                  final doc = FirebaseFirestore.instance
-                      .collection('members')
-                      .doc(id);
-                  if (selected) {
-                    doc.update({
-                      'roles': FieldValue.arrayUnion([entry.$1]),
-                    });
-                  } else {
-                    doc.update({
-                      'roles': FieldValue.arrayRemove([entry.$1]),
-                    });
-                  }
-                  AuditService().log(
-                    action: selected ? 'add_role' : 'remove_role',
-                    entityType: 'member',
-                    entityId: id,
-                    category: 'settings',
-                    details: {'role': entry.$1, 'memberName': '${member['firstName']} ${member['lastName']}'},
-                  );
-                  onRolesChanged();
-                },
+                onSelected: member['userId'] == null
+                    ? null
+                    : (selected) => onToggleRole(entry.$1, selected),
               );
             }).toList(),
           ),
           const SizedBox(height: 4),
-          Text('Role changes are logged to audit trail',
+          Text(
+              member['userId'] == null
+                  ? 'No app account yet. Roles can be set once they sign up.'
+                  : 'Role changes are logged to audit trail',
               style: Theme.of(context)
                   .textTheme
                   .bodySmall
@@ -949,7 +951,10 @@ class _MemberDetailPanel extends StatelessWidget {
 
           // App Access
           _sectionTitle(context, 'APP ACCESS'),
-          _infoRow('Firebase UID', '${member['firebaseUid'] ?? 'Not linked'}'),
+          _infoRow(
+            'Account',
+            member['userId'] == null ? 'Not signed up' : 'Linked',
+          ),
           _infoRow('Last Login', _formatLastLogin(member['lastLogin'])),
           const SizedBox(height: 16),
 
@@ -968,14 +973,7 @@ class _MemberDetailPanel extends StatelessWidget {
           SizedBox(
             width: double.infinity,
             child: OutlinedButton.icon(
-              onPressed: () {
-                final doc = FirebaseFirestore.instance
-                    .collection('members')
-                    .doc(id);
-                final isActive = member['isActive'] != false;
-                doc.update({'isActive': !isActive});
-                onRolesChanged();
-              },
+              onPressed: onToggleActive,
               icon: Icon(
                 member['isActive'] != false
                     ? Icons.block
@@ -1046,9 +1044,7 @@ class _MemberDetailPanel extends StatelessWidget {
 
   String _formatLastLogin(Object? value) {
     DateTime? dt;
-    if (value is Timestamp) {
-      dt = value.toDate();
-    } else if (value is String && value.isNotEmpty) {
+    if (value is String && value.isNotEmpty) {
       dt = DateTime.tryParse(value);
     }
     if (dt == null) return 'Never';
