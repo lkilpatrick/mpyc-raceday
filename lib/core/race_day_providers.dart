@@ -201,3 +201,53 @@ final nextEventProvider = StreamProvider.autoDispose<RaceEvent?>((ref) {
         .map((e) => e.isEmpty ? null : e.first),
   );
 });
+
+/// The next [3] events from now on.
+final upcomingEventsProvider = StreamProvider.autoDispose<List<RaceEvent>>((
+  ref,
+) {
+  final now = DateTime.now();
+  return _withClub(
+    ref,
+    (clubId) => ref
+        .watch(raceEventRepositoryProvider)
+        .watchEvents(clubId, from: now, to: now.add(const Duration(days: 365)))
+        .map((e) => e.take(3).toList()),
+  );
+});
+
+/// The two most recent past events, newest first.
+final pastEventsProvider = Provider.autoDispose<AsyncValue<List<RaceEvent>>>((
+  ref,
+) {
+  final now = DateTime.now();
+  return ref
+      .watch(recentEventsProvider)
+      .whenData((e) => e.where((x) => x.eventDate.isBefore(now)).take(2).toList());
+});
+
+/// The latest fleet broadcasts, newest first.
+final recentBroadcastsProvider =
+    StreamProvider.autoDispose<List<FleetBroadcast>>(
+      (ref) => _withClub(
+        ref,
+        (clubId) => ref
+            .watch(broadcastRepositoryProvider)
+            .watchBroadcasts(clubId, limit: 5),
+      ),
+    );
+
+/// A displayable URL for a stored file reference: an http(s) URL as is, or
+/// `bucket/path` in Supabase Storage as a signed URL.
+final storedFileUrlProvider = FutureProvider.autoDispose.family<String?, String>(
+  (ref, stored) async {
+    if (stored.isEmpty) return null;
+    if (stored.startsWith('http')) return stored;
+    final slash = stored.indexOf('/');
+    if (slash <= 0) return null;
+    final uri = await ref
+        .watch(fileStorageProvider)
+        .signedUrl(stored.substring(0, slash), stored.substring(slash + 1));
+    return uri.toString();
+  },
+);

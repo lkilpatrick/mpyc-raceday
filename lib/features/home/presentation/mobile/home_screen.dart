@@ -1,12 +1,14 @@
 import 'dart:typed_data';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
+import 'package:raceday_domain/data.dart' as d;
+
+import '../../../../core/backend_providers.dart';
+import '../../../../core/race_day_providers.dart';
 
 import '../../../app_mode/data/app_mode.dart';
 import '../../../auth/data/auth_providers.dart';
@@ -92,25 +94,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 // Today's Race hero card
 // ═══════════════════════════════════════════════════════
 
-class _TodaysRaceCard extends StatelessWidget {
+class _TodaysRaceCard extends ConsumerWidget {
   const _TodaysRaceCard();
 
   @override
-  Widget build(BuildContext context) {
-    final now = DateTime.now();
-    final todayStart = DateTime(now.year, now.month, now.day);
-    final todayEnd = todayStart.add(const Duration(days: 1));
-
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('race_events')
-          .where('date', isGreaterThanOrEqualTo: Timestamp.fromDate(todayStart))
-          .where('date', isLessThan: Timestamp.fromDate(todayEnd))
-          .limit(1)
-          .snapshots(),
-      builder: (context, snap) {
-        final docs = snap.data?.docs ?? [];
-        if (docs.isEmpty) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final event = ref.watch(todaysEventProvider).value;
+    return Builder(
+      builder: (context) {
+        if (event == null) {
           return Card(
             child: Padding(
               padding: const EdgeInsets.all(20),
@@ -128,13 +120,14 @@ class _TodaysRaceCard extends StatelessWidget {
           );
         }
 
-        final d = docs.first.data() as Map<String, dynamic>;
-        final eventId = docs.first.id;
-        final name = d['name'] as String? ?? 'Race Day';
-        final status = d['status'] as String? ?? 'setup';
-        final courseId = d['courseId'] as String? ?? '';
-        final courseNumber = d['courseNumber'] as String? ?? '';
-        final courseName = d['courseName'] as String? ?? '';
+        final eventId = event.id;
+        final name = event.name.isEmpty ? 'Race Day' : event.name;
+        final status = event.sessionStatus.wire;
+        final courseId = event.courseId ?? '';
+        const courseNumber = '';
+        final courseName = courseId.isEmpty
+            ? ''
+            : ref.watch(courseNameProvider(courseId)).value ?? '';
         final courseLabel = courseNumber.isNotEmpty
             ? 'Course $courseNumber'
             : courseName.isNotEmpty
@@ -255,7 +248,7 @@ class _MiniStat extends StatelessWidget {
 // Weather Card (prominent, always visible)
 // ═══════════════════════════════════════════════════════
 
-class _WeatherCard extends StatelessWidget {
+class _WeatherCard extends ConsumerWidget {
   const _WeatherCard();
 
   static const _dirs = [
@@ -278,14 +271,11 @@ class _WeatherCard extends StatelessWidget {
   ];
 
   @override
-  Widget build(BuildContext context) {
-    return StreamBuilder<DocumentSnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('weather')
-          .doc('mpyc_station')
-          .snapshots(),
-      builder: (context, snap) {
-        if (!snap.hasData || !snap.data!.exists) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final r = ref.watch(primaryStationProvider).value;
+    return Builder(
+      builder: (context) {
+        if (r == null) {
           return Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -302,13 +292,12 @@ class _WeatherCard extends StatelessWidget {
             ),
           );
         }
-        final d = snap.data!.data() as Map<String, dynamic>? ?? {};
-        final wind = (d['speedKts'] as num?)?.toDouble() ?? 0;
-        final gust = (d['gustKts'] as num?)?.toDouble();
-        final dir = (d['dirDeg'] as num?)?.toInt() ?? 0;
-        final temp = (d['tempF'] as num?)?.toDouble();
-        final humidity = (d['humidity'] as num?)?.toInt();
-        final pressure = (d['pressureInHg'] as num?)?.toDouble();
+        final wind = r.speedKts ?? 0;
+        final gust = r.gustKts;
+        final dir = r.dirDeg ?? 0;
+        final temp = r.tempF;
+        final humidity = r.humidity?.toInt();
+        final pressure = r.pressureInHg;
         final dirLabel = _dirs[((dir + 11) % 360 ~/ 22.5) % 16];
 
         return Card(
@@ -419,15 +408,15 @@ class _WeatherCard extends StatelessWidget {
 // Your Boat Card (photo, boat info, skipper/crew)
 // ═══════════════════════════════════════════════════════
 
-class _YourBoatCard extends StatefulWidget {
+class _YourBoatCard extends ConsumerStatefulWidget {
   const _YourBoatCard({required this.member});
   final Member member;
 
   @override
-  State<_YourBoatCard> createState() => _YourBoatCardState();
+  ConsumerState<_YourBoatCard> createState() => _YourBoatCardState();
 }
 
-class _YourBoatCardState extends State<_YourBoatCard> {
+class _YourBoatCardState extends ConsumerState<_YourBoatCard> {
   String? _boatPhotoUrl;
   bool _uploading = false;
 
@@ -438,15 +427,18 @@ class _YourBoatCardState extends State<_YourBoatCard> {
   }
 
   Future<void> _loadBoatPhoto() async {
-    final doc = await FirebaseFirestore.instance
-        .collection('members')
-        .doc(widget.member.id)
-        .get();
-    if (mounted) {
-      setState(() {
-        _boatPhotoUrl = doc.data()?['boatPhotoUrl'] as String?;
-      });
-    }
+    try {
+      final club = await ref.read(currentClubProvider.future);
+      if (club == null) return;
+      final me = await ref
+          .read(memberRepositoryProvider)
+          .watchMyMember(club.id)
+          .first;
+      final stored = me?.boatPhotoUrl;
+      if (stored == null || stored.isEmpty) return;
+      final url = await ref.read(storedFileUrlProvider(stored).future);
+      if (mounted) setState(() => _boatPhotoUrl = url);
+    } catch (_) {}
   }
 
   Future<void> _uploadBoatPhoto() async {
@@ -460,20 +452,24 @@ class _YourBoatCardState extends State<_YourBoatCard> {
 
     setState(() => _uploading = true);
     try {
+      final club = await ref.read(currentClubProvider.future);
+      if (club == null) throw StateError('Not signed in to a club');
       final bytes = await xFile.readAsBytes();
-      final ref = FirebaseStorage.instance.ref(
-        'boat_photos/${widget.member.id}.jpg',
-      );
-      await ref.putData(
-        Uint8List.fromList(bytes),
-        SettableMetadata(contentType: 'image/jpeg'),
-      );
-      final url = await ref.getDownloadURL();
-
-      await FirebaseFirestore.instance
-          .collection('members')
-          .doc(widget.member.id)
-          .update({'boatPhotoUrl': url});
+      final path = '${club.id}/boats/${widget.member.id}.jpg';
+      await ref
+          .read(fileStorageProvider)
+          .upload(
+            'photos',
+            path,
+            Uint8List.fromList(bytes),
+            contentType: 'image/jpeg',
+          );
+      final stored = 'photos/$path';
+      await ref
+          .read(memberRepositoryProvider)
+          .updateMyProfile(club.id, d.MemberProfileUpdate(boatPhotoUrl: stored));
+      ref.invalidate(storedFileUrlProvider(stored));
+      final url = await ref.read(storedFileUrlProvider(stored).future);
 
       if (mounted) setState(() => _boatPhotoUrl = url);
     } catch (e) {
@@ -634,27 +630,16 @@ class _YourBoatCardState extends State<_YourBoatCard> {
 // Race Control (PRO/Admin during active event)
 // ═══════════════════════════════════════════════════════
 
-class _RaceControlCard extends StatelessWidget {
+class _RaceControlCard extends ConsumerWidget {
   const _RaceControlCard();
 
   @override
-  Widget build(BuildContext context) {
-    final now = DateTime.now();
-    final todayStart = DateTime(now.year, now.month, now.day);
-    final todayEnd = todayStart.add(const Duration(days: 1));
-
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('race_events')
-          .where('date', isGreaterThanOrEqualTo: Timestamp.fromDate(todayStart))
-          .where('date', isLessThan: Timestamp.fromDate(todayEnd))
-          .limit(1)
-          .snapshots(),
-      builder: (context, snap) {
-        final docs = snap.data?.docs ?? [];
-        if (docs.isEmpty) return const SizedBox.shrink();
-
-        final eventId = docs.first.id;
+  Widget build(BuildContext context, WidgetRef ref) {
+    final event = ref.watch(todaysEventProvider).value;
+    return Builder(
+      builder: (context) {
+        if (event == null) return const SizedBox.shrink();
+        final eventId = event.id;
 
         return Card(
           color: Colors.indigo.shade50,
@@ -827,20 +812,14 @@ class _RaceModeCard extends StatelessWidget {
 // Upcoming Races
 // ═══════════════════════════════════════════════════════
 
-class _UpcomingRacesCard extends StatelessWidget {
+class _UpcomingRacesCard extends ConsumerWidget {
   const _UpcomingRacesCard();
 
   @override
-  Widget build(BuildContext context) {
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('race_events')
-          .where('date', isGreaterThanOrEqualTo: Timestamp.now())
-          .orderBy('date')
-          .limit(3)
-          .snapshots(),
-      builder: (context, snap) {
-        final docs = snap.data?.docs ?? [];
+  Widget build(BuildContext context, WidgetRef ref) {
+    final docs = ref.watch(upcomingEventsProvider).value ?? const <d.RaceEvent>[];
+    return Builder(
+      builder: (context) {
         if (docs.isEmpty) return const SizedBox.shrink();
 
         return Card(
@@ -864,14 +843,10 @@ class _UpcomingRacesCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 ...docs.map((doc) {
-                  final d = doc.data() as Map<String, dynamic>;
-                  final name = d['name'] as String? ?? '';
-                  final ts = d['date'] as Timestamp?;
-                  final series = d['series'] as String? ?? '';
-                  // unused: dateStr
-                  final daysAway = ts != null
-                      ? ts.toDate().difference(DateTime.now()).inDays
-                      : 0;
+                  final name = doc.name;
+                  final ts = doc.eventDate;
+                  const series = '';
+                  final daysAway = ts.difference(DateTime.now()).inDays;
 
                   return InkWell(
                     onTap: () => context.push('/schedule/event/${doc.id}'),
@@ -890,9 +865,7 @@ class _UpcomingRacesCard extends StatelessWidget {
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
                                 Text(
-                                  ts != null
-                                      ? DateFormat('d').format(ts.toDate())
-                                      : '',
+                                  DateFormat('d').format(ts),
                                   style: TextStyle(
                                     fontSize: 16,
                                     fontWeight: FontWeight.bold,
@@ -900,9 +873,7 @@ class _UpcomingRacesCard extends StatelessWidget {
                                   ),
                                 ),
                                 Text(
-                                  ts != null
-                                      ? DateFormat('MMM').format(ts.toDate())
-                                      : '',
+                                  DateFormat('MMM').format(ts),
                                   style: TextStyle(
                                     fontSize: 10,
                                     color: Colors.teal.shade700,
@@ -1006,20 +977,14 @@ class _MaintenanceAlertCard extends ConsumerWidget {
 // Recent results card
 // ═══════════════════════════════════════════════════════
 
-class _RecentResultsCard extends StatelessWidget {
+class _RecentResultsCard extends ConsumerWidget {
   const _RecentResultsCard();
 
   @override
-  Widget build(BuildContext context) {
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('race_events')
-          .where('date', isLessThan: Timestamp.now())
-          .orderBy('date', descending: true)
-          .limit(2)
-          .snapshots(),
-      builder: (context, snap) {
-        final docs = snap.data?.docs ?? [];
+  Widget build(BuildContext context, WidgetRef ref) {
+    final docs = ref.watch(pastEventsProvider).value ?? const <d.RaceEvent>[];
+    return Builder(
+      builder: (context) {
         if (docs.isEmpty) return const SizedBox.shrink();
 
         return Card(
@@ -1043,13 +1008,10 @@ class _RecentResultsCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 ...docs.map((doc) {
-                  final d = doc.data() as Map<String, dynamic>;
-                  final name = d['name'] as String? ?? '';
-                  final ts = d['date'] as Timestamp?;
-                  final status = d['status'] as String? ?? '';
-                  final dateStr = ts != null
-                      ? DateFormat('EEE, MMM d').format(ts.toDate())
-                      : '';
+                  final name = doc.name;
+                  final ts = doc.eventDate;
+                  final status = doc.sessionStatus.wire;
+                  final dateStr = DateFormat('EEE, MMM d').format(ts);
 
                   return InkWell(
                     onTap: () => context.push('/schedule/event/${doc.id}'),
@@ -1111,25 +1073,20 @@ class _RecentResultsCard extends StatelessWidget {
 // Fleet Broadcast History Card (Skipper view)
 // ═══════════════════════════════════════════════════════
 
-class _BroadcastHistoryCard extends StatelessWidget {
+class _BroadcastHistoryCard extends ConsumerWidget {
   const _BroadcastHistoryCard();
 
   @override
-  Widget build(BuildContext context) {
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('fleet_broadcasts')
-          .orderBy('sentAt', descending: true)
-          .limit(5)
-          .snapshots(),
-      builder: (context, snap) {
-        final docs = snap.data?.docs ?? [];
+  Widget build(BuildContext context, WidgetRef ref) {
+    final docs = ref.watch(recentBroadcastsProvider).value ?? const <d.FleetBroadcast>[];
+    return Builder(
+      builder: (context) {
         if (docs.isEmpty) return const SizedBox.shrink();
 
-        final latest = docs.first.data() as Map<String, dynamic>;
-        final latestMsg = latest['message'] as String? ?? '';
-        final latestType = latest['type'] as String? ?? 'general';
-        final latestAt = (latest['sentAt'] as Timestamp?)?.toDate();
+        final latest = docs.first;
+        final latestMsg = latest.message;
+        final latestType = _camel(latest.type);
+        final latestAt = latest.sentAt?.toLocal();
 
         return Card(
           clipBehavior: Clip.antiAlias,
@@ -1188,10 +1145,9 @@ class _BroadcastHistoryCard extends StatelessWidget {
               // Older messages
               if (docs.length > 1)
                 ...docs.skip(1).map((doc) {
-                  final d = doc.data() as Map<String, dynamic>;
-                  final msg = d['message'] as String? ?? '';
-                  final type = d['type'] as String? ?? 'general';
-                  final at = (d['sentAt'] as Timestamp?)?.toDate();
+                  final msg = doc.message;
+                  final type = _camel(doc.type);
+                  final at = doc.sentAt?.toLocal();
                   return ListTile(
                     dense: true,
                     leading: Icon(
@@ -1248,3 +1204,7 @@ String _roleLabel(MemberRole role) => switch (role) {
       MemberRole.crew => 'Crew',
       MemberRole.member => 'Member',
     };
+
+/// Broadcast types are stored snake_case ('general_recall').
+String _camel(String s) =>
+    s.replaceAllMapped(RegExp('_([a-z])'), (m) => m.group(1)!.toUpperCase());

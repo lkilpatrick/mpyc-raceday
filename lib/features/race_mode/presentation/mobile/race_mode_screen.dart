@@ -1,6 +1,4 @@
 import 'dart:async';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,7 +6,10 @@ import 'package:geolocator/geolocator.dart';
 import 'package:intl/intl.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../../../../core/backend_providers.dart';
+import '../../../../core/race_day_providers.dart';
 import '../../../auth/data/auth_providers.dart';
+import '../../application/race_track_recorder.dart';
 import '../../data/models/race_track.dart';
 
 class RaceModeScreen extends ConsumerStatefulWidget {
@@ -37,6 +38,26 @@ class _RaceModeScreenState extends ConsumerState<RaceModeScreen> {
   String _eventName = '';
   String _courseId = '';
 
+  RaceTrackRecorder? _recorder;
+
+  RaceTrackRecorder? get _rec {
+    if (_recorder != null) return _recorder;
+    final clubId = ref.read(currentClubIdProvider);
+    final uid = ref.read(currentUidProvider);
+    if (clubId == null || uid == null || _eventId.isEmpty) return null;
+    final member = ref.read(currentUserProvider).value;
+    return _recorder = RaceTrackRecorder(
+      clubId: clubId,
+      eventId: _eventId,
+      boatKey: uid,
+      userId: uid,
+      sailNumber: member?.sailNumber ?? '',
+      boatName: member?.boatName ?? '',
+      boatClass: member?.boatClass,
+      tracking: ref.read(trackingRepositoryProvider),
+    );
+  }
+
   // Stats
   double _currentSpeedKnots = 0;
   double _maxSpeedKnots = 0;
@@ -53,27 +74,24 @@ class _RaceModeScreenState extends ConsumerState<RaceModeScreen> {
     _positionSub?.cancel();
     _elapsedTimer?.cancel();
     WakelockPlus.disable();
+    unawaited(_recorder?.flush());
     super.dispose();
   }
 
   Future<void> _loadTodaysEvent() async {
-    final now = DateTime.now();
-    final todayStart = DateTime(now.year, now.month, now.day);
-    final todayEnd = todayStart.add(const Duration(days: 1));
     try {
-      final snap = await FirebaseFirestore.instance
-          .collection('race_events')
-          .where('date',
-              isGreaterThanOrEqualTo: Timestamp.fromDate(todayStart))
-          .where('date', isLessThan: Timestamp.fromDate(todayEnd))
-          .limit(1)
-          .get();
-      if (snap.docs.isNotEmpty && mounted) {
-        final d = snap.docs.first.data();
+      final club = await ref.read(currentClubProvider.future);
+      if (club == null) return;
+      final events = await ref
+          .read(raceEventRepositoryProvider)
+          .watchTodaysEvents(club.id)
+          .first;
+      if (events.isNotEmpty && mounted) {
+        final e = events.first;
         setState(() {
-          _eventId = snap.docs.first.id;
-          _eventName = d['name'] as String? ?? 'Race Day';
-          _courseId = d['courseId'] as String? ?? '';
+          _eventId = e.id;
+          _eventName = e.name.isEmpty ? 'Race Day' : e.name;
+          _courseId = e.courseId ?? '';
         });
       }
     } catch (_) {}
@@ -165,7 +183,9 @@ class _RaceModeScreenState extends ConsumerState<RaceModeScreen> {
       if (speedKnots > _maxSpeedKnots) _maxSpeedKnots = speedKnots;
     });
 
-    // Write live position to Firestore for spectator map (throttled)
+    // Store the track in batches (feeds the delayed viewer map) and
+    // broadcast the live position to RC (throttled).
+    unawaited(_rec?.record(point));
     _writeLivePosition(pos, speedKnots);
   }
 
@@ -180,27 +200,7 @@ class _RaceModeScreenState extends ConsumerState<RaceModeScreen> {
     }
     _lastLiveWrite = now;
 
-    final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
-    if (uid.isEmpty || _eventId.isEmpty) return;
-
-    final member = ref.read(currentUserProvider).value;
-
-    FirebaseFirestore.instance
-        .collection('live_positions')
-        .doc(uid)
-        .set({
-      'lat': pos.latitude,
-      'lon': pos.longitude,
-      'speedKnots': speedKnots,
-      'heading': pos.heading,
-      'accuracy': pos.accuracy,
-      'eventId': _eventId,
-      'memberId': uid,
-      'boatName': member?.boatName ?? '',
-      'sailNumber': member?.sailNumber ?? '',
-      'source': 'skipper',
-      'updatedAt': FieldValue.serverTimestamp(),
-    });
+    unawaited(_rec?.publish(_trackPoints.last));
   }
 
   Future<void> _finishRace() async {
@@ -235,15 +235,7 @@ class _RaceModeScreenState extends ConsumerState<RaceModeScreen> {
     _elapsedTimer?.cancel();
     unawaited(WakelockPlus.disable());
 
-    // Remove live position
-    final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
-    if (uid.isNotEmpty) {
-      unawaited(FirebaseFirestore.instance
-          .collection('live_positions')
-          .doc(uid)
-          .delete()
-          .catchError((_) {}));
-    }
+    unawaited(_recorder?.flush());
 
     setState(() {
       _state = _RaceState.finished;
@@ -262,9 +254,6 @@ class _RaceModeScreenState extends ConsumerState<RaceModeScreen> {
     setState(() => _uploading = true);
 
     try {
-      final member = ref.read(currentUserProvider).value;
-      final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
-
       final avgSpeed = _trackPoints.isNotEmpty
           ? _trackPoints
                   .map((p) => p.speedKnots ?? 0)
@@ -272,27 +261,18 @@ class _RaceModeScreenState extends ConsumerState<RaceModeScreen> {
               _trackPoints.length
           : 0.0;
 
-      final track = RaceTrack(
-        id: '',
-        memberId: member?.id ?? uid,
-        eventId: _eventId,
-        eventName: _eventName,
-        courseId: _courseId,
-        date: _startTime ?? DateTime.now(),
-        startTime: _startTime!,
-        finishTime: _finishTime,
-        points: _trackPoints,
-        boatName: member?.boatName,
-        sailNumber: member?.sailNumber,
-        boatClass: member?.boatClass,
+      final rec = _rec;
+      if (rec == null) {
+        throw StateError('No race today to attach this track to');
+      }
+      await rec.finish(
+        startedAt: _startTime,
+        finishedAt: _finishTime,
         distanceNm: _totalDistanceNm,
-        avgSpeedKnots: avgSpeed,
-        maxSpeedKnots: _maxSpeedKnots,
+        maxSpeedKts: _maxSpeedKnots,
+        avgSpeedKts: avgSpeed,
+        courseId: _courseId.isEmpty ? null : _courseId,
       );
-
-      await FirebaseFirestore.instance
-          .collection('race_tracks')
-          .add(track.toMap());
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -326,6 +306,7 @@ class _RaceModeScreenState extends ConsumerState<RaceModeScreen> {
       _maxSpeedKnots = 0;
       _currentSpeedKnots = 0;
       _elapsed = Duration.zero;
+      _recorder = null;
     });
   }
 

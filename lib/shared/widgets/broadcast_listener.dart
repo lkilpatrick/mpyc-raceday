@@ -1,10 +1,11 @@
 import 'dart:async';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:raceday_domain/data.dart' as d;
+
+import '../../core/backend_providers.dart';
 import '../../features/app_mode/data/app_mode.dart';
 import '../../features/courses/data/models/fleet_broadcast.dart';
 
@@ -24,68 +25,71 @@ class BroadcastListener extends ConsumerStatefulWidget {
 }
 
 class _BroadcastListenerState extends ConsumerState<BroadcastListener> {
-  StreamSubscription<QuerySnapshot>? _sub;
+  StreamSubscription<List<d.FleetBroadcast>>? _sub;
+  ProviderSubscription<AsyncValue<d.Club?>>? _clubSub;
   final Set<String> _shownIds = {};
   bool _dialogOpen = false;
+  String? _clubId;
 
   @override
   void initState() {
     super.initState();
-    _startListening();
+    _clubSub = ref.listenManual(currentClubProvider, (_, next) {
+      final id = next.value?.id;
+      if (id != _clubId) _startListening(id);
+    }, fireImmediately: true);
   }
 
   @override
   void dispose() {
     _sub?.cancel();
+    _clubSub?.close();
     super.dispose();
   }
 
-  void _startListening() {
-    // Listen to broadcasts created in the last 30 seconds (avoid replaying old ones)
-    final cutoff = Timestamp.fromDate(
-        DateTime.now().subtract(const Duration(seconds: 30)));
-
-    _sub = FirebaseFirestore.instance
-        .collection('fleet_broadcasts')
-        .where('sentAt', isGreaterThan: cutoff)
-        .orderBy('sentAt', descending: true)
-        .limit(5)
-        .snapshots()
-        .listen(_onSnapshot);
+  void _startListening(String? clubId) {
+    _sub?.cancel();
+    _sub = null;
+    _clubId = clubId;
+    if (clubId == null) return;
+    // Only pop up broadcasts sent from now on (avoid replaying old ones).
+    final cutoff = DateTime.now().subtract(const Duration(seconds: 30));
+    _sub = ref
+        .read(broadcastRepositoryProvider)
+        .watchBroadcasts(clubId, limit: 5)
+        .listen((list) => _onBroadcasts(list, cutoff), onError: (_) {});
   }
 
-  void _onSnapshot(QuerySnapshot snap) {
+  void _onBroadcasts(List<d.FleetBroadcast> list, DateTime cutoff) {
     final mode = currentAppMode();
 
-    for (final change in snap.docChanges) {
-      if (change.type != DocumentChangeType.added) continue;
-      final doc = change.doc;
-      final id = doc.id;
-      if (_shownIds.contains(id)) continue;
-      _shownIds.add(id);
+    for (final b in list) {
+      final sentAt = b.sentAt;
+      if (sentAt == null || !sentAt.isAfter(cutoff)) continue;
+      if (_shownIds.contains(b.id)) continue;
+      _shownIds.add(b.id);
 
-      final d = doc.data() as Map<String, dynamic>? ?? {};
-      final targetStr = d['target'] as String? ?? 'everyone';
-      final target = BroadcastTarget.values.firstWhere(
-        (t) => t.name == targetStr,
-        orElse: () => BroadcastTarget.everyone,
-      );
+      final target = switch (b.target) {
+        d.BroadcastTarget.everyone => BroadcastTarget.everyone,
+        d.BroadcastTarget.skippersOnly => BroadcastTarget.skippersOnly,
+        d.BroadcastTarget.onshore => BroadcastTarget.onshore,
+      };
 
       // Filter by target
       if (!_shouldShow(target, mode)) continue;
 
-      final message = d['message'] as String? ?? '';
-      final typeStr = d['type'] as String? ?? 'general';
-      final requiresAck = d['requiresAck'] as bool? ?? false;
-
       _showBroadcastModal(
-        broadcastId: id,
-        message: message,
-        typeStr: typeStr,
-        requiresAck: requiresAck,
+        broadcastId: b.id,
+        message: b.message,
+        typeStr: _camel(b.type),
+        requiresAck: b.requiresAck,
       );
     }
   }
+
+  /// Broadcast types are stored snake_case ('general_recall').
+  static String _camel(String s) =>
+      s.replaceAllMapped(RegExp('_([a-z])'), (m) => m.group(1)!.toUpperCase());
 
   bool _shouldShow(BroadcastTarget target, AppMode mode) {
     return switch (target) {
@@ -113,8 +117,10 @@ class _BroadcastListenerState extends ConsumerState<BroadcastListener> {
       barrierDismissible: !requiresAck,
       builder: (dialogContext) => AlertDialog(
         icon: Icon(Icons.campaign, color: color, size: 36),
-        title: Text(typeLabel,
-            style: TextStyle(fontWeight: FontWeight.bold, color: color)),
+        title: Text(
+          typeLabel,
+          style: TextStyle(fontWeight: FontWeight.bold, color: color),
+        ),
         content: Text(message, style: const TextStyle(fontSize: 16)),
         actions: [
           if (requiresAck)
@@ -138,25 +144,13 @@ class _BroadcastListenerState extends ConsumerState<BroadcastListener> {
   }
 
   Future<void> _acknowledge(String broadcastId) async {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
-    if (uid == null) return;
-
-    // Record ack
-    await FirebaseFirestore.instance
-        .collection('fleet_broadcasts')
-        .doc(broadcastId)
-        .collection('acks')
-        .doc(uid)
-        .set({
-      'ackedAt': FieldValue.serverTimestamp(),
-      'uid': uid,
-    });
-
-    // Increment ack count
-    await FirebaseFirestore.instance
-        .collection('fleet_broadcasts')
-        .doc(broadcastId)
-        .update({'ackCount': FieldValue.increment(1)});
+    final clubId = _clubId;
+    if (clubId == null) return;
+    try {
+      await ref
+          .read(broadcastRepositoryProvider)
+          .acknowledge(clubId, broadcastId);
+    } catch (_) {}
   }
 
   static String _friendlyType(String type) {
