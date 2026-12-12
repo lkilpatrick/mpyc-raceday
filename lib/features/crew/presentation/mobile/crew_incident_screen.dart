@@ -1,9 +1,9 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 
+import '../../../../core/race_day_lookup.dart';
+import '../../../../core/race_day_providers.dart';
 import '../../../incidents/data/models/race_incident.dart';
 import '../../../incidents/presentation/incidents_providers.dart';
 import '../../../skipper/presentation/widgets/weather_header.dart';
@@ -53,21 +53,12 @@ class _CrewIncidentScreenState extends ConsumerState<CrewIncidentScreen> {
   }
 
   Future<void> _captureContext() async {
-    // Load crew profile
-    final uid = FirebaseAuth.instance.currentUser?.uid;
-    if (uid != null) {
-      try {
-        final profileSnap = await FirebaseFirestore.instance
-            .collection('crew_profiles')
-            .doc(uid)
-            .get();
-        if (profileSnap.exists) {
-          final d = profileSnap.data()!;
-          _crewName = d['displayName'] as String? ?? '';
-          _crewPosition = d['boatPosition'] as String? ?? '';
-          _crewBoatLabel = d['boatLabel'] as String? ?? '';
-        }
-      } catch (_) {}
+    final ctx = await raceDayLookup(ref);
+    final profile = ctx.profile;
+    if (profile != null) {
+      _crewName = profile.displayName;
+      _crewPosition = profile.boatPosition ?? '';
+      _crewBoatLabel = profile.boatLabel ?? '';
     }
 
     // GPS
@@ -87,47 +78,24 @@ class _CrewIncidentScreenState extends ConsumerState<CrewIncidentScreen> {
       }
     } catch (_) {}
 
-    // Weather
-    try {
-      final weatherDoc = await FirebaseFirestore.instance
-          .collection('weather')
-          .doc('mpyc_station')
-          .get();
-      if (weatherDoc.exists) {
-        final d = weatherDoc.data()!;
-        _weatherSnap = WeatherSnapshot(
-          windSpeedKts: (d['speedKts'] as num?)?.toDouble(),
-          windSpeedMph: (d['speedMph'] as num?)?.toDouble(),
-          windDirDeg: (d['dirDeg'] as num?)?.toInt(),
-          windDirLabel: d['windDirLabel'] as String?,
-          gustKts: (d['gustKts'] as num?)?.toDouble(),
-          tempF: (d['tempF'] as num?)?.toDouble(),
-          humidity: (d['humidity'] as num?)?.toDouble(),
-          pressureInHg: (d['pressureInHg'] as num?)?.toDouble(),
-          source: d['source'] as String?,
-          stationName: d['station']?['name'] as String?,
-        );
-      }
-    } catch (_) {}
-
-    // Today's event
-    final now = DateTime.now();
-    final todayStart = DateTime(now.year, now.month, now.day);
-    final todayEnd = todayStart.add(const Duration(days: 1));
-    try {
-      final snap = await FirebaseFirestore.instance
-          .collection('race_events')
-          .where('date',
-              isGreaterThanOrEqualTo: Timestamp.fromDate(todayStart))
-          .where('date', isLessThan: Timestamp.fromDate(todayEnd))
-          .limit(1)
-          .get();
-      if (snap.docs.isNotEmpty) {
-        _eventId = snap.docs.first.id;
-        _eventName =
-            snap.docs.first.data()['name'] as String? ?? '';
-      }
-    } catch (_) {}
+    final r = ctx.station;
+    if (r != null) {
+      _weatherSnap = WeatherSnapshot(
+        windSpeedKts: r.speedKts,
+        windSpeedMph: r.speedKts == null ? null : r.speedKts! * 1.15078,
+        windDirDeg: r.dirDeg,
+        gustKts: r.gustKts,
+        tempF: r.tempF,
+        humidity: r.humidity,
+        pressureInHg: r.pressureInHg,
+        source: r.source,
+        stationName: r.stationName,
+      );
+    }
+    if (ctx.event != null) {
+      _eventId = ctx.event!.id;
+      _eventName = ctx.event!.name;
+    }
 
     if (mounted) setState(() {});
   }
@@ -391,7 +359,7 @@ class _CrewIncidentScreenState extends ConsumerState<CrewIncidentScreen> {
     setState(() => _submitting = true);
 
     try {
-      final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+      final uid = ref.read(currentUidProvider) ?? '';
       final gpsNote = _gpsPosition != null
           ? 'GPS: ${_gpsPosition!.latitude.toStringAsFixed(5)}, ${_gpsPosition!.longitude.toStringAsFixed(5)}'
           : '';

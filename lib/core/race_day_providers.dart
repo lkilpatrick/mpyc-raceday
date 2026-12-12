@@ -160,3 +160,44 @@ final courseNameProvider = FutureProvider.autoDispose.family<String?, String>((
   if (course == null) return null;
   return course.name.isNotEmpty ? course.name : course.courseNumber;
 });
+
+/// The boat the signed-in user sails on: the boat on their race-day
+/// profile, else the fleet boat matching their member sail number.
+final myBoatIdProvider = FutureProvider.autoDispose<String?>((ref) async {
+  final club = await ref.watch(currentClubProvider.future);
+  if (club == null) return null;
+  final profile = await ref.watch(myProfileProvider.future);
+  final fromProfile = profile?.boatId;
+  if (fromProfile != null && fromProfile.isNotEmpty) return fromProfile;
+  final member = await ref
+      .watch(memberRepositoryProvider)
+      .watchMyMember(club.id)
+      .first;
+  final sail = member?.sailNumber?.trim();
+  if (sail == null || sail.isEmpty) return null;
+  final boat = await ref
+      .watch(boatRepositoryProvider)
+      .findBySailNumber(club.id, sail);
+  return boat?.id;
+});
+
+final boatChatProvider = StreamProvider.autoDispose
+    .family<List<ChatMessage>, String>(
+      (ref, boatId) => ref.watch(chatRepositoryProvider).watchBoatChat(boatId),
+    );
+
+/// The next event from today on (today's included), or null.
+final nextEventProvider = StreamProvider.autoDispose<RaceEvent?>((ref) {
+  final now = DateTime.now();
+  return _withClub(
+    ref,
+    (clubId) => ref
+        .watch(raceEventRepositoryProvider)
+        .watchEvents(
+          clubId,
+          from: DateTime(now.year, now.month, now.day),
+          to: DateTime(now.year + 1, now.month, now.day),
+        )
+        .map((e) => e.isEmpty ? null : e.first),
+  );
+});

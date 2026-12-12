@@ -1,43 +1,37 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:raceday_domain/data.dart';
 
-class LeaderboardScreen extends StatelessWidget {
+import '../../../../core/race_day_providers.dart';
+
+class LeaderboardScreen extends ConsumerWidget {
   const LeaderboardScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     // Inside the mobile shell this is a tab (the shell supplies the app
     // bar). Opened on its own via /leaderboard it needs its own app bar and
     // back button, and a solid background instead of the burgee art.
     if (Scaffold.maybeOf(context) == null) {
       return Scaffold(
         appBar: AppBar(title: const Text('Leaderboard')),
-        body: _buildBody(context),
+        body: _buildBody(context, ref),
       );
     }
-    return _buildBody(context);
+    return _buildBody(context, ref);
   }
 
-  Widget _buildBody(BuildContext context) {
-    final now = DateTime.now();
-    final todayStart = DateTime(now.year, now.month, now.day);
-    final todayEnd = todayStart.add(const Duration(days: 1));
-
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('race_events')
-          .where('date', isGreaterThanOrEqualTo: Timestamp.fromDate(todayStart))
-          .where('date', isLessThan: Timestamp.fromDate(todayEnd))
-          .limit(1)
-          .snapshots(),
-      builder: (context, eventSnap) {
-        if (eventSnap.connectionState == ConnectionState.waiting) {
+  Widget _buildBody(BuildContext context, WidgetRef ref) {
+    final eventAsync = ref.watch(todaysEventProvider);
+    return Builder(
+      builder: (context) {
+        if (eventAsync.isLoading) {
           return const Center(child: CircularProgressIndicator());
         }
 
-        final eventDocs = eventSnap.data?.docs ?? [];
-        if (eventDocs.isEmpty) {
+        final event = eventAsync.value;
+        if (event == null) {
           return _emptyState(
             icon: Icons.event_busy,
             title: 'No race event today',
@@ -45,11 +39,10 @@ class LeaderboardScreen extends StatelessWidget {
           );
         }
 
-        final eventId = eventDocs.first.id;
-        final eventData = eventDocs.first.data() as Map<String, dynamic>;
-        final eventName = eventData['name'] as String? ?? 'Race Day';
-        final raceStartId = eventData['raceStartId'] as String? ?? '';
-        final status = eventData['status'] as String? ?? 'setup';
+        final eventId = event.id;
+        final eventName = event.name.isEmpty ? 'Race Day' : event.name;
+        final raceStartId = event.raceStartId ?? '';
+        final status = event.sessionStatus.wire;
 
         // Pre-race states — show a friendly waiting screen
         final isPreRace = [
@@ -103,8 +96,8 @@ class LeaderboardScreen extends StatelessWidget {
               child: isPreRace
                   ? _preRaceState(status)
                   : raceStartId.isNotEmpty
-                  ? _buildFinishResults(context, raceStartId, status)
-                  : _buildRaceStartFinder(context, eventId, status),
+                  ? _buildFinishResults(context, ref, raceStartId, status)
+                  : _buildRaceStartFinder(context, ref, eventId, status),
             ),
           ],
         );
@@ -115,49 +108,38 @@ class LeaderboardScreen extends StatelessWidget {
   /// Find race starts for the event and show their finish records.
   Widget _buildRaceStartFinder(
     BuildContext context,
+    WidgetRef ref,
     String eventId,
     String status,
   ) {
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('race_starts')
-          .where('eventId', isEqualTo: eventId)
-          .snapshots(),
-      builder: (context, snap) {
-        final docs = snap.data?.docs ?? [];
-        if (docs.isEmpty) {
-          return _emptyState(
-            icon: Icons.hourglass_empty,
-            title: 'No races started yet',
-            subtitle: 'Results will appear once a race starts',
-          );
-        }
-
-        // Use the most recent race start
-        final latestDoc = docs.last;
-        return _buildFinishResults(context, latestDoc.id, status);
-      },
-    );
+    final docs = ref.watch(eventStartsProvider(eventId)).value ?? const [];
+    if (docs.isEmpty) {
+      return _emptyState(
+        icon: Icons.hourglass_empty,
+        title: 'No races started yet',
+        subtitle: 'Results will appear once a race starts',
+      );
+    }
+    // Use the most recent race start
+    return _buildFinishResults(context, ref, docs.last.id, status);
   }
 
   /// Show finish records for a given raceStartId from the top-level
   /// `finish_records` collection.
   Widget _buildFinishResults(
     BuildContext context,
+    WidgetRef ref,
     String raceStartId,
     String status,
   ) {
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('finish_records')
-          .where('raceStartId', isEqualTo: raceStartId)
-          .snapshots(),
-      builder: (context, snap) {
-        if (snap.connectionState == ConnectionState.waiting) {
+    final finishes = ref.watch(finishesForStartProvider(raceStartId));
+    return Builder(
+      builder: (context) {
+        if (finishes.isLoading) {
           return const Center(child: CircularProgressIndicator());
         }
 
-        final docs = snap.data?.docs ?? [];
+        final docs = finishes.value ?? const <FinishRecord>[];
         if (docs.isEmpty) {
           return _emptyState(
             icon: Icons.hourglass_empty,
@@ -167,14 +149,8 @@ class LeaderboardScreen extends StatelessWidget {
         }
 
         // Sort by position client-side
-        final sorted = [...docs];
-        sorted.sort((a, b) {
-          final aPos =
-              (a.data() as Map<String, dynamic>)['position'] as int? ?? 999;
-          final bPos =
-              (b.data() as Map<String, dynamic>)['position'] as int? ?? 999;
-          return aPos.compareTo(bPos);
-        });
+        final sorted = [...docs]
+          ..sort((a, b) => (a.position ?? 999).compareTo(b.position ?? 999));
 
         return ListView.builder(
           padding: const EdgeInsets.all(8),
@@ -184,13 +160,13 @@ class LeaderboardScreen extends StatelessWidget {
             if (i == sorted.length) {
               return _buildStatusFooter(status);
             }
-            final d = sorted[i].data() as Map<String, dynamic>;
-            final sail = d['sailNumber'] as String? ?? '?';
-            final boat = d['boatName'] as String? ?? '';
-            final elapsed = (d['elapsedSeconds'] as num?)?.toDouble() ?? 0;
-            final corrected = (d['correctedSeconds'] as num?)?.toDouble();
-            final letterScore = d['letterScore'] as String? ?? 'finished';
-            final pos = d['position'] as int? ?? (i + 1);
+            final d = sorted[i];
+            final sail = d.sailNumber.isEmpty ? '?' : d.sailNumber;
+            final boat = d.boatName;
+            final elapsed = d.elapsedSeconds ?? 0;
+            final corrected = d.correctedSeconds;
+            final letterScore = d.code.name;
+            final pos = d.position ?? (i + 1);
             final isFinished = letterScore == 'finished';
 
             return Card(
@@ -348,12 +324,9 @@ class LeaderboardScreen extends StatelessWidget {
     );
   }
 
-  String _formatFinishTime(Map<String, dynamic> d) {
-    final ts = d['finishTimestamp'] as Timestamp?;
-    if (ts != null) return DateFormat.Hms().format(ts.toDate());
-    final ft = d['finishTime'] as Timestamp?;
-    if (ft != null) return DateFormat.Hms().format(ft.toDate());
-    return '';
+  String _formatFinishTime(FinishRecord d) {
+    final ft = d.finishedAt;
+    return ft == null ? '' : DateFormat.Hms().format(ft.toLocal());
   }
 
   String _formatSeconds(int totalSeconds) {

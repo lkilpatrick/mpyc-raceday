@@ -276,6 +276,20 @@ class SupabaseRaceEventRepository extends SupabaseRepo
       params: {'p_assignment': assignmentId, 'p_status': status.name},
     );
   }
+
+  @override
+  Future<void> signOffCrew(
+    String clubId, {
+    String? eventId,
+    String? boatId,
+  }) async {
+    await db.from('crew_signoffs').insert({
+      'club_id': clubId,
+      'event_id': ?eventId,
+      'boat_id': ?boatId,
+      'user_id': uid,
+    });
+  }
 }
 
 class SupabaseRaceStartRepository extends SupabaseRepo

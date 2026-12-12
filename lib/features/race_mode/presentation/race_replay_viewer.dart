@@ -1,17 +1,19 @@
 import 'dart:async';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:mpyc_raceday/core/backend_providers.dart';
 import 'package:mpyc_raceday/core/map_config.dart';
+import 'package:raceday_domain/data.dart' as d;
 
 import '../data/models/race_track.dart';
 
 /// Race Replay Viewer — plays back GPS tracks from a completed race.
 /// Works on both mobile and web. Shows all boats' tracks with a time
 /// scrubber to replay the race.
-class RaceReplayViewer extends StatefulWidget {
+class RaceReplayViewer extends ConsumerStatefulWidget {
   const RaceReplayViewer({
     super.key,
     required this.eventId,
@@ -27,12 +29,21 @@ class RaceReplayViewer extends StatefulWidget {
   final Duration? delayDuration;
 
   @override
-  State<RaceReplayViewer> createState() => _RaceReplayViewerState();
+  ConsumerState<RaceReplayViewer> createState() => _RaceReplayViewerState();
 }
 
-class _RaceReplayViewerState extends State<RaceReplayViewer> {
+class _RaceReplayViewerState extends ConsumerState<RaceReplayViewer> {
   final _mapController = MapController();
-  final _fs = FirebaseFirestore.instance;
+  d.TrackingRepository get _tracking => ref.read(trackingRepositoryProvider);
+
+  static TrackPoint _toApp(d.TrackPoint p) => TrackPoint(
+    lat: p.lat,
+    lon: p.lon,
+    timestamp: p.recordedAt,
+    speedKnots: p.speedKts,
+    heading: p.heading,
+    accuracy: p.accuracyM,
+  );
 
   // All boat tracks
   final List<_ReplayBoat> _boats = [];
@@ -87,33 +98,37 @@ class _RaceReplayViewerState extends State<RaceReplayViewer> {
 
   Future<void> _loadTracks() async {
     try {
-      // Load from race_tracks collection (uploaded full tracks)
-      final tracksSnap = await _fs
-          .collection('race_tracks')
-          .where('eventId', isEqualTo: widget.eventId)
-          .get();
-
-      if (tracksSnap.docs.isNotEmpty) {
-        _loadFromRaceTracks(tracksSnap.docs);
-        return;
-      }
-
-      // Fallback: load from live_tracks (real-time streamed data)
-      final boatsSnap = await _fs
-          .collection('live_tracks')
-          .doc(widget.eventId)
-          .collection('boats')
-          .get();
-
-      if (boatsSnap.docs.isEmpty) {
+      final summaries = await _tracking.getTracks(widget.eventId);
+      if (summaries.isEmpty) {
         setState(() {
           _loading = false;
           _error = 'No track data found for this race';
         });
         return;
       }
-
-      await _loadFromLiveTracks(boatsSnap.docs);
+      DateTime? earliest;
+      DateTime? latest;
+      for (var i = 0; i < summaries.length; i++) {
+        final t = summaries[i];
+        final points = (await _tracking.getTrack(widget.eventId, t.boatKey))
+            .map(_toApp)
+            .toList();
+        if (points.isEmpty) continue;
+        _boats.add(
+          _ReplayBoat(
+            key: t.boatKey,
+            sailNumber: t.sailNumber ?? '',
+            boatName: t.boatName ?? '',
+            color: _boatColors[i % _boatColors.length],
+            points: points,
+          ),
+        );
+        final first = points.first.timestamp;
+        final last = points.last.timestamp;
+        if (earliest == null || first.isBefore(earliest)) earliest = first;
+        if (latest == null || last.isAfter(latest)) latest = last;
+      }
+      _finalizeLoad(earliest, latest);
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -122,71 +137,6 @@ class _RaceReplayViewerState extends State<RaceReplayViewer> {
         });
       }
     }
-  }
-
-  void _loadFromRaceTracks(List<QueryDocumentSnapshot> docs) {
-    DateTime? earliest;
-    DateTime? latest;
-
-    for (var i = 0; i < docs.length; i++) {
-      final data = docs[i].data() as Map<String, dynamic>;
-      final track = RaceTrack.fromDoc(docs[i].id, data);
-      if (track.points.isEmpty) continue;
-
-      final boat = _ReplayBoat(
-        key: track.memberId,
-        sailNumber: track.sailNumber ?? '',
-        boatName: track.boatName ?? '',
-        color: _boatColors[i % _boatColors.length],
-        points: track.points,
-      );
-      _boats.add(boat);
-
-      final first = track.points.first.timestamp;
-      final last = track.points.last.timestamp;
-      if (earliest == null || first.isBefore(earliest)) earliest = first;
-      if (latest == null || last.isAfter(latest)) latest = last;
-    }
-
-    _finalizeLoad(earliest, latest);
-  }
-
-  Future<void> _loadFromLiveTracks(List<QueryDocumentSnapshot> boatDocs) async {
-    DateTime? earliest;
-    DateTime? latest;
-
-    for (var i = 0; i < boatDocs.length; i++) {
-      final boatData = boatDocs[i].data() as Map<String, dynamic>;
-      final pointsSnap = await _fs
-          .collection('live_tracks')
-          .doc(widget.eventId)
-          .collection('boats')
-          .doc(boatDocs[i].id)
-          .collection('points')
-          .orderBy('timestamp')
-          .get();
-
-      final points = pointsSnap.docs
-          .map((d) => TrackPoint.fromMap(d.data()))
-          .toList();
-
-      if (points.isEmpty) continue;
-
-      _boats.add(_ReplayBoat(
-        key: boatDocs[i].id,
-        sailNumber: boatData['sailNumber'] as String? ?? '',
-        boatName: boatData['boatName'] as String? ?? '',
-        color: _boatColors[i % _boatColors.length],
-        points: points,
-      ));
-
-      final first = points.first.timestamp;
-      final last = points.last.timestamp;
-      if (earliest == null || first.isBefore(earliest)) earliest = first;
-      if (latest == null || last.isAfter(latest)) latest = last;
-    }
-
-    _finalizeLoad(earliest, latest);
   }
 
   void _finalizeLoad(DateTime? earliest, DateTime? latest) {
@@ -246,39 +196,29 @@ class _RaceReplayViewerState extends State<RaceReplayViewer> {
     final cutoff = DateTime.now().subtract(widget.delayDuration!);
 
     try {
-      final boatsSnap = await _fs
-          .collection('live_tracks')
-          .doc(widget.eventId)
-          .collection('boats')
-          .get();
-
+      // The server applies the viewer delay (and hides positions from
+      // competitors while they race); the cutoff trims the trails to match.
+      final boats = await _tracking.watchDelayedPositions(widget.eventId).first;
       final newBoats = <_ReplayBoat>[];
-      for (var i = 0; i < boatsSnap.docs.length; i++) {
-        final boatDoc = boatsSnap.docs[i];
-        final boatData = boatDoc.data();
-        final pointsSnap = await _fs
-            .collection('live_tracks')
-            .doc(widget.eventId)
-            .collection('boats')
-            .doc(boatDoc.id)
-            .collection('points')
-            .where('timestamp',
-                isLessThanOrEqualTo: Timestamp.fromDate(cutoff))
-            .orderBy('timestamp')
-            .limitToLast(500)
-            .get();
-
-        final points = pointsSnap.docs
-            .map((d) => TrackPoint.fromMap(d.data()))
+      for (var i = 0; i < boats.length; i++) {
+        final b = boats[i];
+        final pts = await _tracking.getTrack(
+          widget.eventId,
+          b.boatKey,
+          until: cutoff,
+        );
+        final points = (pts.length > 500 ? pts.sublist(pts.length - 500) : pts)
+            .map(_toApp)
             .toList();
-
-        newBoats.add(_ReplayBoat(
-          key: boatDoc.id,
-          sailNumber: boatData['sailNumber'] as String? ?? '',
-          boatName: boatData['boatName'] as String? ?? '',
-          color: _boatColors[i % _boatColors.length],
-          points: points,
-        ));
+        newBoats.add(
+          _ReplayBoat(
+            key: b.boatKey,
+            sailNumber: b.sailNumber,
+            boatName: b.boatName,
+            color: _boatColors[i % _boatColors.length],
+            points: points,
+          ),
+        );
       }
 
       if (mounted) {

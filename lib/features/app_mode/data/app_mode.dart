@@ -1,11 +1,8 @@
 import 'dart:async';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:mpyc_raceday/core/app_config.dart';
 import 'package:mpyc_raceday/core/backend_providers.dart';
 import 'package:raceday_domain/data.dart' show MemberProfileUpdate;
 
@@ -70,7 +67,7 @@ AppMode currentAppMode() => _currentAppMode;
 /// Returns [true] if a persisted mode was found, [false] if the user
 /// has never explicitly set a mode (first-time login).
 Future<bool> loadAppMode(WidgetRef ref) async {
-  if (AppConfig.useSupabase) {
+  try {
     final repo = ref.read(memberRepositoryProvider);
     final club = await ref.read(currentClubProvider.future);
     if (club == null) return false;
@@ -79,33 +76,16 @@ Future<bool> loadAppMode(WidgetRef ref) async {
     _currentAppMode = appModeFromString(member?.appMode);
     _appModeController.add(_currentAppMode);
     return member?.appMode != null;
+  } catch (_) {
+    return false;
   }
-  final uid = FirebaseAuth.instance.currentUser?.uid;
-  if (uid == null) return false;
-  try {
-    final snap = await FirebaseFirestore.instance
-        .collection('members')
-        .where('firebaseUid', isEqualTo: uid)
-        .limit(1)
-        .get();
-    if (snap.docs.isNotEmpty) {
-      final data = snap.docs.first.data();
-      if (data.containsKey('appMode') && data['appMode'] != null) {
-        final mode = appModeFromString(data['appMode'] as String?);
-        _currentAppMode = mode;
-        _appModeController.add(mode);
-        return true;
-      }
-    }
-  } catch (_) {}
-  return false;
 }
 
-/// Persist the mode to Firestore and update the stream.
+/// Persist the mode on the member row and update the stream.
 Future<void> setAppMode(WidgetRef ref, AppMode mode) async {
   _currentAppMode = mode;
   _appModeController.add(mode);
-  if (AppConfig.useSupabase) {
+  try {
     final repo = ref.read(memberRepositoryProvider);
     final club = await ref.read(currentClubProvider.future);
     if (club != null) {
@@ -113,19 +93,6 @@ Future<void> setAppMode(WidgetRef ref, AppMode mode) async {
         club.id,
         MemberProfileUpdate(appMode: mode.name),
       );
-    }
-    return;
-  }
-  final uid = FirebaseAuth.instance.currentUser?.uid;
-  if (uid == null) return;
-  try {
-    final snap = await FirebaseFirestore.instance
-        .collection('members')
-        .where('firebaseUid', isEqualTo: uid)
-        .limit(1)
-        .get();
-    if (snap.docs.isNotEmpty) {
-      await snap.docs.first.reference.update({'appMode': mode.firestoreValue});
     }
   } catch (_) {}
 }

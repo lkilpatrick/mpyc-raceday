@@ -84,4 +84,7 @@ abstract interface class RaceEventRepository {
     String assignmentId,
     ConfirmationStatus status,
   );
+
+  /// Crew post-race sign-off: the signed-in user is safely ashore.
+  Future<void> signOffCrew(String clubId, {String? eventId, String? boatId});
 }

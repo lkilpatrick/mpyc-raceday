@@ -1,11 +1,10 @@
 import 'dart:async';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/race_day_providers.dart';
 import '../../../skipper/presentation/widgets/weather_header.dart';
 
 /// Crew Home — ultra-minimal: weather header, huge race timer,
@@ -80,21 +79,18 @@ class CrewHomeScreen extends ConsumerWidget {
 // Crew badge — shows name, boat, position
 // ─────────────────────────────────────────────────────────────────
 
-class _CrewBadge extends StatelessWidget {
+class _CrewBadge extends ConsumerWidget {
   const _CrewBadge();
 
   @override
-  Widget build(BuildContext context) {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
-    if (uid == null) return const SizedBox.shrink();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final profileAsync = ref.watch(myProfileProvider);
+    if (profileAsync.isLoading) return const SizedBox.shrink();
+    final profile = profileAsync.value;
 
-    return StreamBuilder<DocumentSnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('crew_profiles')
-          .doc(uid)
-          .snapshots(),
-      builder: (context, snap) {
-        if (!snap.hasData || !snap.data!.exists) {
+    return Builder(
+      builder: (context) {
+        if (profile == null) {
           return Card(
             color: Colors.orange.shade50,
             child: InkWell(
@@ -120,10 +116,9 @@ class _CrewBadge extends StatelessWidget {
           );
         }
 
-        final d = snap.data!.data() as Map<String, dynamic>;
-        final name = d['displayName'] as String? ?? '';
-        final boat = d['boatLabel'] as String? ?? '';
-        final position = d['boatPosition'] as String? ?? '';
+        final name = profile.displayName;
+        final boat = profile.boatLabel ?? '';
+        final position = profile.boatPosition ?? '';
 
         return Card(
           child: InkWell(
@@ -167,33 +162,21 @@ class _CrewBadge extends StatelessWidget {
 // Race Timer Section — huge, binds to RC start time
 // ─────────────────────────────────────────────────────────────────
 
-class _RaceTimerSection extends StatelessWidget {
+class _RaceTimerSection extends ConsumerWidget {
   const _RaceTimerSection();
 
   @override
-  Widget build(BuildContext context) {
-    final now = DateTime.now();
-    final todayStart = DateTime(now.year, now.month, now.day);
-    final todayEnd = todayStart.add(const Duration(days: 1));
-
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('race_events')
-          .where('date',
-              isGreaterThanOrEqualTo: Timestamp.fromDate(todayStart))
-          .where('date', isLessThan: Timestamp.fromDate(todayEnd))
-          .limit(1)
-          .snapshots(),
-      builder: (context, snap) {
-        final docs = snap.data?.docs ?? [];
-        if (docs.isEmpty) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final event = ref.watch(todaysEventProvider).value;
+    return Builder(
+      builder: (context) {
+        if (event == null) {
           return _noRaceState();
         }
 
-        final d = docs.first.data() as Map<String, dynamic>;
-        final status = d['status'] as String? ?? 'setup';
-        final startTime = (d['startTime'] as Timestamp?)?.toDate();
-        final name = d['name'] as String? ?? 'Race Day';
+        final status = event.sessionStatus.wire;
+        final startTime = event.startedAt;
+        final name = event.name.isEmpty ? 'Race Day' : event.name;
 
         if (status == 'abandoned') {
           return _abandonedState(name);

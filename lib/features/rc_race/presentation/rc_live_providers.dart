@@ -1,7 +1,9 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/app_config.dart';
+import 'package:raceday_domain/data.dart' show TrackPoint;
+
 import '../../../core/backend_providers.dart';
 
 /// A boat on the RC live map.
@@ -36,78 +38,71 @@ class RcMapMark {
 /// private Broadcast channel plus stored positions (RC only by RLS).
 final rcLivePositionsProvider = StreamProvider.autoDispose
     .family<List<RcBoatPosition>, String>((ref, eventId) {
-      if (AppConfig.useSupabase) {
-        final club = ref.watch(currentClubProvider).value;
-        if (club == null) return Stream.value(const []);
-        return ref
-            .watch(trackingRepositoryProvider)
-            .watchFleetPositions(club.id, eventId)
-            .map(
-              (l) => [
-                for (final p in l)
-                  RcBoatPosition(
-                    lat: p.lat,
-                    lon: p.lon,
-                    sailNumber: p.sailNumber,
-                    boatName: p.boatName,
-                    speedKts: p.speedKts ?? 0,
-                    updatedAt: p.updatedAt,
-                    source: p.source,
-                  ),
-              ],
-            );
-      }
-      return FirebaseFirestore.instance
-          .collection('live_positions')
-          .where('eventId', isEqualTo: eventId)
-          .snapshots()
+      final club = ref.watch(currentClubProvider).value;
+      if (club == null) return Stream.value(const []);
+      return ref
+          .watch(trackingRepositoryProvider)
+          .watchFleetPositions(club.id, eventId)
           .map(
-            (snap) => [
-              for (final doc in snap.docs)
-                if (doc.data()['lat'] is num && doc.data()['lon'] is num)
-                  RcBoatPosition(
-                    lat: (doc.data()['lat'] as num).toDouble(),
-                    lon: (doc.data()['lon'] as num).toDouble(),
-                    sailNumber: doc.data()['sailNumber'] as String? ?? '',
-                    boatName: doc.data()['boatName'] as String? ?? '',
-                    speedKts:
-                        (doc.data()['speedKnots'] as num?)?.toDouble() ?? 0,
-                    updatedAt: (doc.data()['updatedAt'] as Timestamp?)
-                        ?.toDate(),
-                    source: doc.data()['source'] as String? ?? 'skipper',
-                  ),
+            (l) => [
+              for (final p in l)
+                RcBoatPosition(
+                  lat: p.lat,
+                  lon: p.lon,
+                  sailNumber: p.sailNumber,
+                  boatName: p.boatName,
+                  speedKts: p.speedKts ?? 0,
+                  updatedAt: p.updatedAt,
+                  source: p.source,
+                ),
             ],
           );
     });
 
 /// The club's course marks that have coordinates.
 final rcMarksProvider = StreamProvider.autoDispose<List<RcMapMark>>((ref) {
-  if (AppConfig.useSupabase) {
-    final club = ref.watch(currentClubProvider).value;
-    if (club == null) return Stream.value(const []);
-    return ref
-        .watch(courseRepositoryProvider)
-        .watchMarks(club.id)
-        .map(
-          (l) => [
-            for (final m in l)
-              if (m.latitude != null && m.longitude != null)
-                RcMapMark(name: m.name, lat: m.latitude!, lon: m.longitude!),
-          ],
-        );
-  }
-  return FirebaseFirestore.instance
-      .collection('marks')
-      .snapshots()
+  final club = ref.watch(currentClubProvider).value;
+  if (club == null) return Stream.value(const []);
+  return ref
+      .watch(courseRepositoryProvider)
+      .watchMarks(club.id)
       .map(
-        (snap) => [
-          for (final doc in snap.docs)
-            if (doc.data()['lat'] is num && doc.data()['lon'] is num)
-              RcMapMark(
-                name: doc.data()['name'] as String? ?? doc.id,
-                lat: (doc.data()['lat'] as num).toDouble(),
-                lon: (doc.data()['lon'] as num).toDouble(),
-              ),
+        (l) => [
+          for (final m in l)
+            if (m.latitude != null && m.longitude != null)
+              RcMapMark(name: m.name, lat: m.latitude!, lon: m.longitude!),
         ],
       );
 });
+
+/// Recent track (last [limit] points) per boat, for trails on the RC map.
+/// Polls stored track points; boats come from the live position feed.
+final rcTracksProvider = StreamProvider.autoDispose
+    .family<Map<String, List<TrackPoint>>, String>((ref, eventId) {
+      final club = ref.watch(currentClubProvider).value;
+      if (club == null) return Stream.value(const {});
+      final tracking = ref.watch(trackingRepositoryProvider);
+      const limit = 200;
+      Future<Map<String, List<TrackPoint>>> load() async {
+        final boats = await tracking
+            .watchFleetPositions(club.id, eventId)
+            .first;
+        final out = <String, List<TrackPoint>>{};
+        for (final b in boats) {
+          final pts = await tracking.getTrack(eventId, b.boatKey);
+          out[b.boatKey] = pts.length > limit
+              ? pts.sublist(pts.length - limit)
+              : pts;
+        }
+        return out;
+      }
+
+      return Stream<void>.periodic(const Duration(seconds: 10))
+          .asyncMap((_) => load())
+          .transform(
+            StreamTransformer.fromBind((s) async* {
+              yield await load();
+              yield* s;
+            }),
+          );
+    });

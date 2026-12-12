@@ -1,4 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,8 +5,11 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:mpyc_raceday/core/map_config.dart';
+import 'package:mpyc_raceday/core/race_day_providers.dart';
 import 'package:mpyc_raceday/features/app_mode/application/mode_access.dart';
 import 'package:mpyc_raceday/features/race_mode/presentation/race_replay_viewer.dart';
+import 'package:mpyc_raceday/features/rc_race/presentation/rc_live_providers.dart';
+import 'package:raceday_domain/data.dart' as d;
 
 import '../../../weather/data/models/live_weather.dart';
 import '../../../weather/presentation/live_weather_providers.dart';
@@ -285,26 +287,17 @@ class _WeatherCard extends ConsumerWidget {
 // 2) NEXT EVENT CARD
 // ═══════════════════════════════════════════════════════════════════
 
-class _NextEventCard extends StatelessWidget {
+class _NextEventCard extends ConsumerWidget {
   const _NextEventCard();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final now = DateTime.now();
-    final todayStart = DateTime(now.year, now.month, now.day);
+    final event = ref.watch(nextEventProvider).value;
 
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('race_events')
-          .where('date',
-              isGreaterThanOrEqualTo: Timestamp.fromDate(todayStart))
-          .orderBy('date')
-          .limit(1)
-          .snapshots(),
-      builder: (context, snap) {
-        final docs = snap.data?.docs ?? [];
-
-        if (docs.isEmpty) {
+    return Builder(
+      builder: (context) {
+        if (event == null) {
           return Card(
             child: Padding(
               padding: const EdgeInsets.all(20),
@@ -321,14 +314,14 @@ class _NextEventCard extends StatelessWidget {
           );
         }
 
-        final doc = docs.first;
-        final d = doc.data() as Map<String, dynamic>;
-        final name = d['name'] as String? ?? 'Race Day';
-        final date = (d['date'] as Timestamp?)?.toDate() ?? now;
-        final status = d['status'] as String? ?? 'setup';
-        final courseName = d['courseName'] as String?;
-        final courseNumber = d['courseNumber'] as String?;
-        final startTime = (d['startTime'] as Timestamp?)?.toDate();
+        final name = event.name.isEmpty ? 'Race Day' : event.name;
+        final date = event.eventDate;
+        final status = event.sessionStatus.wire;
+        final courseName = event.courseId == null
+            ? null
+            : ref.watch(courseNameProvider(event.courseId!)).value;
+        const String? courseNumber = null;
+        final startTime = event.startedAt;
         final isToday = date.year == now.year &&
             date.month == now.month &&
             date.day == now.day;
@@ -482,34 +475,20 @@ class _RaceElapsedBanner extends StatelessWidget {
 // 3) LIVE LEADERBOARD CARD
 // ═══════════════════════════════════════════════════════════════════
 
-class _LeaderboardCard extends StatelessWidget {
+class _LeaderboardCard extends ConsumerWidget {
   const _LeaderboardCard();
 
   @override
-  Widget build(BuildContext context) {
-    final now = DateTime.now();
-    final todayStart = DateTime(now.year, now.month, now.day);
-    final todayEnd = todayStart.add(const Duration(days: 1));
-
-    // Find today's event and its raceStartId
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('race_events')
-          .where('date',
-              isGreaterThanOrEqualTo: Timestamp.fromDate(todayStart))
-          .where('date', isLessThan: Timestamp.fromDate(todayEnd))
-          .limit(1)
-          .snapshots(),
-      builder: (context, eventSnap) {
-        final eventDocs = eventSnap.data?.docs ?? [];
-        if (eventDocs.isEmpty) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final event = ref.watch(todaysEventProvider).value;
+    return Builder(
+      builder: (context) {
+        if (event == null) {
           return _noRaceCard();
         }
 
-        final eventData =
-            eventDocs.first.data() as Map<String, dynamic>;
-        final raceStartId = eventData['raceStartId'] as String?;
-        final status = eventData['status'] as String? ?? 'setup';
+        final raceStartId = event.raceStartId;
+        final status = event.sessionStatus.wire;
         final isActive = ['running', 'scoring'].contains(status);
         final isComplete =
             ['review', 'finalized'].contains(status);
@@ -522,26 +501,11 @@ class _LeaderboardCard extends StatelessWidget {
         }
 
         // Stream finish records for this race
-        return StreamBuilder<QuerySnapshot>(
-          stream: FirebaseFirestore.instance
-              .collection('finish_records')
-              .where('raceStartId', isEqualTo: raceStartId)
-              .snapshots(),
-          builder: (context, finishSnap) {
-            // Sorted client-side: orderBy('position') with this filter
-            // needs a composite index that does not exist, so the query
-            // failed and the card always showed "No results available".
-            final finishDocs = [...?finishSnap.data?.docs]
-              ..sort((a, b) {
-                final aPos = ((a.data() as Map<String, dynamic>)['position']
-                        as num?) ??
-                    999;
-                final bPos = ((b.data() as Map<String, dynamic>)['position']
-                        as num?) ??
-                    999;
-                return aPos.compareTo(bPos);
-              });
-
+        final finishDocs = [
+          ...?ref.watch(finishesForStartProvider(raceStartId)).value,
+        ]..sort((a, b) => (a.position ?? 999).compareTo(b.position ?? 999));
+        return Builder(
+          builder: (context) {
             return Card(
               child: Padding(
                 padding: const EdgeInsets.all(14),
@@ -665,20 +629,11 @@ class _LeaderboardCard extends StatelessWidget {
                       ),
                       // Show top 8 finishes
                       ...finishDocs.take(8).map((doc) {
-                        final f =
-                            doc.data() as Map<String, dynamic>;
-                        final pos = f['position'] as int? ?? 0;
-                        final sail =
-                            f['sailNumber'] as String? ?? '';
-                        final boat =
-                            f['boatName'] as String? ?? '';
-                        final elapsed =
-                            (f['elapsedSeconds'] as num?)
-                                    ?.toDouble() ??
-                                0;
-                        final letterScore =
-                            f['letterScore'] as String? ??
-                                'finished';
+                        final pos = doc.position ?? 0;
+                        final sail = doc.sailNumber;
+                        final boat = doc.boatName;
+                        final elapsed = doc.elapsedSeconds ?? 0;
+                        final letterScore = doc.code.name;
                         final isFinished =
                             letterScore == 'finished';
                         final dur =
@@ -889,9 +844,10 @@ class _LiveMapCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // The race viewer shows positions with a delay; only race committee on
     // duty, RC chairs and admins see them in real time.
+    final races = ref.watch(todaysRacesProvider).value ?? const [];
+    final eventId = races.firstOrNull?.eventId;
     if (!ref.watch(seesRealTimePositionsProvider)) {
-      final races = ref.watch(todaysRacesProvider).value ?? const [];
-      return _DelayedMapCard(eventId: races.firstOrNull?.eventId);
+      return _DelayedMapCard(eventId: eventId);
     }
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -909,13 +865,13 @@ class _LiveMapCard extends ConsumerWidget {
                         TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                 const Spacer(),
                 // Live boat count badge
-                _LiveBoatCount(),
+                _LiveBoatCount(eventId: eventId),
               ],
             ),
           ),
           SizedBox(
             height: 300,
-            child: _buildMap(),
+            child: _buildMap(ref, eventId),
           ),
           // Legend
           Padding(
@@ -937,273 +893,170 @@ class _LiveMapCard extends ConsumerWidget {
     );
   }
 
-  Widget _buildMap() {
+  Widget _buildMap(WidgetRef ref, String? eventId) {
+    final markers = <Marker>[];
+    final live = eventId == null
+        ? const <RcBoatPosition>[]
+        : (ref.watch(rcLivePositionsProvider(eventId)).value ?? const [])
+              .where(_isFreshLivePosition)
+              .toList();
+
     // Layer 1: live positions
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('live_positions')
-          .snapshots(),
-      builder: (context, liveSnap) {
-        final markers = <Marker>[];
-        final liveDocs =
-            (liveSnap.data?.docs ?? []).where(_isFreshLivePosition).toList();
-
-        for (final doc in liveDocs) {
-          final d = doc.data() as Map<String, dynamic>;
-          final lat = (d['lat'] as num?)?.toDouble();
-          final lon = (d['lon'] as num?)?.toDouble();
-          final sail = d['sailNumber'] as String? ?? '';
-          final boat = d['boatName'] as String? ?? '';
-          final speed = (d['speedKnots'] as num?)?.toDouble() ?? 0;
-          final updatedAt = d['updatedAt'] as Timestamp?;
-          final age = updatedAt != null
-              ? DateTime.now().difference(updatedAt.toDate())
-              : const Duration(hours: 1);
-          final isStale = age.inSeconds > 60;
-          final source = d['source'] as String? ?? 'skipper';
-          final color = source == 'rc'
-              ? Colors.red
-              : isStale
-                  ? Colors.grey
-                  : Colors.blue;
-          final label = sail.isNotEmpty ? sail : boat;
-
-          if (lat != null && lon != null) {
-            markers.add(Marker(
-              point: LatLng(lat, lon),
-              width: 80,
-              height: 46,
-              child: Column(
+    for (final d in live) {
+      final sail = d.sailNumber;
+      final boat = d.boatName;
+      final speed = d.speedKts;
+      final updatedAt = d.updatedAt;
+      final age = updatedAt != null
+          ? DateTime.now().difference(updatedAt)
+          : const Duration(hours: 1);
+      final isStale = age.inSeconds > 60;
+      final color = d.source == 'rc'
+          ? Colors.red
+          : isStale
+          ? Colors.grey
+          : Colors.blue;
+      final label = sail.isNotEmpty ? sail : boat;
+      markers.add(
+        Marker(
+          point: LatLng(d.lat, d.lon),
+          width: 80,
+          height: 46,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                decoration: BoxDecoration(
+                  color: color,
+                  borderRadius: BorderRadius.circular(8),
+                  boxShadow: isStale
+                      ? null
+                      : [
+                          BoxShadow(
+                            color: color.withValues(alpha: 0.4),
+                            blurRadius: 5,
+                          ),
+                        ],
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.sailing, color: Colors.white, size: 11),
+                    const SizedBox(width: 3),
+                    Flexible(
+                      child: Text(
+                        label,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 6, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: color,
-                      borderRadius: BorderRadius.circular(8),
-                      boxShadow: isStale
-                          ? null
-                          : [
-                              BoxShadow(
-                                color: color.withValues(alpha: 0.4),
-                                blurRadius: 5,
-                              ),
-                            ],
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.sailing,
-                            color: Colors.white, size: 11),
-                        const SizedBox(width: 3),
-                        Flexible(
-                          child: Text(label,
-                              style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.bold),
-                              overflow: TextOverflow.ellipsis),
-                        ),
-                      ],
+                  Text(
+                    '${speed.toStringAsFixed(1)} kn',
+                    style: TextStyle(
+                      fontSize: 8,
+                      fontWeight: FontWeight.bold,
+                      color: isStale ? Colors.grey : Colors.black87,
                     ),
                   ),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text('${speed.toStringAsFixed(1)} kn',
-                          style: TextStyle(
-                              fontSize: 8,
-                              fontWeight: FontWeight.bold,
-                              color: isStale
-                                  ? Colors.grey
-                                  : Colors.black87)),
-                      if (isStale) ...[
-                        const SizedBox(width: 3),
-                        Text('${age.inMinutes}m',
-                            style: const TextStyle(
-                                fontSize: 8, color: Colors.orange)),
-                      ],
-                    ],
-                  ),
+                  if (isStale) ...[
+                    const SizedBox(width: 3),
+                    Text(
+                      '${age.inMinutes}m',
+                      style: const TextStyle(fontSize: 8, color: Colors.orange),
+                    ),
+                  ],
                 ],
               ),
-            ));
-          }
-        }
-
-        // Layer 2: course marks
-        return StreamBuilder<QuerySnapshot>(
-          stream:
-              FirebaseFirestore.instance.collection('marks').snapshots(),
-          builder: (context, markSnap) {
-            final markDocs = markSnap.data?.docs ?? [];
-            for (final doc in markDocs) {
-              final md = doc.data() as Map<String, dynamic>;
-              final lat = (md['lat'] as num?)?.toDouble();
-              final lon = (md['lon'] as num?)?.toDouble();
-              final name = md['name'] as String? ?? doc.id;
-              if (lat != null && lon != null) {
-                markers.add(Marker(
-                  point: LatLng(lat, lon),
-                  width: 40,
-                  height: 40,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.location_on,
-                          color: Colors.orange, size: 20),
-                      Text(name,
-                          style: const TextStyle(
-                              fontSize: 8, fontWeight: FontWeight.bold)),
-                    ],
-                  ),
-                ));
-              }
-            }
-
-            // Empty state overlay
-            if (liveDocs.isEmpty && markDocs.isEmpty) {
-              return Stack(
-                children: [
-                  FlutterMap(
-                    mapController: mapController,
-                    options: MapOptions(
-                      initialCenter: _mpycCenter,
-                      initialZoom: 13.5,
-                    ),
-                    children: [
-                      TileLayer(
-                        urlTemplate:
-                            MapConfig.cartoTileUrl,
-                      ),
-                    ],
-                  ),
-                  Center(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 10),
-                      decoration: BoxDecoration(
-                        color: Colors.black54,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Text(
-                        'Waiting for boats to transmit positions',
-                        style: TextStyle(color: Colors.white, fontSize: 13),
-                      ),
-                    ),
-                  ),
-                ],
-              );
-            }
-
-            // Layer 3: track polylines from live_tracks
-            return _TrackPolylineMap(
-              mapController: mapController,
-              center: _mpycCenter,
-              markers: markers,
-            );
-          },
-        );
-      },
-    );
-  }
-}
-
-/// Wraps FlutterMap with live track polylines streamed from Firestore.
-class _TrackPolylineMap extends StatelessWidget {
-  const _TrackPolylineMap({
-    required this.mapController,
-    required this.center,
-    required this.markers,
-  });
-
-  final MapController mapController;
-  final LatLng center;
-  final List<Marker> markers;
-
-  @override
-  Widget build(BuildContext context) {
-    // Find today's event ID to query live_tracks
-    final now = DateTime.now();
-    final todayStart = DateTime(now.year, now.month, now.day);
-    final todayEnd = todayStart.add(const Duration(days: 1));
-
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('race_events')
-          .where('date',
-              isGreaterThanOrEqualTo: Timestamp.fromDate(todayStart))
-          .where('date', isLessThan: Timestamp.fromDate(todayEnd))
-          .limit(1)
-          .snapshots(),
-      builder: (context, eventSnap) {
-        final eventId = eventSnap.data?.docs.firstOrNull?.id;
-
-        if (eventId == null) {
-          return _buildMap(context, []);
-        }
-
-        return StreamBuilder<QuerySnapshot>(
-          stream: FirebaseFirestore.instance
-              .collection('live_tracks')
-              .doc(eventId)
-              .collection('boats')
-              .snapshots(),
-          builder: (context, boatSnap) {
-            final boatDocs = boatSnap.data?.docs ?? [];
-            if (boatDocs.isEmpty) {
-              return _buildMap(context, []);
-            }
-
-            // Build polylines from each boat's points subcollection
-            return _BoatTracksBuilder(
-              eventId: eventId,
-              boatDocs: boatDocs,
-              mapController: mapController,
-              center: center,
-              markers: markers,
-            );
-          },
-        );
-      },
-    );
-  }
-
-  Widget _buildMap(BuildContext context, List<Polyline> polylines) {
-    return FlutterMap(
-      mapController: mapController,
-      options: MapOptions(
-        initialCenter: center,
-        initialZoom: 13.5,
-      ),
-      children: [
-        TileLayer(
-          urlTemplate:
-              MapConfig.cartoTileUrl,
+            ],
+          ),
         ),
+      );
+    }
+
+    // Layer 2: course marks
+    final marks = ref.watch(rcMarksProvider).value ?? const <RcMapMark>[];
+    for (final m in marks) {
+      markers.add(
+        Marker(
+          point: LatLng(m.lat, m.lon),
+          width: 40,
+          height: 40,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.location_on, color: Colors.orange, size: 20),
+              Text(
+                m.name,
+                style: const TextStyle(fontSize: 8, fontWeight: FontWeight.bold),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    // Layer 3: track trails
+    final tracks = eventId == null
+        ? const <String, List<d.TrackPoint>>{}
+        : ref.watch(rcTracksProvider(eventId)).value ?? const {};
+    final polylines = <Polyline>[];
+    var i = 0;
+    for (final t in tracks.values) {
+      if (t.length >= 2) {
+        polylines.add(
+          Polyline(
+            points: [for (final p in t) LatLng(p.lat, p.lon)],
+            color: _boatColors[i % _boatColors.length].withValues(alpha: 0.7),
+            strokeWidth: 2.5,
+          ),
+        );
+      }
+      i++;
+    }
+
+    final map = FlutterMap(
+      mapController: mapController,
+      options: const MapOptions(initialCenter: _mpycCenter, initialZoom: 13.5),
+      children: [
+        TileLayer(urlTemplate: MapConfig.cartoTileUrl),
         if (polylines.isNotEmpty) PolylineLayer(polylines: polylines),
         if (markers.isNotEmpty) MarkerLayer(markers: markers),
       ],
     );
+
+    if (live.isEmpty && marks.isEmpty) {
+      return Stack(
+        children: [
+          map,
+          Center(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              decoration: BoxDecoration(
+                color: Colors.black54,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Text(
+                'Waiting for boats to transmit positions',
+                style: TextStyle(color: Colors.white, fontSize: 13),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+    return map;
   }
-}
-
-/// Streams track points for each boat and builds polylines.
-class _BoatTracksBuilder extends StatelessWidget {
-  const _BoatTracksBuilder({
-    required this.eventId,
-    required this.boatDocs,
-    required this.mapController,
-    required this.center,
-    required this.markers,
-  });
-
-  final String eventId;
-  final List<QueryDocumentSnapshot> boatDocs;
-  final MapController mapController;
-  final LatLng center;
-  final List<Marker> markers;
 
   static const _boatColors = [
     Colors.blue,
@@ -1215,130 +1068,29 @@ class _BoatTracksBuilder extends StatelessWidget {
     Colors.pink,
     Colors.amber,
   ];
-
-  @override
-  Widget build(BuildContext context) {
-    // Use a multi-stream approach: query the last N points for each boat
-    // For performance, we limit to the most recent 200 points per boat
-    return StreamBuilder<List<_BoatTrackData>>(
-      stream: _watchAllBoatTracks(),
-      builder: (context, snap) {
-        final tracks = snap.data ?? [];
-        final polylines = <Polyline>[];
-
-        for (var i = 0; i < tracks.length; i++) {
-          final track = tracks[i];
-          if (track.points.length < 2) continue;
-          polylines.add(Polyline(
-            points: track.points,
-            color: _boatColors[i % _boatColors.length].withValues(alpha: 0.7),
-            strokeWidth: 2.5,
-          ));
-        }
-
-        return FlutterMap(
-          mapController: mapController,
-          options: MapOptions(
-            initialCenter: center,
-            initialZoom: 13.5,
-          ),
-          children: [
-            TileLayer(
-              urlTemplate:
-                  MapConfig.cartoTileUrl,
-            ),
-            if (polylines.isNotEmpty) PolylineLayer(polylines: polylines),
-            if (markers.isNotEmpty) MarkerLayer(markers: markers),
-          ],
-        );
-      },
-    );
-  }
-
-  Stream<List<_BoatTrackData>> _watchAllBoatTracks() {
-    final streams = boatDocs.map((doc) {
-      return FirebaseFirestore.instance
-          .collection('live_tracks')
-          .doc(eventId)
-          .collection('boats')
-          .doc(doc.id)
-          .collection('points')
-          .orderBy('timestamp')
-          .limitToLast(200)
-          .snapshots()
-          .map((snap) => _BoatTrackData(
-                boatKey: doc.id,
-                points: snap.docs.map((d) {
-                  final data = d.data();
-                  return LatLng(
-                    (data['lat'] as num).toDouble(),
-                    (data['lon'] as num).toDouble(),
-                  );
-                }).toList(),
-              ));
-    }).toList();
-
-    if (streams.isEmpty) return Stream.value([]);
-
-    // Combine all streams
-    return streams.first.asyncExpand((first) {
-      if (streams.length == 1) return Stream.value([first]);
-      // For simplicity, use periodic polling to combine
-      return Stream.periodic(const Duration(seconds: 5)).asyncMap((_) async {
-        final results = <_BoatTrackData>[];
-        for (final doc in boatDocs) {
-          final snap = await FirebaseFirestore.instance
-              .collection('live_tracks')
-              .doc(eventId)
-              .collection('boats')
-              .doc(doc.id)
-              .collection('points')
-              .orderBy('timestamp')
-              .limitToLast(200)
-              .get();
-          results.add(_BoatTrackData(
-            boatKey: doc.id,
-            points: snap.docs.map((d) {
-              final data = d.data();
-              return LatLng(
-                (data['lat'] as num).toDouble(),
-                (data['lon'] as num).toDouble(),
-              );
-            }).toList(),
-          ));
-        }
-        return results;
-      });
-    });
-  }
-}
-
-class _BoatTrackData {
-  const _BoatTrackData({required this.boatKey, required this.points});
-  final String boatKey;
-  final List<LatLng> points;
 }
 
 /// Live positions are never cleaned up when a boat stops transmitting, so
 /// only count ones updated recently.
-bool _isFreshLivePosition(QueryDocumentSnapshot doc) {
-  final updatedAt =
-      (doc.data() as Map<String, dynamic>)['updatedAt'] as Timestamp?;
+bool _isFreshLivePosition(RcBoatPosition p) {
+  final updatedAt = p.updatedAt;
   if (updatedAt == null) return false;
-  return DateTime.now().difference(updatedAt.toDate()) <
-      const Duration(minutes: 10);
+  return DateTime.now().difference(updatedAt) < const Duration(minutes: 10);
 }
 
-class _LiveBoatCount extends StatelessWidget {
+class _LiveBoatCount extends ConsumerWidget {
+  const _LiveBoatCount({required this.eventId});
+  final String? eventId;
+
   @override
-  Widget build(BuildContext context) {
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('live_positions')
-          .snapshots(),
-      builder: (context, snap) {
-        final count =
-            (snap.data?.docs ?? []).where(_isFreshLivePosition).length;
+  Widget build(BuildContext context, WidgetRef ref) {
+    final id = eventId;
+    final live = id == null
+        ? const <RcBoatPosition>[]
+        : ref.watch(rcLivePositionsProvider(id)).value ?? const [];
+    return Builder(
+      builder: (context) {
+        final count = live.where(_isFreshLivePosition).length;
         if (count == 0) {
           return Text('No boats transmitting',
               style: TextStyle(fontSize: 11, color: Colors.grey.shade500));

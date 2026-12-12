@@ -1,7 +1,9 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:raceday_domain/data.dart';
+
+import '../../../../core/backend_providers.dart';
+import '../../../../core/race_day_providers.dart';
 
 import '../../../auth/data/auth_providers.dart';
 
@@ -54,20 +56,15 @@ class _CrewProfileScreenState extends ConsumerState<CrewProfileScreen> {
       _nameCtrl.text = member.displayName;
     }
     // Load saved crew profile from Firestore
-    final uid = FirebaseAuth.instance.currentUser?.uid;
-    if (uid == null) return;
-    FirebaseFirestore.instance
-        .collection('crew_profiles')
-        .doc(uid)
-        .get()
-        .then((snap) {
-      if (snap.exists && mounted) {
-        final d = snap.data()!;
+    final clubId = ref.read(currentClubIdProvider);
+    if (clubId == null) return;
+    ref.read(profileRepositoryProvider).watchMyProfile(clubId).first.then((p) {
+      if (p != null && mounted) {
         setState(() {
-          _nameCtrl.text = d['displayName'] as String? ?? _nameCtrl.text;
-          _selectedBoatId = d['boatId'] as String?;
-          _selectedBoatLabel = d['boatLabel'] as String?;
-          final pos = d['boatPosition'] as String?;
+          if (p.displayName.isNotEmpty) _nameCtrl.text = p.displayName;
+          _selectedBoatId = p.boatId;
+          _selectedBoatLabel = p.boatLabel;
+          final pos = p.boatPosition;
           if (pos != null && kCrewPositions.contains(pos)) {
             _selectedPosition = pos;
           }
@@ -178,20 +175,21 @@ class _CrewProfileScreenState extends ConsumerState<CrewProfileScreen> {
     setState(() => _saving = true);
 
     try {
-      final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
-      if (uid.isEmpty) throw Exception('Not logged in');
+      final uid = ref.read(currentUidProvider);
+      final clubId = ref.read(currentClubIdProvider);
+      if (uid == null || clubId == null) throw Exception('Not logged in');
 
-      await FirebaseFirestore.instance
-          .collection('crew_profiles')
-          .doc(uid)
-          .set({
-        'displayName': _nameCtrl.text.trim(),
-        'boatId': _selectedBoatId ?? '',
-        'boatLabel': _selectedBoatLabel ?? '',
-        'boatPosition': _selectedPosition,
-        'role': 'crew',
-        'updatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
+      await ref.read(profileRepositoryProvider).saveMyProfile(
+            UserProfile(
+              clubId: clubId,
+              userId: uid,
+              displayName: _nameCtrl.text.trim(),
+              appRole: 'crew',
+              boatId: _selectedBoatId,
+              boatLabel: _selectedBoatLabel,
+              boatPosition: _selectedPosition,
+            ),
+          );
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -212,7 +210,7 @@ class _CrewProfileScreenState extends ConsumerState<CrewProfileScreen> {
 }
 
 /// Boat selector — picks from the fleet (boats collection).
-class _BoatSelector extends StatelessWidget {
+class _BoatSelector extends ConsumerWidget {
   const _BoatSelector({
     required this.selectedId,
     required this.selectedLabel,
@@ -224,28 +222,22 @@ class _BoatSelector extends StatelessWidget {
   final void Function(String id, String label) onSelected;
 
   @override
-  Widget build(BuildContext context) {
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('boats')
-          .where('isActive', isEqualTo: true)
-          .orderBy('sailNumber')
-          .snapshots(),
-      builder: (context, snap) {
-        final docs = snap.data?.docs ?? [];
+  Widget build(BuildContext context, WidgetRef ref) {
+    final fleet = ref.watch(activeBoatsProvider).value ?? const <Boat>[];
+    return Builder(
+      builder: (context) {
         final boats = <(String, String)>[];
-        for (final doc in docs) {
-          final d = doc.data() as Map<String, dynamic>;
-          final name = d['boatName'] as String? ?? '';
-          final sail = d['sailNumber'] as String? ?? '';
-          final boatClass = d['boatClass'] as String? ?? '';
+        for (final b in fleet) {
+          final name = b.boatName;
+          final sail = b.sailNumber;
+          final boatClass = b.boatClass;
           if (name.isNotEmpty || sail.isNotEmpty) {
             final label = [
               if (name.isNotEmpty) name,
               if (sail.isNotEmpty) '(Sail $sail)',
               if (boatClass.isNotEmpty) '— $boatClass',
             ].join(' ');
-            boats.add((doc.id, label));
+            boats.add((b.id, label));
           }
         }
 

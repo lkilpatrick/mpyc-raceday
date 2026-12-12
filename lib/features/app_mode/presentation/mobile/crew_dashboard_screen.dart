@@ -1,11 +1,10 @@
 import 'dart:async';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
+import '../../../../core/backend_providers.dart';
+import '../../../../core/race_day_providers.dart';
 import '../../../auth/data/auth_providers.dart';
 
 class CrewDashboardScreen extends ConsumerStatefulWidget {
@@ -29,28 +28,34 @@ class _CrewDashboardScreenState extends ConsumerState<CrewDashboardScreen> {
   }
 
   Future<void> _loadAssignment() async {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
-    if (uid == null) return;
     try {
-      final snap = await FirebaseFirestore.instance
-          .collection('crew_assignments')
-          .where('crewUid', isEqualTo: uid)
-          .where('date',
-              isGreaterThanOrEqualTo: Timestamp.fromDate(
-                  DateTime(DateTime.now().year, DateTime.now().month,
-                      DateTime.now().day)))
-          .limit(1)
-          .get();
-      if (snap.docs.isNotEmpty && mounted) {
-        final d = snap.docs.first.data();
-        setState(() {
-          _assignedRole = d['role'] as String? ?? 'Crew';
-          _boatName = d['boatName'] as String?;
-          _skipperName = d['skipperName'] as String?;
-        });
-      }
+      final club = await ref.read(currentClubProvider.future);
+      if (club == null) return;
+      final events = ref.read(raceEventRepositoryProvider);
+      final today = await events.watchTodaysEvents(club.id).first;
+      final todayIds = today.map((e) => e.id).toSet();
+      final mine = await events.watchMyBoatCrewAssignments(club.id).first;
+      final current = mine
+          .where((a) => a.eventId == null || todayIds.contains(a.eventId))
+          .toList();
+      if (current.isEmpty || !mounted) return;
+      final a = current.first;
+      _eventId = a.eventId;
+      _boatId = a.boatId;
+      final boat = a.boatId == null
+          ? null
+          : await ref.read(boatRepositoryProvider).getBoat(a.boatId!);
+      if (!mounted) return;
+      setState(() {
+        _assignedRole = a.role.isEmpty ? 'Crew' : a.role;
+        _boatName = boat?.boatName;
+        _skipperName = boat?.ownerName;
+      });
     } catch (_) {}
   }
+
+  String? _eventId;
+  String? _boatId;
 
   Future<void> _postRaceSignOff() async {
     final confirmed = await showDialog<bool>(
@@ -73,12 +78,20 @@ class _CrewDashboardScreenState extends ConsumerState<CrewDashboardScreen> {
       ),
     );
     if (confirmed == true) {
-      final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
-      await FirebaseFirestore.instance.collection('crew_signoffs').add({
-        'uid': uid,
-        'timestamp': FieldValue.serverTimestamp(),
-        'date': DateFormat('yyyy-MM-dd').format(DateTime.now()),
-      });
+      final clubId = ref.read(currentClubIdProvider);
+      if (clubId == null) return;
+      try {
+        await ref
+            .read(raceEventRepositoryProvider)
+            .signOffCrew(clubId, eventId: _eventId, boatId: _boatId);
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text('Sign off failed: $e')));
+        }
+        return;
+      }
       if (mounted) {
         setState(() => _signedOff = true);
         ScaffoldMessenger.of(context).showSnackBar(
@@ -140,13 +153,10 @@ class _CrewDashboardScreenState extends ConsumerState<CrewDashboardScreen> {
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
-              child: StreamBuilder<DocumentSnapshot>(
-                stream: FirebaseFirestore.instance
-                    .collection('race_state')
-                    .doc('current')
-                    .snapshots(),
-                builder: (context, snap) {
-                  if (!snap.hasData || !snap.data!.exists) {
+              child: Builder(
+                builder: (context) {
+                  final event = ref.watch(todaysEventProvider).value;
+                  if (event == null) {
                     return Row(
                       children: [
                         const Icon(Icons.timer, color: Colors.grey),
@@ -156,9 +166,8 @@ class _CrewDashboardScreenState extends ConsumerState<CrewDashboardScreen> {
                       ],
                     );
                   }
-                  final d = snap.data!.data() as Map<String, dynamic>? ?? {};
-                  final startTs = d['raceStartTime'] as Timestamp?;
-                  final leg = d['currentLeg'] as String? ?? '';
+                  final startTs = event.startedAt;
+                  const leg = '';
                   if (startTs == null) {
                     return Row(
                       children: [
@@ -172,7 +181,7 @@ class _CrewDashboardScreenState extends ConsumerState<CrewDashboardScreen> {
                     );
                   }
                   return _SyncedTimer(
-                      startTime: startTs.toDate(), currentLeg: leg);
+                      startTime: startTs, currentLeg: leg);
                 },
               ),
             ),

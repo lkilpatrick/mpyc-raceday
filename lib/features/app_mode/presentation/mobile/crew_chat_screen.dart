@@ -1,9 +1,9 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/backend_providers.dart';
+import '../../../../core/race_day_providers.dart';
 import '../../../auth/data/auth_providers.dart';
 
 class CrewChatScreen extends ConsumerStatefulWidget {
@@ -15,9 +15,9 @@ class CrewChatScreen extends ConsumerStatefulWidget {
 
 class _CrewChatScreenState extends ConsumerState<CrewChatScreen> {
   final _msgController = TextEditingController();
-  // The boat chat is keyed by the member's sail number. Read it from the
-  // provider in build so it still resolves if the profile loads after this
-  // screen opens.
+  // The boat chat is keyed by the user's boat (profile boat, else the
+  // fleet boat with their sail number). Read in build so it resolves
+  // once the profile loads.
   String? _boatId;
 
   @override
@@ -31,27 +31,23 @@ class _CrewChatScreenState extends ConsumerState<CrewChatScreen> {
     if (text.isEmpty || _boatId == null) return;
 
     final member = ref.read(currentUserProvider).value;
-    final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+    final clubId = ref.read(currentClubIdProvider);
+    if (clubId == null) return;
 
-    await FirebaseFirestore.instance
-        .collection('crew_chats')
-        .doc(_boatId)
-        .collection('messages')
-        .add({
-      'text': text,
-      'authorUid': uid,
-      'authorName': member?.displayName ?? 'Unknown',
-      'timestamp': FieldValue.serverTimestamp(),
-    });
+    await ref.read(chatRepositoryProvider).send(
+          clubId,
+          _boatId!,
+          text,
+          authorName: member?.displayName ?? 'Unknown',
+        );
 
     _msgController.clear();
   }
 
   @override
   Widget build(BuildContext context) {
-    final memberAsync = ref.watch(currentUserProvider);
-    final sail = memberAsync.value?.sailNumber?.trim();
-    _boatId = (sail == null || sail.isEmpty) ? null : sail;
+    final memberAsync = ref.watch(myBoatIdProvider);
+    _boatId = memberAsync.value;
 
     if (_boatId == null) {
       return Scaffold(
@@ -92,16 +88,14 @@ class _CrewChatScreenState extends ConsumerState<CrewChatScreen> {
       body: Column(
         children: [
           Expanded(
-            child: StreamBuilder<QuerySnapshot>(
-              stream: FirebaseFirestore.instance
-                  .collection('crew_chats')
-                  .doc(_boatId)
-                  .collection('messages')
-                  .orderBy('timestamp', descending: true)
-                  .limit(100)
-                  .snapshots(),
-              builder: (context, snap) {
-                final docs = snap.data?.docs ?? [];
+            child: Builder(
+              builder: (context) {
+                final docs = [
+                  ...?ref.watch(boatChatProvider(_boatId!)).value,
+                ]..sort(
+                    (a, b) => (b.createdAt ?? DateTime(0))
+                        .compareTo(a.createdAt ?? DateTime(0)),
+                  );
                 if (docs.isEmpty) {
                   return const Center(
                     child: Text('No messages yet',
@@ -114,12 +108,11 @@ class _CrewChatScreenState extends ConsumerState<CrewChatScreen> {
                   padding: const EdgeInsets.all(8),
                   itemCount: docs.length,
                   itemBuilder: (_, i) {
-                    final d = docs[i].data() as Map<String, dynamic>;
-                    final text = d['text'] as String? ?? '';
-                    final author = d['authorName'] as String? ?? '';
-                    final ts = d['timestamp'] as Timestamp?;
-                    final isMe = d['authorUid'] ==
-                        FirebaseAuth.instance.currentUser?.uid;
+                    final m = docs[i];
+                    final text = m.text;
+                    final author = m.authorName;
+                    final ts = m.createdAt;
+                    final isMe = m.authorId == ref.read(currentUidProvider);
 
                     return Align(
                       alignment:
@@ -149,7 +142,7 @@ class _CrewChatScreenState extends ConsumerState<CrewChatScreen> {
                             Text(text),
                             if (ts != null)
                               Text(
-                                DateFormat.jm().format(ts.toDate()),
+                                DateFormat.jm().format(ts.toLocal()),
                                 style: const TextStyle(
                                     fontSize: 10, color: Colors.grey),
                               ),

@@ -1,4 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mpyc_raceday/core/app_config.dart';
 import 'package:mpyc_raceday/core/backend_providers.dart' as backend;
@@ -90,38 +89,17 @@ class RaceDayStatus {
 /// race today.
 
 final todaysRacesProvider = StreamProvider<List<RaceDayStatus>>((ref) {
-  if (AppConfig.useSupabase) {
-    final club = ref.watch(backend.currentClubProvider).value;
-    if (club == null) return Stream.value(const []);
-    return ref
-        .watch(backend.raceEventRepositoryProvider)
-        .watchTodaysEvents(club.id)
-        .map(
-          (events) => [
-            for (final e in events)
-              RaceDayStatus(eventId: e.id, status: e.sessionStatus.wire),
-          ]..sort((a, b) => (b.isRacing ? 1 : 0) - (a.isRacing ? 1 : 0)),
-        );
-  }
-  final now = ref.watch(clockProvider)();
-  final start = DateTime(now.year, now.month, now.day);
-  final end = start.add(const Duration(days: 1));
-  return FirebaseFirestore.instance
-      .collection('race_events')
-      .where('date', isGreaterThanOrEqualTo: Timestamp.fromDate(start))
-      .where('date', isLessThan: Timestamp.fromDate(end))
-      .snapshots()
-      .map((snap) {
-        final races = [
-          for (final d in snap.docs)
-            RaceDayStatus(
-              eventId: d.id,
-              status: d.data()['status'] as String? ?? '',
-            ),
-        ];
-        races.sort((a, b) => (b.isRacing ? 1 : 0) - (a.isRacing ? 1 : 0));
-        return races;
-      });
+  final club = ref.watch(backend.currentClubProvider).value;
+  if (club == null) return Stream.value(const []);
+  return ref
+      .watch(backend.raceEventRepositoryProvider)
+      .watchTodaysEvents(club.id)
+      .map(
+        (events) => [
+          for (final e in events)
+            RaceDayStatus(eventId: e.id, status: e.sessionStatus.wire),
+        ]..sort((a, b) => (b.isRacing ? 1 : 0) - (a.isRacing ? 1 : 0)),
+      );
 });
 
 /// Whether any race today is between its preparatory signal and finish.
