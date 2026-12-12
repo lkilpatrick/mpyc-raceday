@@ -1,0 +1,29 @@
+# RaceDay decision log
+
+## 2026-12-12 · Shared development process · Owner approved
+
+Use GitHub checkpoints for Codex and Claude Code across Razer and Mac.
+Keep one shared instruction file and import it from CLAUDE.md. Each task branch
+carries its own handoff so independent work can proceed without overwriting a
+single central file. Discover checkpoints across branches with the log command
+in [AGENTS.md](../AGENTS.md). Switching agents is manual. Only pushed work is
+available on the other machine.
+
+Development branch commits and pushes are authorized. Main changes and
+production deployment require explicit approval because main deploys Firebase.
+
+## 2026-12-12 · Platform direction · Owner selected
+
+Move web hosting and server workloads toward Cloudflare and identity, database,
+realtime and storage toward Supabase. Keep Flutter shared across platforms.
+Validate mobile changes on Android on Razer and iOS on Mac.
+
+## 2026-12-12 · Incremental migration · Implemented in PR #22
+
+Repository interfaces and a build flag allow race workflows to move in stages
+while other features still use Firebase. Test both paths before changing the
+default. The bootstrap comment anticipates retaining Firebase Cloud Messaging.
+The final push provider and production cutover are still open decisions.
+
+For new entries include date, status, decision, rationale, consequences and
+the relevant PR or commit. Mark superseded decisions and link replacements.
