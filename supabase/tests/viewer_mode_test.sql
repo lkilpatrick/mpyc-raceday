@@ -156,7 +156,7 @@ begin
   execute 'reset role';
   if ok then passed := passed + 1; else failures := failures || 'full tracks after the race'::text; end if;
 
-  -- Anyone signed in can join as a viewer, with no roles.
+  -- A signup cannot bypass admin approval by joining as a viewer.
   perform set_config('request.jwt.claims', json_build_object('sub', u_new, 'role', 'authenticated')::text, true);
   execute 'set local role authenticated';
   begin
@@ -165,8 +165,8 @@ begin
   exception when others then ok := false; err := sqlerrm;
   end;
   execute 'reset role';
-  select count(*) into n from public.club_memberships where club_id = club and user_id = u_new and roles = '{}';
-  if ok and n = 1 then passed := passed + 1; else failures := failures || ('join as viewer: ' || coalesce(err, '')); end if;
+  select count(*) into n from public.club_memberships where club_id = club and user_id = u_new;
+  if not ok and n = 0 then passed := passed + 1; else failures := failures || ('unapproved viewer: ' || coalesce(err, '')); end if;
 
   -- Broadcast topic parsing used by the Realtime policies.
   if private.race_topic_event('race:' || ev || ':positions') = ev

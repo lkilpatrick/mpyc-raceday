@@ -11,6 +11,7 @@ class WebNavItem {
     required this.icon,
     this.requiredRoles,
     this.section,
+    this.isSubItem = false,
   });
 
   final String label;
@@ -18,6 +19,9 @@ class WebNavItem {
   final IconData icon;
   final List<MemberRole>? requiredRoles;
   final String? section;
+
+  /// Indented under the item above it (e.g. Checklists > History).
+  final bool isSubItem;
 
   bool isVisibleTo(List<MemberRole> userRoles) {
     if (requiredRoles == null) return true;
@@ -43,6 +47,13 @@ const List<WebNavItem> webNavItems = [
     requiredRoles: [MemberRole.webAdmin, MemberRole.rcChair],
   ),
   WebNavItem(
+    label: 'Event Check-Ins',
+    route: '/event-checkins',
+    icon: Icons.how_to_reg,
+    requiredRoles: [MemberRole.webAdmin, MemberRole.rcChair],
+    isSubItem: true,
+  ),
+  WebNavItem(
     label: 'Crew Management',
     route: '/crew-management',
     icon: Icons.group,
@@ -55,10 +66,30 @@ const List<WebNavItem> webNavItems = [
     requiredRoles: [MemberRole.webAdmin, MemberRole.rcChair],
   ),
   WebNavItem(
+    label: 'Fleet Broadcasts',
+    route: '/fleet-broadcasts',
+    icon: Icons.campaign,
+    requiredRoles: [MemberRole.webAdmin, MemberRole.rcChair],
+  ),
+  WebNavItem(
     label: 'Checklists',
     route: '/checklists-admin',
     icon: Icons.checklist_rtl,
     requiredRoles: [MemberRole.webAdmin, MemberRole.rcChair],
+  ),
+  WebNavItem(
+    label: 'Completion History',
+    route: '/checklists-history',
+    icon: Icons.history,
+    requiredRoles: [MemberRole.webAdmin, MemberRole.rcChair],
+    isSubItem: true,
+  ),
+  WebNavItem(
+    label: 'Compliance',
+    route: '/checklists-compliance',
+    icon: Icons.fact_check,
+    requiredRoles: [MemberRole.webAdmin, MemberRole.rcChair],
+    isSubItem: true,
   ),
   WebNavItem(
     label: 'Incidents & Protests',
@@ -84,6 +115,13 @@ const List<WebNavItem> webNavItems = [
     icon: Icons.cloud,
     requiredRoles: [MemberRole.webAdmin, MemberRole.rcChair],
   ),
+  WebNavItem(
+    label: 'Weather Analytics',
+    route: '/weather-analytics',
+    icon: Icons.insights,
+    requiredRoles: [MemberRole.webAdmin, MemberRole.rcChair],
+    isSubItem: true,
+  ),
 
   // Maintenance — web_admin + rc_chair
   WebNavItem(
@@ -92,6 +130,27 @@ const List<WebNavItem> webNavItems = [
     icon: Icons.build,
     requiredRoles: [MemberRole.webAdmin, MemberRole.rcChair],
     section: 'Fleet Maintenance',
+  ),
+  WebNavItem(
+    label: 'Manage Requests',
+    route: '/maintenance-manage',
+    icon: Icons.build_circle,
+    requiredRoles: [MemberRole.webAdmin, MemberRole.rcChair],
+    isSubItem: true,
+  ),
+  WebNavItem(
+    label: 'Schedule',
+    route: '/maintenance-schedule',
+    icon: Icons.event_repeat,
+    requiredRoles: [MemberRole.webAdmin, MemberRole.rcChair],
+    isSubItem: true,
+  ),
+  WebNavItem(
+    label: 'Maintenance Reports',
+    route: '/maintenance-reports',
+    icon: Icons.bar_chart,
+    requiredRoles: [MemberRole.webAdmin, MemberRole.rcChair],
+    isSubItem: true,
   ),
 
   // Reports — web_admin + club_board
@@ -134,7 +193,7 @@ const List<WebNavItem> webNavItems = [
   WebNavItem(label: 'Profile', route: '/settings', icon: Icons.person),
 ];
 
-class WebSidebar extends StatelessWidget {
+class WebSidebar extends StatefulWidget {
   const WebSidebar({
     super.key,
     required this.activeRoute,
@@ -151,7 +210,25 @@ class WebSidebar extends StatelessWidget {
   final VoidCallback? onSignOut;
 
   @override
+  State<WebSidebar> createState() => _WebSidebarState();
+}
+
+class _WebSidebarState extends State<WebSidebar> {
+  final _scrollController = ScrollController();
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final activeRoute = widget.activeRoute;
+    final isCollapsed = widget.isCollapsed;
+    final onSelected = widget.onSelected;
+    final userRoles = widget.userRoles;
+    final onSignOut = widget.onSignOut;
     final visibleItems = webNavItems.where((item) => item.isVisibleTo(userRoles)).toList();
 
     // Build widgets with section headers
@@ -193,7 +270,12 @@ class WebSidebar extends StatelessWidget {
         Tooltip(
           message: isCollapsed ? item.label : '',
           child: Container(
-            margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
+            margin: EdgeInsets.only(
+              left: item.isSubItem && !isCollapsed ? 24 : 8,
+              right: 8,
+              top: 1,
+              bottom: 1,
+            ),
             decoration: BoxDecoration(
               color: isActive ? AppColors.sidebarSelected : Colors.transparent,
               borderRadius: BorderRadius.circular(8),
@@ -208,7 +290,7 @@ class WebSidebar extends StatelessWidget {
               visualDensity: const VisualDensity(vertical: -1),
               leading: Icon(
                 item.icon,
-                size: 20,
+                size: item.isSubItem ? 18 : 20,
                 color: isActive ? AppColors.accent : Colors.white60,
               ),
               title: isCollapsed
@@ -217,7 +299,7 @@ class WebSidebar extends StatelessWidget {
                       item.label,
                       style: TextStyle(
                         color: isActive ? Colors.white : Colors.white70,
-                        fontSize: 13,
+                        fontSize: item.isSubItem ? 12.5 : 13,
                         fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
                       ),
                     ),
@@ -235,9 +317,16 @@ class WebSidebar extends StatelessWidget {
     return Column(
       children: [
         Expanded(
-          child: ListView(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            children: widgets,
+          // Always-visible scrollbar so it's obvious there are more links
+          // (e.g. Administration) below the fold on shorter screens.
+          child: Scrollbar(
+            controller: _scrollController,
+            thumbVisibility: true,
+            child: ListView(
+              controller: _scrollController,
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              children: widgets,
+            ),
           ),
         ),
         if (onSignOut != null) ...[

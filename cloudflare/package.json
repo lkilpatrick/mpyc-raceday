@@ -1,0 +1,15 @@
+{
+  "name": "mpyc-raceday-worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:web": "node build-web.js",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "node --test test/*.test.js",
+    "predeploy": "node stage-assets.js"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

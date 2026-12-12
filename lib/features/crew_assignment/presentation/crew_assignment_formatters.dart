@@ -47,3 +47,18 @@ String eventStatusLabel(EventStatus status) {
       return 'Completed';
   }
 }
+
+/// True when the event's date is before today (local time).
+bool isPastEvent(RaceEvent event, {DateTime? now}) {
+  final n = now ?? DateTime.now();
+  final startOfToday = DateTime(n.year, n.month, n.day);
+  return event.date.isBefore(startOfToday);
+}
+
+/// Status label that doesn't call a past, never-closed event "Scheduled".
+String eventDisplayStatus(RaceEvent event, {DateTime? now}) {
+  if (event.status == EventStatus.scheduled && isPastEvent(event, now: now)) {
+    return 'Past (not closed)';
+  }
+  return eventStatusLabel(event.status);
+}

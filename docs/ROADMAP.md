@@ -1,0 +1,41 @@
+# RaceDay migration roadmap
+
+This is a proposed sequence. Open PRs represent work in progress.
+
+## 1. Establish an integration baseline
+
+- [x] Refresh PR heads and create an isolated integration branch. Preserve
+      the original feature branches and the Razer cache changes.
+- [x] Bring together #21 and #22 using their ancestry, then #2, #23 and #24.
+      Resolve shared Dart and lint conflicts. Review role checks, app IDs,
+      native Firebase configuration and dependency lockfiles.
+- [x] Run CI checks, Android and web builds on Razer. See [results](HANDOFF.md).
+- [ ] Validate iOS simulator, signing and devices on Mac.
+
+## 2. Complete backend migration
+
+- [ ] Inventory each Firestore, Auth, Storage and Functions dependency by
+      feature and map it to a target, test and fallback.
+- [ ] Verify migrations, course seed, membership roles, cross-club isolation,
+      delayed viewer access and private Realtime channels in staging.
+- [ ] Validate check-in, starts, finishes, scoring and race recovery under
+      weak connectivity. Move remaining screens, GPS, files and accounts.
+- [ ] Test Clubspot, login verification, reminders and push delivery.
+      Decide whether to retain FCM.
+
+## 3. Validate Cloudflare and cut over
+
+- [x] Deploy the trial Worker and verify web assets, Supabase Auth connectivity
+      and weather. Apply the missing policy migration and run both SQL suites.
+- [x] Connect mpyc-raceday.app and add mobile web fallback.
+- [ ] Enable and verify each store redirect after publication.
+- [x] Switch default login to Supabase, require approval and verify database permissions.
+- [ ] Verify confirmation email, recovery and device login end to end. Migrate
+      remaining Firestore screens before enabling them for other clubs.
+
+- [ ] Test Worker routes, weather cache, SPA deep links, map keys,
+      authentication redirects and web updates in a preview environment.
+- [ ] Rehearse data transfer and rollback. Reconcile record counts, identifiers,
+      role mappings, tracks and results. Test web, Android and iOS together.
+- [ ] Obtain owner approval for production changes. Monitor the transition
+      and retire old services only after confirming remaining dependencies.

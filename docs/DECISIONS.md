@@ -1,0 +1,53 @@
+# RaceDay decision log
+
+## 2026-12-12 MPYC web entry
+
+Keep both MPYC hosts on the same Worker. Use mpyc-raceday.app as the
+Supabase Site URL and return PKCE links to the requesting MPYC origin.
+Route bare mobile visits by platform only. Leave redirects disabled until
+each listing is public. Disable Flutter offline caching on this build so
+return visits reach the Worker.
+
+
+## 2026-12-12 · Shared development process · Owner approved
+
+Use GitHub checkpoints for Codex and Claude Code across Razer and Mac.
+Keep one shared instruction file and import it from CLAUDE.md. Each task branch
+carries its own handoff so independent work can proceed without overwriting a
+single central file. Discover checkpoints across branches with the log command
+in [AGENTS.md](../AGENTS.md). Switching agents is manual. Only pushed work is
+available on the other machine.
+
+Development branch commits and pushes are authorized. Main changes and
+production deployment require explicit approval because main deploys Firebase.
+
+## 2026-12-12 · Platform direction · Owner selected
+
+Move web hosting and server workloads toward Cloudflare and identity, database,
+realtime and storage toward Supabase. Keep Flutter shared across platforms.
+Validate mobile changes on Android on Razer and iOS on Mac.
+
+## 2026-12-12 · Incremental migration · Implemented in PR #22
+
+Repository interfaces and a build flag allow race workflows to move in stages
+while other features still use Firebase. Test both paths before changing the
+default. The bootstrap comment anticipates retaining Firebase Cloud Messaging.
+The final push provider and production cutover are still open decisions.
+
+For new entries include date, status, decision, rationale, consequences and
+the relevant PR or commit. Mark superseded decisions and link replacements.
+
+## 2026-12-12 ? Unreleased deployment
+
+Use the existing trial Worker and linked RaceDay Supabase project. Keep the
+original Firebase site and main branch unchanged. The unapplied policy split
+now runs after viewer mode because viewer mode alters the original policy names.
+Keep contact spreadsheets out of the Worker asset upload.
+
+## 2026-12-12 - Club identity and approval
+
+Each club has a dedicated Supabase project and Worker. Use Supabase email
+signup and require verified email plus admin-assigned roles. No open viewer
+enrollment. The first administrator is designated by an operator in the
+private deployment table and can claim access once. Never put the address
+or admin keys into a client bundle. A Firebase UID is not a Supabase UUID.

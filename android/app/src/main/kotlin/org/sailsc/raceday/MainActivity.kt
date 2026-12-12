@@ -1,4 +1,4 @@
-package com.example.mpyc_raceday
+package org.sailsc.raceday
 
 import io.flutter.embedding.android.FlutterActivity
 

@@ -22,6 +22,7 @@ class _EventManagementPageState extends ConsumerState<EventManagementPage> {
   DateTimeRange? _range;
   String _crewMemberFilter = '';
   final Set<String> _selectedIds = {};
+  bool _showPast = false;
 
   @override
   Widget build(BuildContext context) {
@@ -84,6 +85,11 @@ class _EventManagementPageState extends ConsumerState<EventManagementPage> {
                     setState(() => _crewMemberFilter = value.trim()),
               ),
             ),
+            FilterChip(
+              label: const Text('Show past events'),
+              selected: _showPast,
+              onSelected: (v) => setState(() => _showPast = v),
+            ),
             FilledButton(
               onPressed: _selectedIds.isEmpty ? null : _cancelSelected,
               child: const Text('Cancel Selected'),
@@ -138,9 +144,15 @@ class _EventManagementPageState extends ConsumerState<EventManagementPage> {
                     ),
                     cells: [
                       DataCell(Text(DateFormat.yMMMd().format(event.date))),
-                      DataCell(Text(event.name)),
+                      DataCell(
+                        Text(
+                          event.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                       DataCell(Text(event.seriesName)),
-                      DataCell(Text(eventStatusLabel(event.status))),
+                      DataCell(Text(eventDisplayStatus(event))),
                       DataCell(Text(pro?.memberName ?? 'Unassigned')),
                       DataCell(
                         Text(
@@ -164,6 +176,9 @@ class _EventManagementPageState extends ConsumerState<EventManagementPage> {
   }
 
   bool _matchesFilter(RaceEvent event) {
+    // Open on upcoming events; past ones only when asked for (or when the
+    // user picked a date range that covers them).
+    if (!_showPast && _range == null && isPastEvent(event)) return false;
     if (_seriesFilter != 'All' && event.seriesName != _seriesFilter) {
       return false;
     }

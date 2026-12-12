@@ -185,17 +185,21 @@ class _RcStartStepState extends ConsumerState<RcStartStep> {
           if (_micPermissionDenied && !_listening) ...[
             Card(
               color: Colors.orange.shade50,
-              child: const Padding(
-                padding: EdgeInsets.all(14),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
                 child: Row(
                   children: [
-                    Icon(Icons.mic_off, color: Colors.orange),
-                    SizedBox(width: 10),
-                    Expanded(
+                    const Icon(Icons.mic_off, color: Colors.orange),
+                    const SizedBox(width: 10),
+                    const Expanded(
                       child: Text(
-                        'Microphone permission denied. Use Manual Start instead.',
+                        'Microphone access is off. Turn it on in Settings, or use Manual Start.',
                         style: TextStyle(fontSize: 13),
                       ),
+                    ),
+                    TextButton(
+                      onPressed: openAppSettings,
+                      child: const Text('Settings'),
                     ),
                   ],
                 ),

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:mpyc_raceday/features/crew_assignment/domain/crew_assignment_repository.dart';
+import 'package:mpyc_raceday/features/crew_assignment/presentation/crew_assignment_providers.dart';
 
 import '../../data/models/boat_checkin.dart';
 import '../boat_checkin_providers.dart';
@@ -13,17 +15,28 @@ class EventCheckinPage extends ConsumerStatefulWidget {
 }
 
 class _EventCheckinPageState extends ConsumerState<EventCheckinPage> {
-  String _eventId = '';
-  final _eventIdCtrl = TextEditingController();
-
-  @override
-  void dispose() {
-    _eventIdCtrl.dispose();
-    super.dispose();
-  }
+  String? _eventId;
 
   @override
   Widget build(BuildContext context) {
+    final eventsAsync = ref.watch(upcomingEventsProvider);
+    final now = DateTime.now();
+    final startOfToday = DateTime(now.year, now.month, now.day);
+    // Recent and upcoming events, nearest first in time order.
+    final events = (eventsAsync.value ?? const <RaceEvent>[])
+        .where((e) =>
+            !e.date.isBefore(startOfToday.subtract(const Duration(days: 30))))
+        .toList()
+      ..sort((a, b) => a.date.compareTo(b.date));
+    // Default to today's race, else the next one, else the latest past one.
+    final defaultEvent = events
+            .where((e) => !e.date.isBefore(startOfToday))
+            .firstOrNull ??
+        events.lastOrNull;
+    final selectedId = events.any((e) => e.id == _eventId)
+        ? _eventId
+        : defaultEvent?.id;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -35,35 +48,46 @@ class _EventCheckinPageState extends ConsumerState<EventCheckinPage> {
                   style: Theme.of(context).textTheme.headlineSmall),
               const Spacer(),
               SizedBox(
-                width: 300,
-                child: TextField(
-                  controller: _eventIdCtrl,
-                  decoration: InputDecoration(
-                    hintText: 'Enter Event ID...',
+                width: 380,
+                child: DropdownButtonFormField<String>(
+                  key: ValueKey(selectedId),
+                  initialValue: selectedId,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Event',
                     isDense: true,
-                    border: const OutlineInputBorder(),
-                    suffixIcon: IconButton(
-                      icon: const Icon(Icons.search),
-                      onPressed: () =>
-                          setState(() => _eventId = _eventIdCtrl.text.trim()),
-                    ),
+                    border: OutlineInputBorder(),
                   ),
-                  onSubmitted: (v) =>
-                      setState(() => _eventId = v.trim()),
+                  hint: Text(eventsAsync.isLoading
+                      ? 'Loading events...'
+                      : 'No recent or upcoming events'),
+                  items: [
+                    for (final e in events)
+                      DropdownMenuItem(
+                        value: e.id,
+                        child: Text(
+                          '${DateFormat.MMMEd().format(e.date)} · ${e.name}',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  onChanged: (v) => setState(() => _eventId = v),
                 ),
               ),
             ],
           ),
         ),
         const SizedBox(height: 12),
-        if (_eventId.isEmpty)
-          const Expanded(
+        if (selectedId == null)
+          Expanded(
             child: Center(
-              child: Text('Enter an event ID to view check-ins'),
+              child: Text(eventsAsync.hasError
+                  ? 'Could not load events: ${eventsAsync.error}'
+                  : 'No recent or upcoming events to show check-ins for.'),
             ),
           )
         else
-          Expanded(child: _EventCheckinTable(eventId: _eventId)),
+          Expanded(child: _EventCheckinTable(eventId: selectedId)),
       ],
     );
   }

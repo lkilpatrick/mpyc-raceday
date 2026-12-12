@@ -438,7 +438,7 @@ Clubspot API ←→ Cloud Functions ←→ Firestore
 | Script | Usage | Description |
 |--------|-------|-------------|
 | `scripts/seed_courses.js` | `node scripts/seed_courses.js` | Seeds marks, distances, wind groups, fleets, and 57 courses |
-| `scripts/seed_admin.js` | `node scripts/seed_admin.js` | Creates initial admin user |
+| `scripts/seed_admin_local.js` | `SEED_ADMIN_PASSWORD=... node scripts/seed_admin_local.js` | Creates a test admin in the local emulators only |
 | `scripts/seed_calendar.js` | `node scripts/seed_calendar.js` | Imports race calendar from CSV |
 
 ---

@@ -5,6 +5,10 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:mpyc_raceday/core/app_config.dart';
+import 'package:mpyc_raceday/core/backend_providers.dart';
+import 'package:raceday_domain/data.dart' show MemberProfileUpdate;
+
 enum AppMode { raceCommittee, skipper, crew, onshore }
 
 extension AppModeX on AppMode {
@@ -66,6 +70,16 @@ AppMode currentAppMode() => _currentAppMode;
 /// Returns [true] if a persisted mode was found, [false] if the user
 /// has never explicitly set a mode (first-time login).
 Future<bool> loadAppMode(WidgetRef ref) async {
+  if (AppConfig.useSupabase) {
+    final repo = ref.read(memberRepositoryProvider);
+    final club = await ref.read(currentClubProvider.future);
+    if (club == null) return false;
+    final member = await repo.watchMyMember(club.id).first;
+    if (!ref.context.mounted) return false;
+    _currentAppMode = appModeFromString(member?.appMode);
+    _appModeController.add(_currentAppMode);
+    return member?.appMode != null;
+  }
   final uid = FirebaseAuth.instance.currentUser?.uid;
   if (uid == null) return false;
   try {
@@ -91,6 +105,17 @@ Future<bool> loadAppMode(WidgetRef ref) async {
 Future<void> setAppMode(WidgetRef ref, AppMode mode) async {
   _currentAppMode = mode;
   _appModeController.add(mode);
+  if (AppConfig.useSupabase) {
+    final repo = ref.read(memberRepositoryProvider);
+    final club = await ref.read(currentClubProvider.future);
+    if (club != null) {
+      await repo.updateMyProfile(
+        club.id,
+        MemberProfileUpdate(appMode: mode.name),
+      );
+    }
+    return;
+  }
   final uid = FirebaseAuth.instance.currentUser?.uid;
   if (uid == null) return;
   try {

@@ -8,8 +8,11 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // Roles live in /user_roles/{uid}, which only Cloud Functions can write
+    // (see syncMyRoles / onMemberWritten). Never read roles from /members:
+    // members can edit parts of their own member doc.
     function getMember() {
-      return get(/databases/$(database)/documents/members/$(request.auth.uid));
+      return get(/databases/$(database)/documents/user_roles/$(request.auth.uid));
     }
 
     function hasRole(role) {
@@ -40,12 +43,23 @@ service cloud.firestore {
     // ── Members ──
     match /members/{memberId} {
       allow read: if isAuthenticated();
-      // Allow users to create/update their own UID-keyed doc (for rules lookup)
-      allow create: if isAuthenticated() && request.auth.uid == memberId;
-      allow update: if isOwnDocument(memberId)
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['roles']);
+      // A member may edit a few profile fields on their own linked record.
+      // Roles, firebaseUid, status and identity fields are admin/server only.
+      allow update: if isAuthenticated()
+        && resource.data.firebaseUid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'emergencyContact', 'notificationsEnabled', 'appMode',
+          'boatPhotoUrl', 'profilePhotoUrl', 'lastLogin',
+          'fcmToken', 'pushToken'
+        ]);
       // Full CRUD for admins (including delete)
       allow read, create, update, delete: if isWebAdmin();
+    }
+
+    // ── User roles (rules lookup): Cloud Functions only ──
+    match /user_roles/{uid} {
+      allow read: if isOwnDocument(uid) || isWebAdmin();
+      allow write: if false;
     }
 
     // ── Race Events ──

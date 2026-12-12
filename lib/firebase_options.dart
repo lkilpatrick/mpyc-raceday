@@ -32,18 +32,18 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyBoUsNPkETrElHPra20C4rkvvuBfCFKDww',
-    appId: '1:856196031997:android:a93b0985bea7e8b3dee594',
+    appId: '1:856196031997:android:34c6622025196fd2dee594',
     messagingSenderId: '856196031997',
     projectId: 'mpyc-raceday',
     storageBucket: 'mpyc-raceday.firebasestorage.app',
   );
 
   static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: 'AIzaSyChUG2sugQP69V8lVt1eFkJlpkaHL0Lr4s',
-    appId: '1:856196031997:web:eba232ffdb2cf0aedee594',
+    apiKey: 'AIzaSyDaeV3UQDDyu4b3EvYcaP4QqLc47ClPHJo',
+    appId: '1:856196031997:ios:9c0eea4886beaac9dee594',
     messagingSenderId: '856196031997',
     projectId: 'mpyc-raceday',
     storageBucket: 'mpyc-raceday.firebasestorage.app',
-    iosBundleId: 'org.example.mpycRaceday',
+    iosBundleId: 'org.sailsc.raceday',
   );
 }

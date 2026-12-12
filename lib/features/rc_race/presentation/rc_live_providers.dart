@@ -34,8 +34,8 @@ class RcMapMark {
 
 /// Live fleet positions for the race committee. On Supabase this is the
 /// private Broadcast channel plus stored positions (RC only by RLS).
-final rcLivePositionsProvider =
-    StreamProvider.family<List<RcBoatPosition>, String>((ref, eventId) {
+final rcLivePositionsProvider = StreamProvider.autoDispose
+    .family<List<RcBoatPosition>, String>((ref, eventId) {
       if (AppConfig.useSupabase) {
         final club = ref.watch(currentClubProvider).value;
         if (club == null) return Stream.value(const []);
@@ -81,7 +81,7 @@ final rcLivePositionsProvider =
     });
 
 /// The club's course marks that have coordinates.
-final rcMarksProvider = StreamProvider<List<RcMapMark>>((ref) {
+final rcMarksProvider = StreamProvider.autoDispose<List<RcMapMark>>((ref) {
   if (AppConfig.useSupabase) {
     final club = ref.watch(currentClubProvider).value;
     if (club == null) return Stream.value(const []);

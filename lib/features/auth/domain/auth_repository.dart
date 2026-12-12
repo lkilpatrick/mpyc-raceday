@@ -1,4 +1,3 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:mpyc_raceday/features/auth/data/models/member.dart';
 
 abstract class AuthRepository {
@@ -28,8 +27,8 @@ abstract class AuthRepository {
   /// Stream of the current Member (null when signed out).
   Stream<Member?> streamCurrentUser();
 
-  /// Stream of raw Firebase Auth state changes.
-  Stream<User?> authStateChanges();
+  /// Stream of backend session state changes.
+  Stream<Object?> authStateChanges();
 
   /// Sign out.
   Future<void> signOut();

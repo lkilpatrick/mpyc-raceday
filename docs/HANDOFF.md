@@ -1,0 +1,61 @@
+# RaceDay handoff · 2026-12-12
+
+**Codex | Razer PC | `integration/raceday` | 2026-12-12 domain deployment**
+
+- [MPYC Worker](https://mpyc-raceday.app) version
+  89d0acc1-3051-4909-9494-6ef1814e24f5 deployed. Supabase site and redirect
+  URLs updated, trial URLs retained. Chrome desktop and simulated Android
+  and iOS confirmed login via /?web=1 on mobile. Both listings unpublished.
+  Set IDs independently in cloudflare/wrangler.jsonc when public.
+  Nine Worker and 45 package tests passed. No native rebuild for domain change.
+  Verified public JS hash and
+  Supabase health. Default auth now uses verified signup and role approval.
+  One-time owner email configured privately on the MPYC project. No passwords
+  transferred. Check first login and recovery with owner.
+- Supabase signup tests, 31 RLS and 10 viewer checks passed. Flutter analysis
+  clean, 347 tests passed and release web built. Android last built before reset fix. Worker weather
+  tests and config validation passed. iOS and a second club deployment untested.
+- Reset fix deployed. /?reset=1 and expired callbacks bypass session and
+  club loading. Successful code exchange requires a recovery response for
+  the active user. Widget tests cover expired, valid and mismatched sessions.
+  Live email round trip and successful first admin claim still need checking.
+- Next migrate Firestore dashboard queries and legacy Firebase identity reads.
+  Legacy data access can fail under Supabase sessions. Additional club builds
+  currently expose account management only. See cloudflare/README.md.
+- Preserve the original Razer checkout's firebase.json changes. No main merge.
+
+## Resume from either machine
+
+Fetch origin and inspect `origin/integration/raceday` before resuming.
+Use the existing Razer worktree at `C:/developer/mpyc-raceday-integration`.
+On Mac, preserve unpushed work and create a separate worktree if needed.
+
+```sh
+git fetch origin
+git worktree add --track -b integration/raceday ../mpyc-raceday-integration origin/integration/raceday
+```
+
+Next on Mac, run `flutter pub get` and
+`flutter build ios --simulator -t lib/main_mobile.dart` on this branch.
+See [project context](PROJECT_CONTEXT.md) for remaining dependencies.
+Mac follow-up includes iOS simulator, signing, device and service registration.
+
+## GitHub snapshot · all five PRs open
+
+| PR | Branch | Head | Base | Scope |
+| --- | --- | --- | --- | --- |
+| [#21](https://github.com/lkilpatrick/mpyc-raceday/pull/21) | `claude/project-thread-rdgny5` | `c0ab40c` | main | Flutter architecture, race engine, UI and mode gating |
+| [#22](https://github.com/lkilpatrick/mpyc-raceday/pull/22) | `claude/project-thread-pdaw3c` | `297f98d` | #21 | Supabase schema, repositories, viewer delay, RC timing and race flow |
+| [#2](https://github.com/lkilpatrick/mpyc-raceday/pull/2) | `claude/project-thread-p7tbod` | `7b22db3` | main | Roles, web fixes, Android identity and signing |
+| [#23](https://github.com/lkilpatrick/mpyc-raceday/pull/23) | `claude/ios-setup-and-fixes` | `4b892a1` | main | iOS build setup and shared simulator fixes |
+| [#24](https://github.com/lkilpatrick/mpyc-raceday/pull/24) | `claude/project-thread-hnvh09` | `4086470` | main | Cloudflare web hosting and weather trial |
+
+## Template for the next checkpoint
+
+Replace the current snapshot as work progresses. Keep unresolved items.
+
+- Date and time with zone, agent, machine, working branch, PR and last code SHA
+- Goal, completed work, in-progress files and pending decisions
+- Checks run, results, skipped checks and machine-specific follow-up
+- Blockers, local-only changes and whether the code was pushed
+- Exact next action, target branch and any approvals still needed

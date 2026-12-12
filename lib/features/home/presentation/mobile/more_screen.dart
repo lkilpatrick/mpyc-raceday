@@ -1,8 +1,9 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mpyc_raceday/features/app_mode/application/mode_access.dart';
+
+import 'package:mpyc_raceday/features/auth/data/auth_providers.dart';
 
 import '../../../app_mode/data/app_mode.dart';
 
@@ -95,14 +96,14 @@ class MoreScreen extends ConsumerWidget {
           icon: Icons.logout,
           label: 'Sign Out',
           subtitle: 'Sign out of your account',
-          onTap: () => _handleSignOut(context),
+          onTap: () => _handleSignOut(context,ref),
           color: Colors.red,
         ),
       ],
     );
   }
 
-  Future<void> _handleSignOut(BuildContext context) async {
+  Future<void> _handleSignOut(BuildContext context, WidgetRef ref) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -122,7 +123,7 @@ class MoreScreen extends ConsumerWidget {
       ),
     );
     if (confirmed == true && context.mounted) {
-      await FirebaseAuth.instance.signOut();
+      await ref.read(authRepositoryProvider).signOut();
       if (context.mounted) context.go('/login');
     }
   }

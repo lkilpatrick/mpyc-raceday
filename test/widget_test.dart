@@ -11,6 +11,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mpyc_raceday/core/app_config.dart';
+import 'package:mpyc_raceday/core/backend_providers.dart';
+import 'package:mpyc_raceday/features/auth/presentation/club_access.dart';
 import 'package:mpyc_raceday/main.dart';
 
 class MockFirebasePlatform extends FirebasePlatform {
@@ -21,12 +24,13 @@ class MockFirebasePlatform extends FirebasePlatform {
   }) async {
     return FirebaseAppPlatform(
       name ?? '[DEFAULT]',
-      options ?? const FirebaseOptions(
-        apiKey: 'mock_api_key',
-        appId: 'mock_app_id',
-        messagingSenderId: 'mock_sender_id',
-        projectId: 'mock_project_id',
-      ),
+      options ??
+          const FirebaseOptions(
+            apiKey: 'mock_api_key',
+            appId: 'mock_app_id',
+            messagingSenderId: 'mock_sender_id',
+            projectId: 'mock_project_id',
+          ),
     );
   }
 
@@ -65,28 +69,38 @@ void main() {
     FirebasePlatform.instance = MockFirebasePlatform();
 
     // Mock Firestore and Auth method channels
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
-      const MethodChannel('plugins.flutter.io/firebase_firestore'),
-      (call) async {
-        if (call.method == 'Firestore#addSnapshotsInSyncListener') {
-          return <String, dynamic>{};
-        }
-        return null;
-      },
-    );
-    
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
-      const MethodChannel('plugins.flutter.io/firebase_auth'),
-      (call) async {
-        return null;
-      },
-    );
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('plugins.flutter.io/firebase_firestore'),
+          (call) async {
+            if (call.method == 'Firestore#addSnapshotsInSyncListener') {
+              return <String, dynamic>{};
+            }
+            return null;
+          },
+        );
+
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('plugins.flutter.io/firebase_auth'),
+          (call) async {
+            return null;
+          },
+        );
 
     await Firebase.initializeApp();
   });
 
   testWidgets('App boots', (WidgetTester tester) async {
-    await tester.pumpWidget(const ProviderScope(child: MpycRacedayApp()));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [authUserProvider.overrideWith((ref) => Stream.value(null))],
+        child: AppConfig.useSupabase
+            ? const ClubAccess(child: MpycRacedayApp())
+            : const MpycRacedayApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
     expect(find.byType(MaterialApp), findsOneWidget);
   });
 }
