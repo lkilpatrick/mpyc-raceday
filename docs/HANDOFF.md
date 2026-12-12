@@ -1,11 +1,13 @@
 # RaceDay handoff · 2026-12-12
 
-**Codex ? Razer PC ? `integration/raceday` ? WIP verification**
+**Codex | Razer PC | `integration/raceday` | WIP verification**
 
-All five PR heads below are integrated locally at `a3652b2`. #22 includes #21.
+All five PR heads below are integrated at `a3652b2`. #22 includes #21.
 Resolved lint exclusions, the RC event subscription and live/manual wind UI.
 Flutter 3.38.5 resolved the workspace lockfile. Worker tests passed (2/2)
-and Functions syntax passed. Flutter checks and Android/web builds are pending.
+and Functions syntax passed. Flutter app tests passed (336), as did the domain (32),
+UI (5) and Supabase mapper (8) tests. Removed generated UI test artifacts
+from version control. Analysis and Android/web builds are pending.
 No deployment or production data change. The original Razer checkout retains
 its local cache edits. Do not overwrite them.
 

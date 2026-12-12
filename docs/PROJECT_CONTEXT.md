@@ -12,6 +12,16 @@ offline behavior and location privacy when changing backends.
 | Mac | Xcode, iOS simulator and devices, macOS, web and backend |
 | [GitHub](https://github.com/lkilpatrick/mpyc-raceday) | Branches, pull requests and shared checkpoints |
 
+## Integration branch
+
+The five PRs listed in [HANDOFF](HANDOFF.md) are combined on
+`integration/raceday`. The Razer worktree is `C:/developer/mpyc-raceday-integration`.
+The main checkout still has local Firebase Hosting cache changes.
+The native project IDs match the Flutter Firebase options for Android and iOS.
+The integration branch still defaults to Firebase. The mobile RC home and timing
+cards subscribe directly to Firestore even when the race repositories switch.
+Verify event selection and identity across both backends before any cutover.
+
 ## Where to look
 
 | Area | Baseline on main at 8c8c289 | Development direction |
@@ -22,7 +32,7 @@ offline behavior and location privacy when changing backends.
 | Web delivery | `firebase.json` and `.github/workflows/firebase-deploy.yml` | #24 serves Flutter assets with SPA fallback. Check cache headers and CARTO configuration |
 | Native identity | Platform configuration differs by branch | #2 Android and #23 iOS target `org.sailsc.raceday`. Verify signing, service registrations and existing install upgrades |
 
-On #22 read `lib/bootstrap.dart`, `lib/core/app_config.dart` and
+On the integration branch read `lib/bootstrap.dart`, `lib/core/app_config.dart` and
 `supabase/README.md`. Firebase still initializes. The build flag
 `--dart-define=BACKEND=supabase` selects migrated features only. Confirm the
 configured environment before running connected tests. The SQL migrations,
