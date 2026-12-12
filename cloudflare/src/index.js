@@ -2,7 +2,7 @@
 // Entry requests and API routes reach the Worker. Other assets bypass it.
 import { entryResponse } from "./entry.js";
 
-import { fetchAllStations } from "./weather.js";
+import { fetchAllStations, pickPrimary } from "./weather.js";
 
 const WEATHER_CACHE_SECONDS = 60;
 
@@ -17,7 +17,7 @@ function json(body, init = {}) {
   });
 }
 
-async function weather(request, ctx) {
+async function weather(request, env, ctx) {
   // Edge cache keyed on the URL: at most one upstream NOAA call per minute
   // per Cloudflare location, replacing the every-minute Cloud Scheduler job.
   const cache = caches.default;
@@ -28,9 +28,9 @@ async function weather(request, ctx) {
     res.headers.set("x-cache", "HIT");
     return res;
   }
-  const stations = await fetchAllStations();
+  const stations = await fetchAllStations(env);
   const res = json(
-    { fetchedAt: new Date().toISOString(), stations },
+    { fetchedAt: new Date().toISOString(), primary: pickPrimary(stations), stations },
     { headers: { "cache-control": `public, max-age=${WEATHER_CACHE_SECONDS}`, "x-cache": "MISS" } },
   );
   ctx.waitUntil(cache.put(cacheKey, res.clone()));
@@ -81,7 +81,7 @@ export default {
       }
       case "/api/weather":
         if (env.CLUB_SLUG && env.CLUB_SLUG !== "mpyc") return json({ stations: [] });
-        return weather(request, ctx);
+        return weather(request, env, ctx);
       default:
         return json({ error: "Not found" }, { status: 404 });
     }

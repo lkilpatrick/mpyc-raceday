@@ -32,3 +32,37 @@ test("normalizeCoops reads water temp and mbar pressure", () => {
   assert.equal(out.textDescription, "Water: 56.3°F");
   assert.equal(out.observedAt, "2026-12-12T16:54:00.000Z");
 });
+
+import { normalizeAmbient, normalizeWu, extractAmbientFromHtml, pickPrimary, AMBIENT_STATIONS, WU_STATIONS } from "../src/weather.js";
+
+test("normalizeAmbient converts mph and marks the MPYC station primary", () => {
+  const out = normalizeAmbient({ windspeedmph: 11.5078, windgustmph: 23.0156, winddir: 270, tempf: 58, humidity: 71.4, baromrelin: 30.01, dateutc: 1765558800000 }, AMBIENT_STATIONS[0]);
+  assert.equal(out.speedKts, 10);
+  assert.equal(out.gustKts, 20);
+  assert.equal(out.humidity, 71);
+  assert.equal(out.station.isPrimary, true);
+  assert.equal(out.station.dashboardId, undefined);
+  assert.equal(out.source, "ambient");
+});
+
+test("normalizeWu reads imperial values", () => {
+  const out = normalizeWu({ winddir: 300, humidity: 60, obsTimeUtc: "2026-12-12T17:00:00Z", imperial: { windSpeed: 5.7539, windGust: null, temp: 60, pressure: 30.1 } }, WU_STATIONS[0]);
+  assert.equal(out.speedKts, 5);
+  assert.equal(out.gustKts, null);
+  assert.equal(out.station.type, "wunderground");
+});
+
+test("extractAmbientFromHtml finds embedded lastData", () => {
+  const html = '<script>window.x={"lastData":{"windspeedmph":4.5,"tempf":61.2,"winddir":200}}</script>';
+  const out = extractAmbientFromHtml(html);
+  assert.equal(out.windspeedmph, 4.5);
+  assert.equal(extractAmbientFromHtml("<html>nothing</html>"), null);
+});
+
+test("pickPrimary prefers the MPYC station, then airport, then WU", () => {
+  const s = (stationId, error = null) => ({ stationId, error });
+  assert.equal(pickPrimary([s("KMRY"), s("MPYC_AMBIENT")]).stationId, "MPYC_AMBIENT");
+  assert.equal(pickPrimary([s("MPYC_AMBIENT", "x"), s("KOAR"), s("KMRY")]).stationId, "KMRY");
+  assert.equal(pickPrimary([s("MPYC_AMBIENT", "x"), s("KCAMONTE115")]).stationId, "KCAMONTE115");
+  assert.equal(pickPrimary([s("9413450")]), null);
+});
