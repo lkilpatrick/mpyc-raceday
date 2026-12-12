@@ -2864,6 +2864,11 @@ exports.onCourseSelected = onDocumentUpdated("race_events/{eventId}", async (eve
 
   if (before.courseId === after.courseId) return;
 
+  // Demo races promise "No notifications will be sent": skip SMS, push and
+  // the system broadcast for them.
+
+  if (after.isDemo === true) return;
+
 
 
   const eventId = event.params.eventId;

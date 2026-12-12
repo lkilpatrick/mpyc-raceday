@@ -524,10 +524,21 @@ class _LeaderboardCard extends StatelessWidget {
           stream: FirebaseFirestore.instance
               .collection('finish_records')
               .where('raceStartId', isEqualTo: raceStartId)
-              .orderBy('position')
               .snapshots(),
           builder: (context, finishSnap) {
-            final finishDocs = finishSnap.data?.docs ?? [];
+            // Sorted client-side: orderBy('position') with this filter
+            // needs a composite index that does not exist, so the query
+            // failed and the card always showed "No results available".
+            final finishDocs = [...?finishSnap.data?.docs]
+              ..sort((a, b) {
+                final aPos = ((a.data() as Map<String, dynamic>)['position']
+                        as num?) ??
+                    999;
+                final bPos = ((b.data() as Map<String, dynamic>)['position']
+                        as num?) ??
+                    999;
+                return aPos.compareTo(bPos);
+              });
 
             return Card(
               child: Padding(
@@ -876,7 +887,8 @@ class _LiveMapCard extends StatelessWidget {
           .snapshots(),
       builder: (context, liveSnap) {
         final markers = <Marker>[];
-        final liveDocs = liveSnap.data?.docs ?? [];
+        final liveDocs =
+            (liveSnap.data?.docs ?? []).where(_isFreshLivePosition).toList();
 
         for (final doc in liveDocs) {
           final d = doc.data() as Map<String, dynamic>;
@@ -1249,6 +1261,16 @@ class _BoatTrackData {
   final List<LatLng> points;
 }
 
+/// Live positions are never cleaned up when a boat stops transmitting, so
+/// only count ones updated recently.
+bool _isFreshLivePosition(QueryDocumentSnapshot doc) {
+  final updatedAt =
+      (doc.data() as Map<String, dynamic>)['updatedAt'] as Timestamp?;
+  if (updatedAt == null) return false;
+  return DateTime.now().difference(updatedAt.toDate()) <
+      const Duration(minutes: 10);
+}
+
 class _LiveBoatCount extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -1257,7 +1279,8 @@ class _LiveBoatCount extends StatelessWidget {
           .collection('live_positions')
           .snapshots(),
       builder: (context, snap) {
-        final count = snap.data?.docs.length ?? 0;
+        final count =
+            (snap.data?.docs ?? []).where(_isFreshLivePosition).length;
         if (count == 0) {
           return Text('No boats transmitting',
               style: TextStyle(fontSize: 11, color: Colors.grey.shade500));

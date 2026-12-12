@@ -24,42 +24,54 @@ class _RcTimingScreenState extends ConsumerState<RcTimingScreen> {
   String _status = '';
   bool _creatingDemo = false;
 
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _eventSub;
+
   @override
   void initState() {
     super.initState();
     _loadTodaysEvent();
   }
 
+  @override
+  void dispose() {
+    _eventSub?.cancel();
+    super.dispose();
+  }
+
   Future<void> _createDemoRace() async {
     setState(() => _creatingDemo = true);
     try {
       await DemoModeService.createDemoRace();
-      await _loadTodaysEvent();
     } catch (_) {}
     if (mounted) setState(() => _creatingDemo = false);
   }
 
-  Future<void> _loadTodaysEvent() async {
+  /// Listens to today's race event so the status badge stays current as the
+  /// race moves through the guided flow (it used to load once).
+  void _loadTodaysEvent() {
     final now = DateTime.now();
     final todayStart = DateTime(now.year, now.month, now.day);
     final todayEnd = todayStart.add(const Duration(days: 1));
-    try {
-      final snap = await FirebaseFirestore.instance
-          .collection('race_events')
-          .where('date',
-              isGreaterThanOrEqualTo: Timestamp.fromDate(todayStart))
-          .where('date', isLessThan: Timestamp.fromDate(todayEnd))
-          .limit(1)
-          .get();
-      if (snap.docs.isNotEmpty && mounted) {
-        final d = snap.docs.first.data();
-        setState(() {
-          _eventId = snap.docs.first.id;
-          _eventName = d['name'] as String? ?? 'Race Day';
-          _status = d['status'] as String? ?? 'setup';
-        });
+    _eventSub?.cancel();
+    _eventSub = FirebaseFirestore.instance
+        .collection('race_events')
+        .where('date', isGreaterThanOrEqualTo: Timestamp.fromDate(todayStart))
+        .where('date', isLessThan: Timestamp.fromDate(todayEnd))
+        .limit(1)
+        .snapshots()
+        .listen((snap) {
+      if (!mounted) return;
+      if (snap.docs.isEmpty) {
+        setState(() => _eventId = null);
+        return;
       }
-    } catch (_) {}
+      final d = snap.docs.first.data();
+      setState(() {
+        _eventId = snap.docs.first.id;
+        _eventName = d['name'] as String? ?? 'Race Day';
+        _status = d['status'] as String? ?? 'setup';
+      });
+    }, onError: (_) {});
   }
 
   @override

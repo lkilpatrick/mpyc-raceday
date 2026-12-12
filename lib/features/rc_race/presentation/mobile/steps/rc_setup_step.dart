@@ -6,6 +6,7 @@ import '../../../../boat_checkin/presentation/boat_checkin_providers.dart';
 import '../../../../courses/data/models/course_config.dart';
 import '../../../../courses/data/models/fleet_broadcast.dart';
 import '../../../../courses/presentation/courses_providers.dart';
+import '../../../../weather/presentation/live_weather_providers.dart';
 import '../../../data/models/race_session.dart';
 import '../../rc_race_providers.dart';
 
@@ -28,7 +29,8 @@ class RcSetupStep extends ConsumerStatefulWidget {
 }
 
 class _RcSetupStepState extends ConsumerState<RcSetupStep> {
-  double _windDir = 0;
+  /// Manual wind direction override; null means follow live weather.
+  double? _windOverride;
   String _vhfChannel = '72';
 
   /// Active fleets and their assigned course IDs.
@@ -73,7 +75,10 @@ class _RcSetupStepState extends ConsumerState<RcSetupStep> {
   Widget build(BuildContext context) {
     _initFromSession();
     final coursesAsync = ref.watch(allCoursesProvider);
-    final recommended = ref.watch(recommendedCoursesProvider(_windDir));
+    final liveWindDir = ref.watch(liveWeatherProvider).value?.dirDeg.toDouble();
+    final windDir = (_windOverride ?? liveWindDir ?? 0).clamp(0, 359).toDouble();
+    final hasWind = _windOverride != null || liveWindDir != null;
+    final recommended = ref.watch(recommendedCoursesProvider(windDir));
 
     return Column(
       children: [
@@ -125,15 +130,25 @@ class _RcSetupStepState extends ConsumerState<RcSetupStep> {
             children: [
               const Icon(Icons.explore, size: 20),
               const SizedBox(width: 8),
-              Text('Wind: ${_windDir.toInt()}°',
+              Text(hasWind ? 'Wind: ${windDir.toInt()}°' : 'Wind: --',
                   style: const TextStyle(fontWeight: FontWeight.w600)),
+              const SizedBox(width: 4),
+              if (_windOverride != null)
+                GestureDetector(
+                  onTap: () => setState(() => _windOverride = null),
+                  child: const Text('manual ↺',
+                      style: TextStyle(fontSize: 11, color: Colors.grey)),
+                )
+              else if (liveWindDir != null)
+                const Text('live',
+                    style: TextStyle(fontSize: 11, color: Colors.green)),
               Expanded(
                 child: Slider(
-                  value: _windDir,
+                  value: windDir,
                   min: 0,
                   max: 359,
                   divisions: 359,
-                  onChanged: (v) => setState(() => _windDir = v),
+                  onChanged: (v) => setState(() => _windOverride = v),
                 ),
               ),
             ],

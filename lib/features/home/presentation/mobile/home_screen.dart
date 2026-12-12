@@ -133,11 +133,24 @@ class _TodaysRaceCard extends StatelessWidget {
         final name = d['name'] as String? ?? 'Race Day';
         final status = d['status'] as String? ?? 'setup';
         final courseId = d['courseId'] as String? ?? '';
+        final courseNumber = d['courseNumber'] as String? ?? '';
+        final courseName = d['courseName'] as String? ?? '';
+        final courseLabel = courseNumber.isNotEmpty
+            ? 'Course $courseNumber'
+            : courseName.isNotEmpty
+                ? courseName
+                : courseId.replaceFirst('course_', 'Course ');
 
+        // Same statuses the RC race flow writes to race_events.
         final (statusLabel, statusColor) = switch (status) {
           'setup' => ('Setup', Colors.orange),
-          'racing' => ('Racing', Colors.green),
-          'complete' => ('Complete', Colors.blue),
+          'checkin_open' => ('Check-In Open', Colors.teal),
+          'start_pending' => ('Start Pending', Colors.amber),
+          'running' || 'racing' => ('Racing', Colors.green),
+          'scoring' => ('Scoring', Colors.blue),
+          'review' => ('Review', Colors.purple),
+          'finalized' || 'complete' => ('Complete', Colors.indigo),
+          'abandoned' => ('Abandoned', Colors.red),
           _ => ('—', Colors.grey),
         };
 
@@ -190,8 +203,8 @@ class _TodaysRaceCard extends StatelessWidget {
                       // Course
                       _MiniStat(
                         icon: Icons.map,
-                        label: courseId.isNotEmpty
-                            ? 'Course $courseId'
+                        label: courseLabel.isNotEmpty
+                            ? courseLabel
                             : 'No course',
                       ),
                       const SizedBox(width: 16),
@@ -588,7 +601,7 @@ class _YourBoatCardState extends State<_YourBoatCard> {
                 Text(m.displayName, style: const TextStyle(fontSize: 13)),
                 if (m.roles.isNotEmpty)
                   Text(
-                    m.roles.map((r) => r.name).join(', '),
+                    m.roles.map(_roleLabel).join(', '),
                     style: const TextStyle(fontSize: 11, color: Colors.grey),
                   ),
               ],
@@ -1226,3 +1239,11 @@ class _BroadcastHistoryCard extends StatelessWidget {
     };
   }
 }
+
+String _roleLabel(MemberRole role) => switch (role) {
+      MemberRole.webAdmin => 'Admin',
+      MemberRole.clubBoard => 'Club Board',
+      MemberRole.rcChair => 'RC Chair',
+      MemberRole.skipper => 'Skipper',
+      MemberRole.crew => 'Crew',
+    };

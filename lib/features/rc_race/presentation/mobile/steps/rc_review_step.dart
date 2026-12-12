@@ -547,13 +547,27 @@ class _RcReviewStepState extends ConsumerState<RcReviewStep> {
   }
 
   Future<void> _finalizeResults() async {
+    // Checked-in boats with no finish record would otherwise vanish from
+    // the results; offer to score them DNF before locking.
+    final raceStartId = widget.session.raceStartId ?? '';
+    final checkins =
+        ref.read(eventCheckinsProvider(widget.session.id)).value ?? [];
+    final finishes = ref.read(finishRecordsProvider(raceStartId)).value ?? [];
+    final scored = finishes.map((f) => f.sailNumber).toSet();
+    final unfinished =
+        checkins.where((c) => !scored.contains(c.sailNumber)).toList();
+
     final confirm = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Finalize Results?'),
-        content: const Text(
+        content: Text(
           'This will lock the results and mark them ready for Clubspot export.\n\n'
-          'You will not be able to edit results after finalizing.',
+          'You will not be able to edit results after finalizing.'
+          '${unfinished.isEmpty ? '' : '\n\n${unfinished.length} checked-in '
+              '${unfinished.length == 1 ? 'boat has' : 'boats have'} no finish '
+              'and will be scored DNF: '
+              '${unfinished.map((c) => c.sailNumber).join(', ')}.'}',
         ),
         actions: [
           TextButton(
@@ -563,7 +577,7 @@ class _RcReviewStepState extends ConsumerState<RcReviewStep> {
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
             style: FilledButton.styleFrom(backgroundColor: Colors.indigo),
-            child: const Text('FINALIZE'),
+            child: Text(unfinished.isEmpty ? 'FINALIZE' : 'DNF & FINALIZE'),
           ),
         ],
       ),
@@ -572,6 +586,19 @@ class _RcReviewStepState extends ConsumerState<RcReviewStep> {
 
     setState(() => _finalizing = true);
     try {
+      final timing = ref.read(timingRepositoryProvider);
+      for (final c in unfinished) {
+        await timing.recordFinish(FinishRecord(
+          id: '',
+          raceStartId: raceStartId,
+          sailNumber: c.sailNumber,
+          boatName: c.boatName,
+          finishTimestamp: DateTime.now(),
+          elapsedSeconds: 0,
+          letterScore: LetterScore.dnf,
+          position: 0,
+        ));
+      }
       await ref
           .read(rcRaceRepositoryProvider)
           .finalizeResults(
