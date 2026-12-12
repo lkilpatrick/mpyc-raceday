@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:raceday_domain/data.dart' as d;
 
 import '../models/weather_models.dart';
 import 'noaa_weather_service.dart';
@@ -10,20 +10,23 @@ class WeatherPollingService {
   WeatherPollingService({
     required this.noaaService,
     required this.openWeatherService,
-    FirebaseFirestore? firestore,
-  }) : _firestore = firestore ?? FirebaseFirestore.instance;
+    required this.clubId,
+    required this.weather,
+    this.userId,
+  });
 
   final NoaaWeatherService noaaService;
   final OpenWeatherService openWeatherService;
-  final FirebaseFirestore _firestore;
+  final String clubId;
+  final d.WeatherRepository weather;
+
+  /// Signed-in user, recorded as `logged_by` on entries they create.
+  final String? userId;
 
   Timer? _pollTimer;
   String? _activeEventId;
   bool get isLogging => _pollTimer != null && _activeEventId != null;
   String? get activeEventId => _activeEventId;
-
-  CollectionReference<Map<String, dynamic>> get _entriesCol =>
-      _firestore.collection('weather_entries');
 
   /// Start polling for an active event. Polls every 5 minutes.
   void startPolling(String eventId) {
@@ -56,18 +59,20 @@ class WeatherPollingService {
 
   /// Get all entries for an event.
   Stream<List<WeatherEntry>> watchEntries(String eventId) {
-    return _entriesCol
-        .where('eventId', isEqualTo: eventId)
-        .orderBy('timestamp', descending: false)
-        .snapshots()
-        .map((snap) => snap.docs.map(_fromDoc).toList());
+    return weather
+        .watchEntries(clubId, eventId: eventId, limit: 1000)
+        .map(
+          (list) =>
+              list.map(fromDomain).toList()
+                ..sort((a, b) => a.timestamp.compareTo(b.timestamp)),
+        );
   }
 
   /// Get all entries across all events for analytics.
   Future<List<WeatherEntry>> getAllEntries() async {
-    final snap =
-        await _entriesCol.orderBy('timestamp', descending: true).get();
-    return snap.docs.map(_fromDoc).toList();
+    final list = await weather.watchEntries(clubId, limit: 5000).first;
+    return list.map(fromDomain).toList()
+      ..sort((a, b) => b.timestamp.compareTo(a.timestamp));
   }
 
   Future<void> _poll() async {
@@ -108,59 +113,78 @@ class WeatherPollingService {
   }
 
   Future<void> _save(WeatherEntry entry) async {
-    await _entriesCol.add(_toMap(entry));
+    await weather.saveEntry(toDomain(entry));
   }
 
-  Map<String, dynamic> _toMap(WeatherEntry e) => {
-        'eventId': e.eventId,
-        'timestamp': Timestamp.fromDate(e.timestamp),
-        'source': e.source.name,
-        'tag': e.tag.name,
-        'windSpeedKts': e.windSpeedKts,
-        'windGustKts': e.windGustKts,
-        'windDirectionDeg': e.windDirectionDeg,
-        'windDirectionLabel': e.windDirectionLabel,
-        'temperatureF': e.temperatureF,
-        'humidity': e.humidity,
-        'pressureMb': e.pressureMb,
-        'visibility': e.visibility,
-        'seaState': e.seaState?.name,
-        'forecastSummary': e.forecastSummary,
-        'notes': e.notes,
-        'loggedBy': e.loggedBy,
-      };
+  static final _uuid = RegExp(
+    r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
+    caseSensitive: false,
+  );
 
-  WeatherEntry _fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
-    final d = doc.data()!;
-    return WeatherEntry(
-      id: doc.id,
-      eventId: d['eventId'] as String? ?? '',
-      timestamp: (d['timestamp'] as Timestamp?)?.toDate() ?? DateTime.now(),
-      source: WeatherSource.values.firstWhere(
-        (s) => s.name == (d['source'] as String? ?? ''),
-        orElse: () => WeatherSource.merged,
-      ),
-      tag: WeatherEntryTag.values.firstWhere(
-        (t) => t.name == (d['tag'] as String? ?? ''),
-        orElse: () => WeatherEntryTag.routine,
-      ),
-      windSpeedKts: (d['windSpeedKts'] as num?)?.toDouble() ?? 0,
-      windGustKts: (d['windGustKts'] as num?)?.toDouble(),
-      windDirectionDeg: (d['windDirectionDeg'] as num?)?.toDouble() ?? 0,
-      windDirectionLabel: d['windDirectionLabel'] as String? ?? '',
-      temperatureF: (d['temperatureF'] as num?)?.toDouble(),
-      humidity: (d['humidity'] as num?)?.toDouble(),
-      pressureMb: (d['pressureMb'] as num?)?.toDouble(),
-      visibility: d['visibility'] as String?,
-      seaState: d['seaState'] != null
-          ? SeaState.values.firstWhere(
-              (s) => s.name == d['seaState'],
-              orElse: () => SeaState.moderate,
-            )
-          : null,
-      forecastSummary: d['forecastSummary'] as String?,
-      notes: d['notes'] as String? ?? '',
-      loggedBy: d['loggedBy'] as String?,
+  static String _snake(String camel) => camel.replaceAllMapped(
+    RegExp('[A-Z]'),
+    (m) => '_${m[0]!.toLowerCase()}',
+  );
+
+  static String _camel(String snake) =>
+      snake.replaceAllMapped(RegExp('_([a-z])'), (m) => m[1]!.toUpperCase());
+
+  d.WeatherEntry toDomain(WeatherEntry e) {
+    final by = e.loggedBy ?? userId;
+    return d.WeatherEntry(
+      id: e.id,
+      clubId: clubId,
+      eventId: _uuid.hasMatch(e.eventId) ? e.eventId : null,
+      observedAt: e.timestamp,
+      source: e.source == WeatherSource.openWeather
+          ? 'openweather'
+          : e.source.name,
+      tag: _snake(e.tag.name),
+      windSpeedKts: e.windSpeedKts,
+      windGustKts: e.windGustKts,
+      windDirectionDeg: e.windDirectionDeg.round(),
+      windDirectionLabel: e.windDirectionLabel,
+      temperatureF: e.temperatureF,
+      humidity: e.humidity,
+      pressureMb: e.pressureMb,
+      visibility: e.visibility,
+      seaState: e.seaState?.name,
+      forecastSummary: e.forecastSummary,
+      notes: e.notes,
+      loggedBy: by != null && _uuid.hasMatch(by) ? by : null,
     );
   }
+
+  static WeatherEntry fromDomain(d.WeatherEntry e) => WeatherEntry(
+    id: e.id,
+    eventId: e.eventId ?? '',
+    timestamp: e.observedAt ?? DateTime.now(),
+    source: switch (e.source) {
+      'openweather' => WeatherSource.openWeather,
+      'noaa' => WeatherSource.noaa,
+      'manual' => WeatherSource.manual,
+      _ => WeatherSource.merged,
+    },
+    tag: WeatherEntryTag.values.firstWhere(
+      (t) => t.name == _camel(e.tag),
+      orElse: () => WeatherEntryTag.routine,
+    ),
+    windSpeedKts: e.windSpeedKts ?? 0,
+    windGustKts: e.windGustKts,
+    windDirectionDeg: (e.windDirectionDeg ?? 0).toDouble(),
+    windDirectionLabel: e.windDirectionLabel ?? '',
+    temperatureF: e.temperatureF,
+    humidity: e.humidity,
+    pressureMb: e.pressureMb,
+    visibility: e.visibility,
+    seaState: e.seaState == null
+        ? null
+        : SeaState.values.firstWhere(
+            (s) => s.name == e.seaState,
+            orElse: () => SeaState.moderate,
+          ),
+    forecastSummary: e.forecastSummary,
+    notes: e.notes,
+    loggedBy: e.loggedBy,
+  );
 }

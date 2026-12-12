@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mpyc_raceday/core/app_config.dart';
+import 'package:mpyc_raceday/core/weather_feed.dart';
 import 'package:raceday_backend_supabase/raceday_backend_supabase.dart';
 import 'package:raceday_domain/data.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
@@ -83,8 +84,14 @@ final checklistRepositoryProvider = _repo<ChecklistRepository>(
 final maintenanceRepositoryProvider = _repo<MaintenanceRepository>(
   SupabaseMaintenanceRepository.new,
 );
-final weatherRepositoryProvider = _repo<WeatherRepository>(
-  SupabaseWeatherRepository.new,
+/// Shared poller for the club Worker's live station feed.
+final weatherFeedProvider = Provider<WeatherFeed>((ref) => WeatherFeed());
+
+final weatherRepositoryProvider = Provider<WeatherRepository>(
+  (ref) => FeedWeatherRepository(
+    SupabaseWeatherRepository(ref.watch(supabaseClientProvider)),
+    ref.watch(weatherFeedProvider),
+  ),
 );
 final profileRepositoryProvider = _repo<ProfileRepository>(
   SupabaseProfileRepository.new,

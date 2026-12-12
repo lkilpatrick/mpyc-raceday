@@ -1,22 +1,27 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:raceday_domain/data.dart' as d;
 
 import '../models/weather_models.dart';
 
 class WeatherAlertService {
-  WeatherAlertService({FirebaseFirestore? firestore})
-      : _firestore = firestore ?? FirebaseFirestore.instance;
+  WeatherAlertService({
+    required this.clubId,
+    required this.clubs,
+    required this.weather,
+  });
 
-  final FirebaseFirestore _firestore;
+  static const settingKey = 'weather_alerts';
+
+  final String clubId;
+  final d.ClubRepository clubs;
+  final d.WeatherRepository weather;
   WeatherAlertConfig _config = const WeatherAlertConfig();
   final List<WeatherEntry> _recentEntries = [];
 
-  /// Load alert thresholds from Firestore settings.
+  /// Load alert thresholds from club settings.
   Future<void> loadConfig() async {
     try {
-      final doc =
-          await _firestore.collection('settings').doc('weather_alerts').get();
-      if (doc.exists) {
-        final d = doc.data()!;
+      final d = await clubs.getSetting(clubId, settingKey);
+      if (d != null) {
         _config = WeatherAlertConfig(
           highWindKts: (d['highWindKts'] as num?)?.toDouble() ?? 30,
           gustAlertKts: (d['gustAlertKts'] as num?)?.toDouble() ?? 35,
@@ -31,10 +36,10 @@ class WeatherAlertService {
     } catch (_) {}
   }
 
-  /// Save alert thresholds to Firestore.
+  /// Save alert thresholds to club settings.
   Future<void> saveConfig(WeatherAlertConfig config) async {
     _config = config;
-    await _firestore.collection('settings').doc('weather_alerts').set({
+    await clubs.setSetting(clubId, settingKey, {
       'highWindKts': config.highWindKts,
       'gustAlertKts': config.gustAlertKts,
       'lightningRadiusMiles': config.lightningRadiusMiles,
@@ -106,13 +111,11 @@ class WeatherAlertService {
   }
 
   Future<void> _sendAlertNotifications(List<String> alerts) async {
-    // Store alert in Firestore for Cloud Function to pick up and send push
+    // Stored for the push sender to pick up.
     for (final alert in alerts) {
-      await _firestore.collection('weather_alerts').add({
-        'message': alert,
-        'timestamp': FieldValue.serverTimestamp(),
-        'sent': false,
-      });
+      await weather.addAlert(
+        d.WeatherAlert(id: '', clubId: clubId, message: alert, type: 'threshold'),
+      );
     }
   }
 }

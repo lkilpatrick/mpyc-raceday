@@ -1,5 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-
 class LiveWeather {
   const LiveWeather({
     required this.dirDeg,
@@ -39,8 +37,12 @@ class LiveWeather {
   final double? waterTempF;
   final String? error;
 
-  factory LiveWeather.fromFirestore(Map<String, dynamic> data) {
-    final stationData = data['station'] as Map<String, dynamic>? ?? {};
+  factory LiveWeather.fromJson(Map<String, dynamic> data) {
+    final stationData = Map<String, dynamic>.from(
+      data['station'] as Map? ?? const {},
+    );
+    DateTime time(Object? v) =>
+        (v is String ? DateTime.tryParse(v) : null) ?? DateTime.now();
     return LiveWeather(
       dirDeg: (data['dirDeg'] as num?)?.toInt() ?? 0,
       speedMph: (data['speedMph'] as num?)?.toDouble() ?? 0,
@@ -51,8 +53,8 @@ class LiveWeather {
       humidity: (data['humidity'] as num?)?.toDouble(),
       pressureInHg: (data['pressureInHg'] as num?)?.toDouble(),
       textDescription: data['textDescription'] as String?,
-      observedAt: (data['observedAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
-      fetchedAt: (data['fetchedAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      observedAt: time(data['observedAt']),
+      fetchedAt: time(data['fetchedAt']),
       source: data['source'] as String? ?? 'unknown',
       station: StationInfo.fromMap(stationData),
       stationId: data['stationId'] as String?,

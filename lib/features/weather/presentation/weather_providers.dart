@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mpyc_raceday/core/app_config.dart';
+import 'package:mpyc_raceday/core/backend_providers.dart';
 
 import '../data/models/weather_models.dart';
 import '../data/services/noaa_weather_service.dart';
@@ -16,14 +17,25 @@ final openWeatherServiceProvider = Provider<OpenWeatherService>((ref) {
 });
 
 final weatherPollingServiceProvider = Provider<WeatherPollingService>((ref) {
+  final club = ref.watch(currentClubProvider).value;
+  if (club == null) throw StateError('Sign in to a club to log weather');
   return WeatherPollingService(
     noaaService: ref.watch(noaaServiceProvider),
     openWeatherService: ref.watch(openWeatherServiceProvider),
+    clubId: club.id,
+    weather: ref.watch(weatherRepositoryProvider),
+    userId: ref.watch(authUserProvider).value?.id,
   );
 });
 
 final weatherAlertServiceProvider = Provider<WeatherAlertService>((ref) {
-  return WeatherAlertService();
+  final club = ref.watch(currentClubProvider).value;
+  if (club == null) throw StateError('Sign in to a club to use alerts');
+  return WeatherAlertService(
+    clubId: club.id,
+    clubs: ref.watch(clubRepositoryProvider),
+    weather: ref.watch(weatherRepositoryProvider),
+  );
 });
 
 final weatherEntriesProvider =
