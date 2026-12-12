@@ -11,11 +11,13 @@ class DomainRcRaceRepository implements RcRaceRepository {
     required this.clubId,
     required this.events,
     required this.courses,
+    required this.broadcasts,
   });
 
   final String clubId;
   final d.RaceEventRepository events;
   final d.CourseRepository courses;
+  final d.BroadcastRepository broadcasts;
 
   Map<String, d.Course>? _courseCache;
 
@@ -123,6 +125,39 @@ class DomainRcRaceRepository implements RcRaceRepository {
     startedAt: startTime,
     method: method,
   );
+
+  @override
+  Future<void> markStarted(
+    String eventId, {
+    required DateTime startTime,
+    String method = 'start_sequence',
+  }) => events.updateSession(
+    eventId,
+    status: d.RaceSessionStatus.running,
+    startedAt: startTime,
+    startMethod: method,
+  );
+
+  @override
+  Future<void> sendIndividualRecall(
+    String eventId,
+    List<({String sailNumber, String boatName, String boatId})> boats,
+  ) async {
+    for (final b in boats) {
+      await broadcasts.addNotification(
+        d.FleetNotification(
+          id: '',
+          clubId: clubId,
+          type: 'individual_recall',
+          eventId: eventId,
+          boatId: b.boatId.isEmpty ? null : b.boatId,
+          sailNumber: b.sailNumber,
+          boatName: b.boatName,
+          message: individualRecallMessage(b.sailNumber),
+        ),
+      );
+    }
+  }
 
   @override
   Future<void> moveToScoring(String eventId) =>

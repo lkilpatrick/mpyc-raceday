@@ -28,6 +28,19 @@ abstract class RcRaceRepository {
     required DateTime startTime,
     required String method,
   });
+  /// Start sequence reached the gun: running, with the start time, so all
+  /// modes see the live race clock. (race_starts stays the source of truth.)
+  Future<void> markStarted(
+    String eventId, {
+    required DateTime startTime,
+    String method = 'start_sequence',
+  });
+
+  /// Individual recall (RRS 29.1) notifications to the listed boats.
+  Future<void> sendIndividualRecall(
+    String eventId,
+    List<({String sailNumber, String boatName, String boatId})> boats,
+  );
   Future<void> moveToScoring(String eventId);
   Future<void> moveToReview(String eventId);
   Future<void> abandonRace(String eventId, String reason);
@@ -39,6 +52,10 @@ abstract class RcRaceRepository {
   Future<void> finalizeResults(String eventId, {String? notes});
   Future<List<RaceSession>> getFinalizedSessions();
 }
+
+String individualRecallMessage(String sailNumber) =>
+    'INDIVIDUAL RECALL: $sailNumber — You were over the line at the start. '
+    'Return and restart.';
 
 /// Firestore implementation on the `race_events` collection.
 class FirestoreRcRaceRepository implements RcRaceRepository {
@@ -116,6 +133,40 @@ class FirestoreRcRaceRepository implements RcRaceRepository {
   @override
   Future<void> setVhfChannel(String eventId, String channel) async {
     await _events.doc(eventId).update({'vhfChannel': channel});
+  }
+
+  @override
+  Future<void> markStarted(
+    String eventId, {
+    required DateTime startTime,
+    String method = 'start_sequence',
+  }) async {
+    await _events.doc(eventId).update({
+      'status': RaceSessionStatus.running.firestoreValue,
+      'startTime': Timestamp.fromDate(startTime),
+      'startMethod': method,
+    });
+  }
+
+  @override
+  Future<void> sendIndividualRecall(
+    String eventId,
+    List<({String sailNumber, String boatName, String boatId})> boats,
+  ) async {
+    final batch = _fs.batch();
+    for (final boat in boats) {
+      batch.set(_fs.collection('fleet_notifications').doc(), {
+        'eventId': eventId,
+        'type': 'individual_recall',
+        'sailNumber': boat.sailNumber,
+        'boatName': boat.boatName,
+        'memberId': boat.boatId,
+        'message': individualRecallMessage(boat.sailNumber),
+        'createdAt': FieldValue.serverTimestamp(),
+        'read': false,
+      });
+    }
+    await batch.commit();
   }
 
   /// Record the race start.

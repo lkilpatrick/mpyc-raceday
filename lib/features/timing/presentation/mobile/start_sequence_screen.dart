@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,6 +13,7 @@ import '../../../boat_checkin/presentation/boat_checkin_providers.dart';
 import '../../../courses/data/models/fleet_broadcast.dart';
 import '../../../courses/presentation/courses_providers.dart';
 import '../../../demo/demo_gps_service.dart';
+import '../../../rc_race/presentation/rc_race_providers.dart';
 import '../../application/start_sequence_controller.dart';
 
 class StartSequenceScreen extends ConsumerStatefulWidget {
@@ -132,11 +132,11 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
   /// Start mock GPS streaming for demo races.
   Future<void> _startDemoGpsIfNeeded() async {
     try {
-      final doc = await FirebaseFirestore.instance
-          .collection('race_events')
-          .doc(widget.eventId)
-          .get();
-      if (doc.data()?['isDemo'] == true) {
+      final session = await ref
+          .read(rcRaceRepositoryProvider)
+          .watchSession(widget.eventId)
+          .first;
+      if (session?.isDemo == true) {
         _demoGps = DemoGpsService();
         _demoGps!.startStreaming(widget.eventId);
       }
@@ -149,14 +149,9 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
   /// (skipper, crew, spectator) can see the live race timer.
   Future<void> _syncStartToRaceEvents(DateTime startTime) async {
     try {
-      await FirebaseFirestore.instance
-          .collection('race_events')
-          .doc(widget.eventId)
-          .update({
-        'status': 'running',
-        'startTime': Timestamp.fromDate(startTime),
-        'startMethod': 'start_sequence',
-      });
+      await ref
+          .read(rcRaceRepositoryProvider)
+          .markStarted(widget.eventId, startTime: startTime);
     } catch (_) {
       // Non-fatal — race_starts is the source of truth
     }
@@ -663,22 +658,11 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
 
     await _sequence.individualRecall();
 
-    // Send recall notification to selected boats via Firestore
-    final batch = FirebaseFirestore.instance.batch();
-    for (final boat in selected) {
-      final notifRef = FirebaseFirestore.instance.collection('fleet_notifications').doc();
-      batch.set(notifRef, {
-        'eventId': widget.eventId,
-        'type': 'individual_recall',
-        'sailNumber': boat.sailNumber,
-        'boatName': boat.boatName,
-        'memberId': boat.boatId,
-        'message': 'INDIVIDUAL RECALL: ${boat.sailNumber} — You were over the line at the start. Return and restart.',
-        'createdAt': FieldValue.serverTimestamp(),
-        'read': false,
-      });
-    }
-    await batch.commit();
+    // Send recall notification to selected boats
+    await ref.read(rcRaceRepositoryProvider).sendIndividualRecall(widget.eventId, [
+      for (final boat in selected)
+        (sailNumber: boat.sailNumber, boatName: boat.boatName, boatId: boat.boatId),
+    ]);
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(

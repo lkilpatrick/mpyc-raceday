@@ -1,9 +1,9 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mpyc_raceday/core/theme.dart';
 
+import '../../../rc_race/presentation/rc_race_providers.dart';
 import '../../../weather/presentation/live_weather_providers.dart';
 import '../../data/models/course_config.dart';
 import '../courses_providers.dart';
@@ -157,21 +157,10 @@ class _ActiveCourseCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final now = DateTime.now();
-    final todayStart = DateTime(now.year, now.month, now.day);
-    final todayEnd = todayStart.add(const Duration(days: 1));
-
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('race_events')
-          .where('date',
-              isGreaterThanOrEqualTo: Timestamp.fromDate(todayStart))
-          .where('date', isLessThan: Timestamp.fromDate(todayEnd))
-          .limit(1)
-          .snapshots(),
-      builder: (context, snap) {
-        final docs = snap.data?.docs ?? [];
-        if (docs.isEmpty) {
+    final today = ref.watch(todaysSessionProvider).value;
+    return Builder(
+      builder: (context) {
+        if (today == null) {
           return Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -189,9 +178,8 @@ class _ActiveCourseCard extends ConsumerWidget {
           );
         }
 
-        final d = docs.first.data() as Map<String, dynamic>;
-        final courseId = d['courseId'] as String? ?? '';
-        final eventName = d['name'] as String? ?? 'Race Day';
+        final courseId = today.courseId ?? '';
+        final eventName = today.name;
 
         if (courseId.isEmpty) {
           return Card(

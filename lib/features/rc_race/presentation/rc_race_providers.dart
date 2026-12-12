@@ -14,6 +14,7 @@ final rcRaceRepositoryProvider = Provider<RcRaceRepository>((ref) {
     clubId: club.id,
     events: ref.watch(raceEventRepositoryProvider),
     courses: ref.watch(courseRepositoryProvider),
+    broadcasts: ref.watch(broadcastRepositoryProvider),
   );
 });
 
