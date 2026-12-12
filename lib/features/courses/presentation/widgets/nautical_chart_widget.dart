@@ -272,7 +272,7 @@ class _CourseLegPainter extends CustomPainter {
   void _drawArrow(Canvas canvas, Offset from, Offset to, Paint paint) {
     final dx = to.dx - from.dx;
     final dy = to.dy - from.dy;
-    final len = (dx * dx + dy * dy);
+    final len = dx * dx + dy * dy;
     if (len < 100) return; // too short
 
     final mid = Offset((from.dx + to.dx) / 2, (from.dy + to.dy) / 2);

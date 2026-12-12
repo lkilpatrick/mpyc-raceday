@@ -1,0 +1,16 @@
+name: raceday_domain
+description: Pure Dart domain layer for RaceDay (models, repository interfaces, race engine). No Flutter or backend imports.
+publish_to: none
+version: 0.1.0
+
+environment:
+  sdk: ^3.10.4
+
+resolution: workspace
+
+dependencies:
+  meta: ^1.17.0
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.26.3

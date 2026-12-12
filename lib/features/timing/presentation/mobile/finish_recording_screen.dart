@@ -7,6 +7,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../../boat_checkin/data/models/boat_checkin.dart';
 import '../../../boat_checkin/presentation/boat_checkin_providers.dart';
+import '../../application/finish_recorder.dart';
 import '../../data/models/timing_models.dart';
 import '../timing_providers.dart';
 
@@ -25,7 +26,6 @@ class _FinishRecordingScreenState
   DateTime? _startTime;
   final _sailController = TextEditingController();
   DateTime? _pendingFinishTime;
-  int _nextPosition = 1;
 
   @override
   void initState() {
@@ -102,7 +102,7 @@ class _FinishRecordingScreenState
                     child: Column(
                       children: [
                         Text(
-                          'Position $_nextPosition — Enter Sail #',
+                          'Position ${nextPositionOf(ref.watch(finishRecorderProvider(widget.raceStartId)))} — Enter Sail #',
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 16,
@@ -285,25 +285,17 @@ class _FinishRecordingScreenState
     final sail = _sailController.text.trim();
     if (sail.isEmpty || _pendingFinishTime == null) return;
 
-    final elapsed = _startTime != null
-        ? _pendingFinishTime!.difference(_startTime!).inSeconds.toDouble()
-        : 0.0;
-
-    final record = FinishRecord(
-      id: '',
-      raceStartId: widget.raceStartId,
-      sailNumber: sail,
-      finishTimestamp: _pendingFinishTime!,
-      elapsedSeconds: elapsed,
-      letterScore: LetterScore.finished,
-      position: _nextPosition,
+    final recorded = await _guardDuplicate(
+      () => _recorder.recordFinish(
+        sailNumber: sail,
+        finishedAt: _pendingFinishTime!,
+        startTime: _startTime,
+      ),
     );
-
-    await ref.read(timingRepositoryProvider).recordFinish(record);
+    if (!recorded || !mounted) return;
 
     setState(() {
       _pendingFinishTime = null;
-      _nextPosition++;
       _sailController.clear();
     });
   }
@@ -334,40 +326,44 @@ class _FinishRecordingScreenState
     );
     if (sail == null || sail.isEmpty) return;
 
-    final record = FinishRecord(
-      id: '',
-      raceStartId: widget.raceStartId,
-      sailNumber: sail,
-      finishTimestamp: DateTime.now(),
-      elapsedSeconds: 0,
-      letterScore: score,
-      position: 0,
+    await _guardDuplicate(
+      () => _recorder.recordCode(
+        sailNumber: sail,
+        code: score,
+        at: DateTime.now(),
+      ),
     );
-
-    await ref.read(timingRepositoryProvider).recordFinish(record);
   }
 
   Future<void> _finishBoat(BoatCheckin checkin) async {
-    HapticFeedback.heavyImpact();
-    final finishTime = DateTime.now();
-    final elapsed = _startTime != null
-        ? finishTime.difference(_startTime!).inSeconds.toDouble()
-        : 0.0;
-
-    final record = FinishRecord(
-      id: '',
-      raceStartId: widget.raceStartId,
-      boatCheckinId: checkin.id,
-      sailNumber: checkin.sailNumber,
-      boatName: checkin.boatName,
-      finishTimestamp: finishTime,
-      elapsedSeconds: elapsed,
-      letterScore: LetterScore.finished,
-      position: _nextPosition,
+    unawaited(HapticFeedback.heavyImpact());
+    await _guardDuplicate(
+      () => _recorder.recordFinish(
+        sailNumber: checkin.sailNumber,
+        boatName: checkin.boatName,
+        boatCheckinId: checkin.id,
+        finishedAt: DateTime.now(),
+        startTime: _startTime,
+      ),
     );
+  }
 
-    await ref.read(timingRepositoryProvider).recordFinish(record);
-    setState(() => _nextPosition++);
+  FinishRecorder get _recorder =>
+      ref.read(finishRecorderProvider(widget.raceStartId).notifier);
+
+  /// Runs [record]; shows a message instead if the boat is already recorded.
+  Future<bool> _guardDuplicate(Future<Object?> Function() record) async {
+    try {
+      await record();
+      return true;
+    } on DuplicateFinishException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('$e'), backgroundColor: Colors.orange),
+        );
+      }
+      return false;
+    }
   }
 
   Future<void> _undoLast(FinishRecord record) async {
@@ -387,8 +383,7 @@ class _FinishRecordingScreenState
       ),
     );
     if (confirm == true) {
-      await ref.read(timingRepositoryProvider).deleteFinishRecord(record.id);
-      setState(() => _nextPosition--);
+      await _recorder.undo(record);
     }
   }
 }
@@ -638,17 +633,18 @@ class _BoatFinishGrid extends ConsumerWidget {
 
   Future<void> _recordSpecialForBoat(
       WidgetRef ref, BoatCheckin checkin, LetterScore score) async {
-    final record = FinishRecord(
-      id: '',
-      raceStartId: raceStartId,
-      boatCheckinId: checkin.id,
-      sailNumber: checkin.sailNumber,
-      boatName: checkin.boatName,
-      finishTimestamp: DateTime.now(),
-      elapsedSeconds: 0,
-      letterScore: score,
-      position: 0,
-    );
-    await ref.read(timingRepositoryProvider).recordFinish(record);
+    try {
+      await ref
+          .read(finishRecorderProvider(raceStartId).notifier)
+          .recordCode(
+            sailNumber: checkin.sailNumber,
+            boatName: checkin.boatName,
+            boatCheckinId: checkin.id,
+            code: score,
+            at: DateTime.now(),
+          );
+    } on DuplicateFinishException {
+      // Already recorded; the list shows it.
+    }
   }
 }

@@ -1,8 +1,8 @@
 import 'package:firebase_auth/firebase_auth.dart';
-import '../../../../shared/utils/web_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../shared/utils/web_utils.dart';
 import '../../../incidents/data/models/race_incident.dart';
 import '../../../incidents/data/services/protest_form_generator.dart';
 import '../../../incidents/presentation/incidents_providers.dart';

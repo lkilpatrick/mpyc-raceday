@@ -123,7 +123,7 @@ class _SeasonCalendarPageState extends ConsumerState<SeasonCalendarPage> {
                       selectedEvent: _selectedEvent,
                       onEventTap: (e) =>
                           setState(() => _selectedEvent = e),
-                      onDayDoubleTap: (date) => _showAddEventDialog(date),
+                      onDayDoubleTap: _showAddEventDialog,
                     ),
                   ),
                 ),

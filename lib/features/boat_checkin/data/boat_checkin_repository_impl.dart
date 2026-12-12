@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../../shared/services/audit_service.dart';
@@ -125,24 +127,24 @@ class BoatCheckinRepositoryImpl implements BoatCheckinRepository {
         });
       }
     }
-    _audit.log(
+    unawaited(_audit.log(
       action: 'check_in_boat',
       entityType: 'boat_checkin',
       entityId: docRef.id,
       category: 'checkin',
       details: {'sailNumber': checkin.sailNumber, 'boatName': checkin.boatName},
-    );
+    ));
   }
 
   @override
   Future<void> removeCheckin(String checkinId) async {
     await _checkinsCol.doc(checkinId).delete();
-    _audit.log(
+    unawaited(_audit.log(
       action: 'remove_checkin',
       entityType: 'boat_checkin',
       entityId: checkinId,
       category: 'checkin',
-    );
+    ));
   }
 
   @override
@@ -151,12 +153,12 @@ class BoatCheckinRepositoryImpl implements BoatCheckinRepository {
       'checkinsClosed': true,
       'checkinsClosedAt': FieldValue.serverTimestamp(),
     });
-    _audit.log(
+    unawaited(_audit.log(
       action: 'close_checkins',
       entityType: 'race_event',
       entityId: eventId,
       category: 'checkin',
-    );
+    ));
   }
 
   @override
@@ -195,24 +197,24 @@ class BoatCheckinRepositoryImpl implements BoatCheckinRepository {
     } else {
       await _fleetCol.doc(boat.id).set(_boatToMap(boat), SetOptions(merge: true));
     }
-    _audit.log(
+    unawaited(_audit.log(
       action: boat.id.isEmpty ? 'create_boat' : 'update_boat',
       entityType: 'boat',
       entityId: boat.id,
       category: 'checkin',
       details: {'sailNumber': boat.sailNumber, 'boatName': boat.boatName},
-    );
+    ));
   }
 
   @override
   Future<void> deleteBoat(String boatId) async {
     await _fleetCol.doc(boatId).update({'isActive': false});
-    _audit.log(
+    unawaited(_audit.log(
       action: 'deactivate_boat',
       entityType: 'boat',
       entityId: boatId,
       category: 'checkin',
-    );
+    ));
   }
 
   static List<String> _parseCsvLine(String line) {
@@ -328,24 +330,24 @@ class BoatCheckinRepositoryImpl implements BoatCheckinRepository {
     } else {
       await _fleetDefsCol.doc(fleet.id).set(data, SetOptions(merge: true));
     }
-    _audit.log(
+    unawaited(_audit.log(
       action: fleet.id.isEmpty ? 'create_fleet_def' : 'update_fleet_def',
       entityType: 'fleet_definition',
       entityId: fleet.id,
       category: 'checkin',
       details: {'name': fleet.name, 'type': fleet.type},
-    );
+    ));
   }
 
   @override
   Future<void> deleteFleetDefinition(String fleetId) async {
     await _fleetDefsCol.doc(fleetId).delete();
-    _audit.log(
+    unawaited(_audit.log(
       action: 'delete_fleet_def',
       entityType: 'fleet_definition',
       entityId: fleetId,
       category: 'checkin',
-    );
+    ));
   }
 
   @override

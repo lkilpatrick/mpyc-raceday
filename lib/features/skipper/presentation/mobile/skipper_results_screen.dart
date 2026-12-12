@@ -18,7 +18,7 @@ class SkipperResultsScreen extends ConsumerWidget {
     final member = memberAsync.value;
     final mySail = member?.sailNumber ?? '';
 
-    Widget body = _ResultsBody(mySail: mySail);
+    final Widget body = _ResultsBody(mySail: mySail);
 
     if (embedded) return body;
 

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -105,7 +107,7 @@ class _SkipperIncidentScreenState
       if (snap.docs.isNotEmpty) {
         _eventId = snap.docs.first.id;
         _eventName =
-            (snap.docs.first.data())['name'] as String? ?? '';
+            snap.docs.first.data()['name'] as String? ?? '';
       }
     } catch (_) {}
 
@@ -368,7 +370,7 @@ class _SkipperIncidentScreenState
       final createdId = await repo.createIncident(incident);
 
       // Audit log — mobile incident report
-      AuditService().log(
+      unawaited(AuditService().log(
         action: 'skipper_incident_report',
         entityType: 'incident',
         entityId: createdId,
@@ -381,7 +383,7 @@ class _SkipperIncidentScreenState
               ? '${_descCtrl.text.trim().substring(0, 100)}...'
               : _descCtrl.text.trim(),
         },
-      );
+      ));
 
       if (mounted) {
         setState(() {

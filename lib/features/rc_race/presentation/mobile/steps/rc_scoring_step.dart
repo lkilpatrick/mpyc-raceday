@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../../../boat_checkin/presentation/boat_checkin_providers.dart';
+import '../../../../timing/application/finish_recorder.dart';
 import '../../../../timing/data/models/timing_models.dart';
 import '../../../../timing/presentation/timing_providers.dart';
 import '../../../data/models/race_session.dart';
@@ -23,7 +24,6 @@ class RcScoringStep extends ConsumerStatefulWidget {
 
 class _RcScoringStepState extends ConsumerState<RcScoringStep> {
   DateTime? _pendingFinishTime;
-  int _nextPosition = 1;
   DateTime? _lastUndoDeadline;
   String? _lastFinishId;
   bool _autoReviewTriggered = false;
@@ -81,7 +81,9 @@ class _RcScoringStepState extends ConsumerState<RcScoringStep> {
         // Pending finish — select boat
         if (_pendingFinishTime != null)
           _PendingFinishCard(
-            position: _nextPosition,
+            position: nextPositionOf(
+              ref.watch(finishRecorderProvider(_raceStartId)),
+            ),
             pendingTime: _pendingFinishTime!,
             startTime: widget.session.startTime,
             checkins: checkinsAsync.value ?? [],
@@ -128,15 +130,6 @@ class _RcScoringStepState extends ConsumerState<RcScoringStep> {
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (e, _) => Center(child: Text('Error: $e')),
             data: (finishes) {
-              // Update next position
-              final finishedCount = finishes
-                  .where((f) => f.letterScore == LetterScore.finished)
-                  .length;
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (mounted && _nextPosition != finishedCount + 1) {
-                  setState(() => _nextPosition = finishedCount + 1);
-                }
-              });
 
               // Auto-move to review when all boats have a finish record
               final checkins = checkinsAsync.value ?? [];
@@ -221,7 +214,7 @@ class _RcScoringStepState extends ConsumerState<RcScoringStep> {
                     child: SizedBox(
                       height: 48,
                       child: OutlinedButton.icon(
-                        onPressed: () => _confirmAbandon(),
+                        onPressed: _confirmAbandon,
                         icon: const Icon(
                           Icons.cancel,
                           color: Colors.red,
@@ -246,7 +239,7 @@ class _RcScoringStepState extends ConsumerState<RcScoringStep> {
                     child: SizedBox(
                       height: 48,
                       child: FilledButton.icon(
-                        onPressed: () => _moveToReview(),
+                        onPressed: _moveToReview,
                         icon: const Icon(Icons.rate_review, size: 18),
                         label: const Text(
                           'Review Results',
@@ -284,35 +277,37 @@ class _RcScoringStepState extends ConsumerState<RcScoringStep> {
     });
   }
 
+  String get _raceStartId => widget.session.raceStartId ?? '';
+
+  FinishRecorder get _recorder =>
+      ref.read(finishRecorderProvider(_raceStartId).notifier);
+
   Future<void> _confirmFinishForBoat(String sailNumber, String boatName) async {
-    if (_pendingFinishTime == null) return;
+    final finishedAt = _pendingFinishTime;
+    if (finishedAt == null) return;
+    try {
+      final saved = await _recorder.recordFinish(
+        sailNumber: sailNumber,
+        boatName: boatName,
+        finishedAt: finishedAt,
+        startTime: widget.session.startTime,
+      );
+      if (!mounted) return;
+      setState(() {
+        _pendingFinishTime = null;
+        _lastFinishId = saved.id;
+        _lastUndoDeadline = DateTime.now().add(const Duration(seconds: 30));
+      });
+    } on DuplicateFinishException catch (e) {
+      _showDuplicate(e);
+    }
+  }
 
-    final elapsed = widget.session.startTime != null
-        ? _pendingFinishTime!
-              .difference(widget.session.startTime!)
-              .inSeconds
-              .toDouble()
-        : 0.0;
-
-    final record = FinishRecord(
-      id: '',
-      raceStartId: widget.session.raceStartId ?? '',
-      sailNumber: sailNumber,
-      boatName: boatName,
-      finishTimestamp: _pendingFinishTime!,
-      elapsedSeconds: elapsed,
-      letterScore: LetterScore.finished,
-      position: _nextPosition,
+  void _showDuplicate(DuplicateFinishException e) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('$e'), backgroundColor: Colors.orange),
     );
-
-    final saved = await ref.read(timingRepositoryProvider).recordFinish(record);
-
-    setState(() {
-      _pendingFinishTime = null;
-      _lastFinishId = saved.id;
-      _lastUndoDeadline = DateTime.now().add(const Duration(seconds: 30));
-      _nextPosition++;
-    });
   }
 
   Future<void> _recordSpecial(LetterScore score) async {
@@ -328,18 +323,16 @@ class _RcScoringStepState extends ConsumerState<RcScoringStep> {
     );
     if (selected == null) return;
 
-    final record = FinishRecord(
-      id: '',
-      raceStartId: widget.session.raceStartId ?? '',
-      sailNumber: selected['sailNumber']!,
-      boatName: selected['boatName'] ?? '',
-      finishTimestamp: DateTime.now(),
-      elapsedSeconds: 0,
-      letterScore: score,
-      position: 0,
-    );
-
-    await ref.read(timingRepositoryProvider).recordFinish(record);
+    try {
+      await _recorder.recordCode(
+        sailNumber: selected['sailNumber']!,
+        boatName: selected['boatName'] ?? '',
+        code: score,
+        at: DateTime.now(),
+      );
+    } on DuplicateFinishException catch (e) {
+      _showDuplicate(e);
+    }
   }
 
   Future<void> _undoFinish(FinishRecord record) async {
@@ -363,9 +356,9 @@ class _RcScoringStepState extends ConsumerState<RcScoringStep> {
       ),
     );
     if (confirm == true) {
-      await ref.read(timingRepositoryProvider).deleteFinishRecord(record.id);
+      await _recorder.undo(record);
+      if (!mounted) return;
       setState(() {
-        _nextPosition--;
         _lastFinishId = null;
         _lastUndoDeadline = null;
       });

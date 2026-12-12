@@ -1,4 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -11,7 +10,17 @@ import '../../rc_race_providers.dart';
 
 /// Common VHF channels used for yacht racing.
 const _vhfChannels = [
-  '09', '16', '68', '69', '71', '72', '73', '74', '77', '78', '80',
+  '09',
+  '16',
+  '68',
+  '69',
+  '71',
+  '72',
+  '73',
+  '74',
+  '77',
+  '78',
+  '80',
 ];
 
 /// Default fleet names — RC can add/remove up to 4.
@@ -90,21 +99,24 @@ class _RcSetupStepState extends ConsumerState<RcSetupStep> {
             children: [
               const Icon(Icons.radio, color: Colors.indigo, size: 22),
               const SizedBox(width: 10),
-              const Text('VHF Channel',
-                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+              const Text(
+                'VHF Channel',
+                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+              ),
               const Spacer(),
               DropdownButton<String>(
                 value: _vhfChannel,
                 underline: const SizedBox.shrink(),
                 style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.indigo),
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.indigo,
+                ),
                 items: _vhfChannels
-                    .map((ch) => DropdownMenuItem(
-                          value: ch,
-                          child: Text('Ch $ch'),
-                        ))
+                    .map(
+                      (ch) =>
+                          DropdownMenuItem(value: ch, child: Text('Ch $ch')),
+                    )
                     .toList(),
                 onChanged: (v) {
                   if (v != null && v != _vhfChannel) {
@@ -125,8 +137,10 @@ class _RcSetupStepState extends ConsumerState<RcSetupStep> {
             children: [
               const Icon(Icons.explore, size: 20),
               const SizedBox(width: 8),
-              Text('Wind: ${_windDir.toInt()}°',
-                  style: const TextStyle(fontWeight: FontWeight.w600)),
+              Text(
+                'Wind: ${_windDir.toInt()}°',
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
               Expanded(
                 child: Slider(
                   value: _windDir,
@@ -146,9 +160,9 @@ class _RcSetupStepState extends ConsumerState<RcSetupStep> {
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (e, _) => Center(child: Text('Error: $e')),
             data: (courses) {
-              final recommendedIds =
-                  recommended.map((c) => c.id).toSet();
-              final sorted = [...courses]..sort((a, b) {
+              final recommendedIds = recommended.map((c) => c.id).toSet();
+              final sorted = [...courses]
+                ..sort((a, b) {
                   final aRec = recommendedIds.contains(a.id) ? 0 : 1;
                   final bRec = recommendedIds.contains(b.id) ? 0 : 1;
                   if (aRec != bRec) return aRec.compareTo(bRec);
@@ -164,19 +178,28 @@ class _RcSetupStepState extends ConsumerState<RcSetupStep> {
                     padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
                     child: Row(
                       children: [
-                        Icon(Icons.format_list_numbered,
-                            size: 16, color: Colors.grey.shade600),
+                        Icon(
+                          Icons.format_list_numbered,
+                          size: 16,
+                          color: Colors.grey.shade600,
+                        ),
                         const SizedBox(width: 6),
-                        Text('Race Start Order',
-                            style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.grey.shade600)),
+                        Text(
+                          'Race Start Order',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.grey.shade600,
+                          ),
+                        ),
                         const SizedBox(width: 6),
-                        Text('(drag to reorder)',
-                            style: TextStyle(
-                                fontSize: 11,
-                                color: Colors.grey.shade400)),
+                        Text(
+                          '(drag to reorder)',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: Colors.grey.shade400,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -198,8 +221,7 @@ class _RcSetupStepState extends ConsumerState<RcSetupStep> {
                           fleetName: _fleets[fi],
                           startOrder: fi + 1,
                           courses: sorted,
-                          selectedCourseId:
-                              _fleetCourseIds[_fleets[fi]] ?? '',
+                          selectedCourseId: _fleetCourseIds[_fleets[fi]] ?? '',
                           recommendedIds: recommendedIds,
                           onCourseSelected: (courseId) {
                             setState(() {
@@ -217,8 +239,7 @@ class _RcSetupStepState extends ConsumerState<RcSetupStep> {
                           onRename: (newName) {
                             setState(() {
                               final old = _fleets[fi];
-                              final courseId =
-                                  _fleetCourseIds.remove(old);
+                              final courseId = _fleetCourseIds.remove(old);
                               _fleets[fi] = newName;
                               if (courseId != null) {
                                 _fleetCourseIds[newName] = courseId;
@@ -233,7 +254,9 @@ class _RcSetupStepState extends ConsumerState<RcSetupStep> {
                   if (_fleets.length < 4)
                     Padding(
                       padding: const EdgeInsets.symmetric(
-                          vertical: 8, horizontal: 12),
+                        vertical: 8,
+                        horizontal: 12,
+                      ),
                       child: OutlinedButton.icon(
                         onPressed: _addFleet,
                         icon: const Icon(Icons.add, size: 18),
@@ -262,14 +285,17 @@ class _RcSetupStepState extends ConsumerState<RcSetupStep> {
                 child: OutlinedButton.icon(
                   onPressed: _hasAnyCourse ? _saveAndBroadcast : null,
                   icon: const Icon(Icons.campaign, size: 20),
-                  label: const Text('Save & Broadcast Courses',
-                      style: TextStyle(fontSize: 14)),
+                  label: const Text(
+                    'Save & Broadcast Courses',
+                    style: TextStyle(fontSize: 14),
+                  ),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: Colors.red.shade700,
                     side: BorderSide(
-                        color: _hasAnyCourse
-                            ? Colors.red.shade700
-                            : Colors.grey.shade300),
+                      color: _hasAnyCourse
+                          ? Colors.red.shade700
+                          : Colors.grey.shade300,
+                    ),
                   ),
                 ),
               ),
@@ -281,8 +307,10 @@ class _RcSetupStepState extends ConsumerState<RcSetupStep> {
                 child: FilledButton.icon(
                   onPressed: _hasAnyCourse ? _proceedToCheckin : null,
                   icon: const Icon(Icons.arrow_forward),
-                  label: const Text('Proceed to Check-In',
-                      style: TextStyle(fontSize: 16)),
+                  label: const Text(
+                    'Proceed to Check-In',
+                    style: TextStyle(fontSize: 16),
+                  ),
                 ),
               ),
             ],
@@ -292,8 +320,7 @@ class _RcSetupStepState extends ConsumerState<RcSetupStep> {
     );
   }
 
-  bool get _hasAnyCourse =>
-      _fleetCourseIds.values.any((id) => id.isNotEmpty);
+  bool get _hasAnyCourse => _fleetCourseIds.values.any((id) => id.isNotEmpty);
 
   void _addFleet() {
     // Prefer Firestore fleet definitions, fall back to defaults
@@ -317,12 +344,16 @@ class _RcSetupStepState extends ConsumerState<RcSetupStep> {
       if (cid.isEmpty) continue;
       final course = courses.where((c) => c.id == cid).firstOrNull;
       if (course != null) {
-        lines.add('$fleet → Course ${course.courseNumber} (${course.courseName})');
+        lines.add(
+          '$fleet → Course ${course.courseNumber} (${course.courseName})',
+        );
       }
     }
     if (lines.isEmpty) return;
 
-    await ref.read(coursesRepositoryProvider).sendBroadcast(
+    await ref
+        .read(coursesRepositoryProvider)
+        .sendBroadcast(
           FleetBroadcast(
             id: '',
             eventId: widget.session.id,
@@ -352,9 +383,6 @@ class _RcSetupStepState extends ConsumerState<RcSetupStep> {
 
     // Build fleetCourses map for Firestore
     final fleetCoursesMap = <String, Map<String, String>>{};
-    String? firstCourseId;
-    String? firstCourseName;
-    String? firstCourseNumber;
 
     for (final fleet in _fleets) {
       final cid = _fleetCourseIds[fleet] ?? '';
@@ -366,34 +394,22 @@ class _RcSetupStepState extends ConsumerState<RcSetupStep> {
           'courseName': course.courseName,
           'courseNumber': course.courseNumber,
         };
-        firstCourseId ??= course.id;
-        firstCourseName ??= course.courseName;
-        firstCourseNumber ??= course.courseNumber;
       }
     }
 
-    // Save to Firestore — keep legacy courseId for backward compat
-    await FirebaseFirestore.instance
-        .collection('race_events')
-        .doc(widget.session.id)
-        .update({
-      'fleetCourses': fleetCoursesMap,
-      // ignore: use_null_aware_elements
-      if (firstCourseId != null) 'courseId': firstCourseId,
-      // ignore: use_null_aware_elements
-      if (firstCourseName != null) 'courseName': firstCourseName,
-      // ignore: use_null_aware_elements
-      if (firstCourseNumber != null) 'courseNumber': firstCourseNumber,
-    });
+    await ref
+        .read(rcRaceRepositoryProvider)
+        .setFleetCourses(widget.session.id, fleetCoursesMap);
   }
 
   Future<void> _broadcastVhfChange(String channel) async {
-    await FirebaseFirestore.instance
-        .collection('race_events')
-        .doc(widget.session.id)
-        .update({'vhfChannel': channel});
+    await ref
+        .read(rcRaceRepositoryProvider)
+        .setVhfChannel(widget.session.id, channel);
 
-    await ref.read(coursesRepositoryProvider).sendBroadcast(
+    await ref
+        .read(coursesRepositoryProvider)
+        .sendBroadcast(
           FleetBroadcast(
             id: '',
             eventId: widget.session.id,
@@ -476,11 +492,14 @@ class _FleetCourseCard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(6),
                     ),
                     alignment: Alignment.center,
-                    child: Text('$startOrder',
-                        style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 12)),
+                    child: Text(
+                      '$startOrder',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12,
+                      ),
+                    ),
                   ),
                 const Icon(Icons.sailing, size: 18, color: Colors.indigo),
                 const SizedBox(width: 6),
@@ -489,9 +508,13 @@ class _FleetCourseCard extends StatelessWidget {
                     onTap: () => _editFleetName(context),
                     child: Row(
                       children: [
-                        Text(fleetName,
-                            style: const TextStyle(
-                                fontWeight: FontWeight.bold, fontSize: 15)),
+                        Text(
+                          fleetName,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                          ),
+                        ),
                         const SizedBox(width: 4),
                         Icon(Icons.edit, size: 14, color: Colors.grey.shade400),
                       ],
@@ -499,11 +522,14 @@ class _FleetCourseCard extends StatelessWidget {
                   ),
                 ),
                 if (selectedCourse != null)
-                  const Icon(Icons.check_circle,
-                      color: Colors.green, size: 18),
+                  const Icon(Icons.check_circle, color: Colors.green, size: 18),
                 if (onRemove != null)
                   IconButton(
-                    icon: Icon(Icons.close, size: 18, color: Colors.red.shade300),
+                    icon: Icon(
+                      Icons.close,
+                      size: 18,
+                      color: Colors.red.shade300,
+                    ),
                     onPressed: onRemove,
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints(),
@@ -516,7 +542,8 @@ class _FleetCourseCard extends StatelessWidget {
             // Course dropdown
             DropdownButtonFormField<String>(
               // ignore: deprecated_member_use
-              value: selectedCourseId.isNotEmpty &&
+              value:
+                  selectedCourseId.isNotEmpty &&
                       courses.any((c) => c.id == selectedCourseId)
                   ? selectedCourseId
                   : null,
@@ -525,8 +552,10 @@ class _FleetCourseCard extends StatelessWidget {
                 hintText: 'Select course for $fleetName',
                 prefixIcon: const Icon(Icons.map, size: 20),
                 border: const OutlineInputBorder(),
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
               ),
               items: courses.map((c) {
                 final isRec = recommendedIds.contains(c.id);

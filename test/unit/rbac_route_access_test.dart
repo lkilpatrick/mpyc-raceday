@@ -1,46 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpyc_raceday/features/auth/data/models/member.dart';
+import 'package:mpyc_raceday/routing/route_access.dart';
+import 'package:mpyc_raceday/web/navigation/web_sidebar.dart';
 
-/// Mirrors the _routeRoles map and _hasRouteAccess logic from WebShell.
-/// Kept in sync to test route-level RBAC without widget dependencies.
-const _routeRoles = <String, List<MemberRole>?>{
-  '/dashboard': null,
-  '/season-calendar': null,
-  '/settings': null,
-  // Race operations — web_admin + rc_chair
-  '/race-events': [MemberRole.webAdmin, MemberRole.rcChair],
-  '/crew-management': [MemberRole.webAdmin, MemberRole.rcChair],
-  '/courses': [MemberRole.webAdmin, MemberRole.rcChair],
-  '/course-config': [MemberRole.webAdmin, MemberRole.rcChair],
-  '/checklists-admin': [MemberRole.webAdmin, MemberRole.rcChair],
-  '/checklists-history': [MemberRole.webAdmin, MemberRole.rcChair],
-  '/checklists-compliance': [MemberRole.webAdmin, MemberRole.rcChair],
-  '/incidents': [MemberRole.webAdmin, MemberRole.rcChair],
-  '/rules-reference': [MemberRole.webAdmin, MemberRole.rcChair],
-  '/situation-advisor': [MemberRole.webAdmin, MemberRole.rcChair],
-  '/weather-logs': [MemberRole.webAdmin, MemberRole.rcChair],
-  '/weather-analytics': [MemberRole.webAdmin, MemberRole.rcChair],
-  '/fleet-broadcasts': [MemberRole.webAdmin, MemberRole.rcChair],
-  '/fleet-management': [MemberRole.webAdmin, MemberRole.rcChair],
-  '/event-checkins': [MemberRole.webAdmin, MemberRole.rcChair],
-  // Maintenance — web_admin + rc_chair
-  '/maintenance': [MemberRole.webAdmin, MemberRole.rcChair],
-  '/maintenance-manage': [MemberRole.webAdmin, MemberRole.rcChair],
-  '/maintenance-schedule': [MemberRole.webAdmin, MemberRole.rcChair],
-  '/maintenance-reports': [MemberRole.webAdmin, MemberRole.rcChair],
-  // Reports — web_admin + club_board
-  '/reports': [MemberRole.webAdmin, MemberRole.clubBoard],
-  // Admin only
-  '/members': [MemberRole.webAdmin],
-  '/sync-dashboard': [MemberRole.webAdmin],
-  '/system-settings': [MemberRole.webAdmin],
-};
+bool hasRouteAccess(String route, List<MemberRole> roles) =>
+    hasWebRouteAccess(route, roles);
 
-bool hasRouteAccess(String route, List<MemberRole> userRoles) {
-  final allowed = _routeRoles[route];
-  if (allowed == null) return true; // null = any web user
-  return userRoles.any((r) => allowed.contains(r) || r == MemberRole.webAdmin);
-}
+const _routeRoles = webRouteRoles;
 
 void main() {
   group('Route access — web_admin', () {
@@ -204,6 +170,20 @@ void main() {
         final allowed = _routeRoles[route]!;
         expect(allowed, [MemberRole.webAdmin],
             reason: '$route should be admin-only');
+      }
+    });
+  });
+
+  group('Sidebar agrees with the route table', () {
+    test('no nav item is shown to a role its route would lock out', () {
+      for (final item in webNavItems) {
+        final routeRoles = webRouteRoles[item.route];
+        if (routeRoles == null) continue; // route open to every web user
+        final shownTo = item.requiredRoles;
+        expect(shownTo, isNotNull,
+            reason: '${item.route} is restricted but shown to everyone');
+        expect(routeRoles.toSet().containsAll(shownTo!), isTrue,
+            reason: '${item.route}: sidebar shows it to roles the route denies');
       }
     });
   });

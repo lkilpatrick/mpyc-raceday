@@ -1,35 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:mpyc_raceday/features/admin/presentation/web/member_management_page.dart';
-import 'package:mpyc_raceday/features/admin/presentation/web/sync_dashboard_panel.dart';
+import 'package:mpyc_raceday/core/club_branding_provider.dart';
 import 'package:mpyc_raceday/features/auth/data/auth_providers.dart';
-import 'package:mpyc_raceday/features/auth/data/models/member.dart';
-import 'package:mpyc_raceday/features/auth/presentation/web/admin_profile_page.dart';
-import 'package:mpyc_raceday/features/checklists/presentation/web/checklist_compliance_dashboard.dart';
-import 'package:mpyc_raceday/features/checklists/presentation/web/checklist_completion_history_page.dart';
-import 'package:mpyc_raceday/features/checklists/presentation/web/checklist_templates_page.dart';
-import 'package:mpyc_raceday/features/maintenance/presentation/web/maintenance_dashboard_page.dart';
-import 'package:mpyc_raceday/features/maintenance/presentation/web/maintenance_management_page.dart';
-import 'package:mpyc_raceday/features/maintenance/presentation/web/maintenance_reports_panel.dart';
-import 'package:mpyc_raceday/features/maintenance/presentation/web/maintenance_schedule_page.dart';
-import 'package:mpyc_raceday/features/racing_rules/presentation/web/rules_reference_page.dart';
-import 'package:mpyc_raceday/features/racing_rules/presentation/web/situation_advisor_page.dart';
-import 'package:mpyc_raceday/features/weather/presentation/web/weather_analytics_panel.dart';
-import 'package:mpyc_raceday/features/weather/presentation/web/weather_log_page.dart';
-import 'package:mpyc_raceday/features/boat_checkin/presentation/web/fleet_management_page.dart';
-import 'package:mpyc_raceday/features/boat_checkin/presentation/web/event_checkin_page.dart';
-import 'package:mpyc_raceday/features/incidents/presentation/web/incident_management_page.dart';
-import 'package:mpyc_raceday/features/admin/presentation/web/admin_dashboard_page.dart';
-import 'package:mpyc_raceday/features/admin/presentation/web/system_settings_page.dart';
-import 'package:mpyc_raceday/features/reports/presentation/web/reports_page.dart';
-import 'package:mpyc_raceday/features/crew_assignment/presentation/web/crew_availability_page.dart';
-import 'package:mpyc_raceday/features/crew_assignment/presentation/web/event_management_page.dart';
-import 'package:mpyc_raceday/features/crew_assignment/presentation/web/season_calendar_page.dart';
-import 'package:mpyc_raceday/features/courses/presentation/web/course_configuration_page.dart';
-import 'package:mpyc_raceday/features/courses/presentation/web/course_sheet_page.dart';
-import 'package:mpyc_raceday/features/courses/presentation/web/fleet_broadcast_history_page.dart';
-import 'package:mpyc_raceday/shared/widgets/placeholder_page.dart';
+import 'package:mpyc_raceday/routing/route_access.dart';
 import 'package:mpyc_raceday/web/layouts/web_scaffold.dart';
 import 'package:mpyc_raceday/web/navigation/web_sidebar.dart';
 
@@ -54,52 +28,10 @@ class _WebShellState extends ConsumerState<WebShell> {
     });
   }
 
-  // Route-level RBAC: maps every route to the roles that can access it.
-  // null = any authenticated web user; empty list would deny all (not used).
-  static const _routeRoles = <String, List<MemberRole>?>{
-    '/dashboard': null,
-    '/season-calendar': null,
-    '/settings': null,
-    // Race operations — web_admin + rc_chair
-    '/race-events': [MemberRole.webAdmin, MemberRole.rcChair],
-    '/crew-management': [MemberRole.webAdmin, MemberRole.rcChair],
-    '/courses': [MemberRole.webAdmin, MemberRole.rcChair],
-    '/course-config': [MemberRole.webAdmin, MemberRole.rcChair],
-    '/checklists-admin': [MemberRole.webAdmin, MemberRole.rcChair],
-    '/checklists-history': [MemberRole.webAdmin, MemberRole.rcChair],
-    '/checklists-compliance': [MemberRole.webAdmin, MemberRole.rcChair],
-    '/incidents': [MemberRole.webAdmin, MemberRole.rcChair],
-    '/rules-reference': [MemberRole.webAdmin, MemberRole.rcChair],
-    '/situation-advisor': [MemberRole.webAdmin, MemberRole.rcChair],
-    '/weather-logs': [MemberRole.webAdmin, MemberRole.rcChair],
-    '/weather-analytics': [MemberRole.webAdmin, MemberRole.rcChair],
-    '/fleet-broadcasts': [MemberRole.webAdmin, MemberRole.rcChair],
-    '/fleet-management': [MemberRole.webAdmin, MemberRole.rcChair],
-    '/event-checkins': [MemberRole.webAdmin, MemberRole.rcChair],
-    // Maintenance — web_admin + rc_chair
-    '/maintenance': [MemberRole.webAdmin, MemberRole.rcChair],
-    '/maintenance-manage': [MemberRole.webAdmin, MemberRole.rcChair],
-    '/maintenance-schedule': [MemberRole.webAdmin, MemberRole.rcChair],
-    '/maintenance-reports': [MemberRole.webAdmin, MemberRole.rcChair],
-    // Reports — web_admin + club_board
-    '/reports': [MemberRole.webAdmin, MemberRole.clubBoard],
-    // Admin only
-    '/members': [MemberRole.webAdmin],
-    '/sync-dashboard': [MemberRole.webAdmin],
-    '/system-settings': [MemberRole.webAdmin],
-  };
-
-  bool _hasRouteAccess(String route, List<MemberRole> userRoles) {
-    final allowed = _routeRoles[route];
-    if (allowed == null) return true; // null = any web user
-    return userRoles.any((r) =>
-        allowed.contains(r) || r == MemberRole.webAdmin);
-  }
-
+  /// The routed page, or a lock message if the user's roles don't allow it.
   Widget _buildBody() {
-    // Route-level role enforcement
-    final userRoles = ref.read(currentRolesProvider);
-    if (!_hasRouteAccess(widget.activeRoute, userRoles)) {
+    final userRoles = ref.watch(currentRolesProvider);
+    if (!hasWebRouteAccess(widget.activeRoute, userRoles)) {
       return const Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -112,70 +44,7 @@ class _WebShellState extends ConsumerState<WebShell> {
         ),
       );
     }
-
-    switch (widget.activeRoute) {
-      case '/season-calendar':
-        return const SeasonCalendarPage();
-      case '/crew-management':
-        return const CrewAvailabilityPage();
-      case '/sync-dashboard':
-        return const SyncDashboardPanel();
-      case '/members':
-        return const MemberManagementPage();
-      case '/race-events':
-        return const EventManagementPage();
-      case '/checklists-admin':
-        return const ChecklistTemplatesPage();
-      case '/checklists-history':
-        return const ChecklistCompletionHistoryPage();
-      case '/checklists-compliance':
-        return const ChecklistComplianceDashboard();
-      case '/maintenance':
-        return const MaintenanceDashboardPage();
-      case '/maintenance-manage':
-        return const MaintenanceManagementPage();
-      case '/maintenance-schedule':
-        return const MaintenanceSchedulePage();
-      case '/maintenance-reports':
-        return const MaintenanceReportsPanel();
-      case '/rules-reference':
-        return const RulesReferencePage();
-      case '/situation-advisor':
-        return const SituationAdvisorPage();
-      case '/courses':
-        return const CourseSheetPage();
-      case '/course-config':
-        return const CourseConfigurationPage();
-      case '/fleet-broadcasts':
-        return const FleetBroadcastHistoryPage();
-      case '/fleet-management':
-        return const FleetManagementPage();
-      case '/event-checkins':
-        return const EventCheckinPage();
-      case '/incidents':
-        return const IncidentManagementPage();
-      case '/dashboard':
-        return const AdminDashboardPage();
-      case '/reports':
-        return const ReportsPage();
-      case '/system-settings':
-        return const SystemSettingsPage();
-      case '/weather-logs':
-        return const WeatherLogPage();
-      case '/weather-analytics':
-        return const WeatherAnalyticsPanel();
-      case '/settings':
-        return const AdminProfilePage();
-      default:
-        final activeItem = webNavItems.firstWhere(
-          (item) => item.route == widget.activeRoute,
-          orElse: () => webNavItems.first,
-        );
-        return PlaceholderPage(
-          title: activeItem.label,
-          subtitle: 'Web admin dashboard',
-        );
-    }
+    return widget.child;
   }
 
   Future<void> _handleSignOut() async {
@@ -209,6 +78,7 @@ class _WebShellState extends ConsumerState<WebShell> {
 
   @override
   Widget build(BuildContext context) {
+    final branding = ref.watch(clubBrandingProvider);
     final userRoles = ref.watch(currentRolesProvider);
     final memberAsync = ref.watch(currentUserProvider);
 
@@ -246,7 +116,8 @@ class _WebShellState extends ConsumerState<WebShell> {
         : null;
 
     return WebScaffold(
-      title: 'MPYC Admin',
+      title: branding.appTitle,
+      logoAsset: branding.logoAsset,
       isSidebarCollapsed: _isCollapsed,
       onToggleSidebar: _toggleSidebar,
       userName: userName,

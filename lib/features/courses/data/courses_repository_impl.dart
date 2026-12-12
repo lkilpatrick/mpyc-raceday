@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../../shared/services/audit_service.dart';
@@ -119,34 +121,34 @@ class CoursesRepositoryImpl implements CoursesRepository {
   Future<void> saveCourse(CourseConfig course) async {
     if (course.id.isEmpty) {
       final ref = await _coursesCol.add(_courseToMap(course));
-      _audit.log(
+      unawaited(_audit.log(
         action: 'create_course',
         entityType: 'course',
         entityId: ref.id,
         category: 'course',
         details: {'courseNumber': course.courseNumber, 'name': course.courseName},
-      );
+      ));
     } else {
       await _coursesCol.doc(course.id).set(_courseToMap(course), SetOptions(merge: true));
-      _audit.log(
+      unawaited(_audit.log(
         action: 'update_course',
         entityType: 'course',
         entityId: course.id,
         category: 'course',
         details: {'courseNumber': course.courseNumber, 'name': course.courseName},
-      );
+      ));
     }
   }
 
   @override
   Future<void> deleteCourse(String id) async {
     await _coursesCol.doc(id).delete();
-    _audit.log(
+    unawaited(_audit.log(
       action: 'delete_course',
       entityType: 'course',
       entityId: id,
       category: 'course',
-    );
+    ));
   }
 
   // ── Marks ──
@@ -199,24 +201,24 @@ class CoursesRepositoryImpl implements CoursesRepository {
     } else {
       await _marksCol.doc(mark.id).set(data, SetOptions(merge: true));
     }
-    _audit.log(
+    unawaited(_audit.log(
       action: mark.id.isEmpty ? 'create_mark' : 'update_mark',
       entityType: 'mark',
       entityId: mark.id,
       category: 'course',
       details: {'name': mark.name, 'type': mark.type},
-    );
+    ));
   }
 
   @override
   Future<void> deleteMark(String id) async {
     await _marksCol.doc(id).delete();
-    _audit.log(
+    unawaited(_audit.log(
       action: 'delete_mark',
       entityType: 'mark',
       entityId: id,
       category: 'course',
-    );
+    ));
   }
 
   @override
@@ -241,13 +243,13 @@ class CoursesRepositoryImpl implements CoursesRepository {
       'courseId': courseId,
       'courseSelectedAt': FieldValue.serverTimestamp(),
     });
-    _audit.log(
+    unawaited(_audit.log(
       action: 'select_course',
       entityType: 'race_event',
       entityId: eventId,
       category: 'course',
       details: {'courseId': courseId},
-    );
+    ));
   }
 
   @override
@@ -274,7 +276,7 @@ class CoursesRepositoryImpl implements CoursesRepository {
       'requiresAck': broadcast.requiresAck,
       'ackCount': broadcast.ackCount,
     });
-    _audit.log(
+    unawaited(_audit.log(
       action: 'send_broadcast',
       entityType: 'fleet_broadcast',
       entityId: broadcast.eventId,
@@ -284,7 +286,7 @@ class CoursesRepositoryImpl implements CoursesRepository {
         'message': broadcast.message,
         'target': broadcast.target.name,
       },
-    );
+    ));
   }
 
   @override

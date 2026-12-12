@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpyc_raceday/features/boat_checkin/data/models/boat.dart';
 import 'package:mpyc_raceday/features/boat_checkin/data/models/boat_checkin.dart';
-import 'package:mpyc_raceday/features/timing/data/models/timing_models.dart';
 import 'package:mpyc_raceday/features/courses/data/models/course_config.dart';
+import 'package:mpyc_raceday/features/timing/data/models/timing_models.dart';
 
 void main() {
   group('Boat model', () {

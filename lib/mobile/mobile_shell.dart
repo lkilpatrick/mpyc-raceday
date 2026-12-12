@@ -1,25 +1,25 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mpyc_raceday/features/app_mode/application/mode_access.dart';
 import 'package:mpyc_raceday/features/app_mode/data/app_mode.dart';
+import 'package:mpyc_raceday/features/app_mode/presentation/mobile/leaderboard_screen.dart';
 import 'package:mpyc_raceday/features/app_mode/presentation/mobile/mode_nav_config.dart';
 import 'package:mpyc_raceday/features/app_mode/presentation/mobile/rc_home_screen.dart';
 import 'package:mpyc_raceday/features/app_mode/presentation/mobile/rc_timing_screen.dart';
 // crew_dashboard and crew_safety not used as shell tabs anymore
 import 'package:mpyc_raceday/features/app_mode/presentation/mobile/spectator_screen.dart';
-import 'package:mpyc_raceday/features/app_mode/presentation/mobile/leaderboard_screen.dart';
+import 'package:mpyc_raceday/features/courses/presentation/mobile/course_tab_screen.dart';
+import 'package:mpyc_raceday/features/crew/presentation/mobile/crew_home_screen.dart';
 import 'package:mpyc_raceday/features/home/presentation/mobile/home_screen.dart';
 import 'package:mpyc_raceday/features/home/presentation/mobile/more_screen.dart';
-import 'package:mpyc_raceday/features/courses/presentation/mobile/course_tab_screen.dart';
 import 'package:mpyc_raceday/features/reporting/presentation/mobile/report_tab_screen.dart';
+import 'package:mpyc_raceday/features/skipper/presentation/mobile/racing_rules_reference_screen.dart';
 import 'package:mpyc_raceday/features/skipper/presentation/mobile/skipper_home_screen.dart';
 import 'package:mpyc_raceday/features/skipper/presentation/mobile/skipper_race_tab.dart';
 import 'package:mpyc_raceday/features/skipper/presentation/mobile/skipper_results_screen.dart';
-import 'package:mpyc_raceday/features/skipper/presentation/mobile/racing_rules_reference_screen.dart';
-import 'package:mpyc_raceday/features/crew/presentation/mobile/crew_home_screen.dart';
-import 'package:mpyc_raceday/mobile/layouts/mobile_scaffold.dart';
 import 'package:mpyc_raceday/features/weather/presentation/mobile/weather_dashboard_screen.dart';
+import 'package:mpyc_raceday/mobile/layouts/mobile_scaffold.dart';
 import 'package:mpyc_raceday/shared/widgets/placeholder_page.dart';
 
 class MobileShell extends ConsumerStatefulWidget {
@@ -89,8 +89,7 @@ class _MobileShellState extends ConsumerState<MobileShell> {
 
   @override
   Widget build(BuildContext context) {
-    final modeAsync = ref.watch(appModeProvider);
-    final mode = modeAsync.value ?? currentAppMode();
+    final mode = ref.watch(effectiveAppModeProvider);
     final navItems = navItemsForMode(mode);
 
     // Clamp index to valid range
@@ -165,35 +164,21 @@ class _RaceActiveBanner extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final now = DateTime.now();
-    final todayStart = DateTime(now.year, now.month, now.day);
-    final todayEnd = todayStart.add(const Duration(days: 1));
-    final modeAsync = ref.watch(appModeProvider);
-    final mode = modeAsync.value ?? currentAppMode();
-    final isSkipper = mode == AppMode.skipper;
-    final isSpectator = mode == AppMode.onshore || mode == AppMode.crew;
+    final mode = ref.watch(effectiveAppModeProvider);
+    final isSpectator = mode == AppMode.onshore;
+    final races = ref.watch(todaysRacesProvider).value ?? const [];
+    final running = races.where((r) => r.status == 'running');
+    if (running.isEmpty) return const SizedBox.shrink();
+    final eventId = running.first.eventId;
 
-    // Query date range only, filter status client-side to avoid composite index
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('race_events')
-          .where('date',
-              isGreaterThanOrEqualTo: Timestamp.fromDate(todayStart))
-          .where('date', isLessThan: Timestamp.fromDate(todayEnd))
-          .snapshots(),
-      builder: (context, snap) {
-        final allDocs = snap.data?.docs ?? [];
-        final docs = allDocs.where((d) {
-          final data = d.data() as Map<String, dynamic>;
-          return data['status'] == 'running';
-        }).toList();
-        if (docs.isEmpty) return const SizedBox.shrink();
+    // Skipper and crew homes have their own race cards, and competitors
+    // don't get the race viewer while racing (RRS 41).
+    if (mode == AppMode.skipper || mode == AppMode.crew) {
+      return const SizedBox.shrink();
+    }
 
-        final eventId = docs.first.id;
-
-        // Don't show banner on skipper home — it has its own race card
-        if (isSkipper) return const SizedBox.shrink();
-
+    return Builder(
+      builder: (context) {
         return Material(
           color: isSpectator ? Colors.green : Colors.red,
           child: InkWell(

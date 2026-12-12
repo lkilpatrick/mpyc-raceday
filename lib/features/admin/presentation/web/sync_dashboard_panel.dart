@@ -2,10 +2,9 @@ import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:http/http.dart' as http;
+import 'package:mpyc_raceday/core/app_config.dart';
 
 class SyncDashboardPanel extends StatefulWidget {
   const SyncDashboardPanel({super.key});
@@ -18,16 +17,7 @@ class _SyncDashboardPanelState extends State<SyncDashboardPanel> {
   bool _syncing = false;
   String? _syncMessage;
 
-  static const _defaultSyncUrl =
-      'https://manualmembersync-kxa7ukqkaq-uc.a.run.app';
-
-  String? get _manualSyncUrl {
-    if (!kIsWeb) {
-      return dotenv.maybeGet('MANUAL_SYNC_URL') ?? _defaultSyncUrl;
-    }
-    const fromDefine = String.fromEnvironment('MANUAL_SYNC_URL');
-    return fromDefine.isNotEmpty ? fromDefine : _defaultSyncUrl;
-  }
+  String? get _manualSyncUrl => AppConfig.manualSyncUrl;
 
   @override
   Widget build(BuildContext context) {

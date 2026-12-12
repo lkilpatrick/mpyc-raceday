@@ -1,5 +1,5 @@
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mpyc_raceday/core/app_config.dart';
 
 import '../data/models/weather_models.dart';
 import '../data/services/noaa_weather_service.dart';
@@ -12,8 +12,7 @@ final noaaServiceProvider = Provider<NoaaWeatherService>((ref) {
 });
 
 final openWeatherServiceProvider = Provider<OpenWeatherService>((ref) {
-  final apiKey = dotenv.env['OPENWEATHER_API_KEY'] ?? '';
-  return OpenWeatherService(apiKey: apiKey);
+  return OpenWeatherService(apiKey: AppConfig.openWeatherApiKey);
 });
 
 final weatherPollingServiceProvider = Provider<WeatherPollingService>((ref) {

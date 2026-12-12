@@ -80,7 +80,7 @@ class _RaceModeScreenState extends ConsumerState<RaceModeScreen> {
   }
 
   Future<bool> _ensureLocationPermission() async {
-    bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
+    final bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
     if (!serviceEnabled) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -109,8 +109,8 @@ class _RaceModeScreenState extends ConsumerState<RaceModeScreen> {
   Future<void> _startRace() async {
     if (!await _ensureLocationPermission()) return;
 
-    HapticFeedback.heavyImpact();
-    WakelockPlus.enable();
+    unawaited(HapticFeedback.heavyImpact());
+    unawaited(WakelockPlus.enable());
 
     setState(() {
       _state = _RaceState.racing;
@@ -204,7 +204,7 @@ class _RaceModeScreenState extends ConsumerState<RaceModeScreen> {
   }
 
   Future<void> _finishRace() async {
-    HapticFeedback.heavyImpact();
+    unawaited(HapticFeedback.heavyImpact());
 
     // Confirm finish
     final confirmed = await showDialog<bool>(
@@ -231,18 +231,18 @@ class _RaceModeScreenState extends ConsumerState<RaceModeScreen> {
 
     if (confirmed != true) return;
 
-    _positionSub?.cancel();
+    unawaited(_positionSub?.cancel());
     _elapsedTimer?.cancel();
-    WakelockPlus.disable();
+    unawaited(WakelockPlus.disable());
 
     // Remove live position
     final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
     if (uid.isNotEmpty) {
-      FirebaseFirestore.instance
+      unawaited(FirebaseFirestore.instance
           .collection('live_positions')
           .doc(uid)
           .delete()
-          .catchError((_) {});
+          .catchError((_) {}));
     }
 
     setState(() {

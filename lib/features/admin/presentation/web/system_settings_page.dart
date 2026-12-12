@@ -895,14 +895,14 @@ class _AuditLogTabState extends State<_AuditLogTab> {
 
   Widget _actionChip(String action) {
     final color = switch (action) {
-      String a when a.startsWith('create') || a.startsWith('save') =>
+      final String a when a.startsWith('create') || a.startsWith('save') =>
         Colors.green,
-      String a when a.startsWith('update') || a.startsWith('assign') =>
+      final String a when a.startsWith('update') || a.startsWith('assign') =>
         Colors.blue,
-      String a when a.startsWith('delete') || a.startsWith('deactivate') =>
+      final String a when a.startsWith('delete') || a.startsWith('deactivate') =>
         Colors.red,
-      String a when a.contains('role') => Colors.purple,
-      String a when a.contains('sync') => Colors.teal,
+      final String a when a.contains('role') => Colors.purple,
+      final String a when a.contains('sync') => Colors.teal,
       _ => Colors.grey,
     };
     return Container(

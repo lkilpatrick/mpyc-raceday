@@ -13,6 +13,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: 3.38.5
 
       - run: flutter pub get
 
@@ -21,7 +22,7 @@ jobs:
           CARTO_BASEMAPS_API_KEY: ${{ secrets.CARTO_BASEMAPS_API_KEY }}
         run: |
           test -n "$CARTO_BASEMAPS_API_KEY"
-          flutter build web --release --dart-define=CARTO_BASEMAPS_API_KEY="$CARTO_BASEMAPS_API_KEY"
+          flutter build web --release -t lib/main_web.dart --dart-define=CARTO_BASEMAPS_API_KEY="$CARTO_BASEMAPS_API_KEY"
 
       - name: Write service account key
         run: echo "$FIREBASE_SA" > "$RUNNER_TEMP/gcloud.json"

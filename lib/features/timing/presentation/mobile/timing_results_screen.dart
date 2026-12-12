@@ -3,12 +3,12 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:raceday_domain/raceday_domain.dart' show HandicapSystem;
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../application/race_results.dart';
 import '../../data/models/timing_models.dart';
 import '../timing_providers.dart';
-
-enum HandicapSystem { timeOnTime, timeOnDistance }
 
 class TimingResultsScreen extends ConsumerStatefulWidget {
   const TimingResultsScreen({super.key, required this.raceStartId});
@@ -21,7 +21,7 @@ class TimingResultsScreen extends ConsumerStatefulWidget {
 }
 
 class _TimingResultsScreenState extends ConsumerState<TimingResultsScreen> {
-  HandicapSystem _system = HandicapSystem.timeOnTime;
+  HandicapSystem _system = HandicapSystem.phrfTimeOnTime;
   double _courseDistance = 3.0; // nautical miles, for time-on-distance
 
   @override
@@ -57,18 +57,18 @@ class _TimingResultsScreenState extends ConsumerState<TimingResultsScreen> {
               children: [
                 ChoiceChip(
                   label: const Text('Time-on-Time'),
-                  selected: _system == HandicapSystem.timeOnTime,
+                  selected: _system == HandicapSystem.phrfTimeOnTime,
                   onSelected: (_) =>
-                      setState(() => _system = HandicapSystem.timeOnTime),
+                      setState(() => _system = HandicapSystem.phrfTimeOnTime),
                 ),
                 const SizedBox(width: 8),
                 ChoiceChip(
                   label: const Text('Time-on-Distance'),
-                  selected: _system == HandicapSystem.timeOnDistance,
+                  selected: _system == HandicapSystem.phrfTimeOnDistance,
                   onSelected: (_) =>
-                      setState(() => _system = HandicapSystem.timeOnDistance),
+                      setState(() => _system = HandicapSystem.phrfTimeOnDistance),
                 ),
-                if (_system == HandicapSystem.timeOnDistance) ...[
+                if (_system == HandicapSystem.phrfTimeOnDistance) ...[
                   const SizedBox(width: 12),
                   SizedBox(
                     width: 80,
@@ -130,7 +130,7 @@ class _TimingResultsScreenState extends ConsumerState<TimingResultsScreen> {
                           DataCell(Text(r.boatClass)),
                           DataCell(Text(elapsedStr)),
                           DataCell(Text(correctedStr)),
-                          DataCell(Text('${r.points}')),
+                          DataCell(Text(r.pointsLabel)),
                         ]);
                       }).toList(),
                     ),
@@ -144,76 +144,15 @@ class _TimingResultsScreenState extends ConsumerState<TimingResultsScreen> {
     );
   }
 
-  List<_ResultRow> _calculateResults(
+  List<RaceResultRow> _calculateResults(
     List<FinishRecord> finishes,
     List<HandicapRating> ratings,
-  ) {
-    final ratingMap = {for (final r in ratings) r.sailNumber: r};
-    final rows = <_ResultRow>[];
-
-    for (final f in finishes) {
-      final rating = ratingMap[f.sailNumber];
-      final phrfRating = rating?.phrfRating ?? 0;
-      final boatClass = rating?.boatClass ?? '';
-
-      double? corrected;
-      if (f.letterScore == LetterScore.finished && f.elapsedSeconds > 0) {
-        if (_system == HandicapSystem.timeOnTime && phrfRating > 0) {
-          // PHRF Time-on-Time: corrected = elapsed × (650 / (550 + rating))
-          corrected = f.elapsedSeconds * (650.0 / (550.0 + phrfRating));
-        } else if (_system == HandicapSystem.timeOnDistance &&
-            phrfRating > 0) {
-          // PHRF Time-on-Distance: corrected = elapsed - (rating × distance)
-          corrected = f.elapsedSeconds - (phrfRating * _courseDistance);
-        }
-      }
-
-      rows.add(_ResultRow(
-        sailNumber: f.sailNumber,
-        boatClass: boatClass,
-        elapsedSeconds: f.elapsedSeconds,
-        correctedSeconds: corrected,
-        letterScore: f.letterScore,
-        position: f.position,
-        points: 0,
-        finishRecord: f,
-      ));
-    }
-
-    // Sort by corrected time (finished boats first, then letter scores)
-    rows.sort((a, b) {
-      if (a.letterScore == LetterScore.finished &&
-          b.letterScore != LetterScore.finished) {
-        return -1;
-      }
-      if (a.letterScore != LetterScore.finished &&
-          b.letterScore == LetterScore.finished) {
-        return 1;
-      }
-      if (a.letterScore == LetterScore.finished &&
-          b.letterScore == LetterScore.finished) {
-        final aCorrected = a.correctedSeconds ?? a.elapsedSeconds;
-        final bCorrected = b.correctedSeconds ?? b.elapsedSeconds;
-        return aCorrected.compareTo(bCorrected);
-      }
-      return 0;
-    });
-
-    // Assign positions and points
-    final totalBoats = rows.length;
-    for (int i = 0; i < rows.length; i++) {
-      if (rows[i].letterScore == LetterScore.finished) {
-        rows[i] = rows[i].copyWith(position: i + 1, points: i + 1);
-      } else {
-        rows[i] = rows[i].copyWith(
-          position: 0,
-          points: totalBoats + 1,
-        );
-      }
-    }
-
-    return rows;
-  }
+  ) => computeRaceResults(
+    finishes,
+    ratings,
+    system: _system,
+    distanceNm: _courseDistance,
+  );
 
   String _formatDuration(double seconds) {
     final dur = Duration(seconds: seconds.toInt());
@@ -266,7 +205,7 @@ class _TimingResultsScreenState extends ConsumerState<TimingResultsScreen> {
           ? _formatDuration(r.correctedSeconds!)
           : '';
       buffer.writeln(
-          '${r.position},${r.sailNumber},${r.boatClass},$elapsed,$corrected,${r.points}');
+          '${r.position},${r.sailNumber},${r.boatClass},$elapsed,$corrected,${r.pointsLabel}');
     }
 
     final uri =
@@ -290,51 +229,12 @@ class _TimingResultsScreenState extends ConsumerState<TimingResultsScreen> {
           ? _formatDuration(r.correctedSeconds!)
           : '';
       buffer.writeln(
-          '${r.position}\t${r.sailNumber}\t${r.boatClass}\t$elapsed\t$corrected\t${r.points}');
+          '${r.position}\t${r.sailNumber}\t${r.boatClass}\t$elapsed\t$corrected\t${r.pointsLabel}');
     }
 
     Clipboard.setData(ClipboardData(text: buffer.toString()));
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Results copied to clipboard')),
-    );
-  }
-}
-
-class _ResultRow {
-  const _ResultRow({
-    required this.sailNumber,
-    required this.boatClass,
-    required this.elapsedSeconds,
-    this.correctedSeconds,
-    required this.letterScore,
-    required this.position,
-    required this.points,
-    required this.finishRecord,
-  });
-
-  final String sailNumber;
-  final String boatClass;
-  final double elapsedSeconds;
-  final double? correctedSeconds;
-  final LetterScore letterScore;
-  final int position;
-  final int points;
-  final FinishRecord finishRecord;
-
-  _ResultRow copyWith({
-    int? position,
-    int? points,
-    double? correctedSeconds,
-  }) {
-    return _ResultRow(
-      sailNumber: sailNumber,
-      boatClass: boatClass,
-      elapsedSeconds: elapsedSeconds,
-      correctedSeconds: correctedSeconds ?? this.correctedSeconds,
-      letterScore: letterScore,
-      position: position ?? this.position,
-      points: points ?? this.points,
-      finishRecord: finishRecord,
     );
   }
 }

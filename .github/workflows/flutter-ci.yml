@@ -1,0 +1,46 @@
+name: Flutter CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: flutter-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze-test-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.38.5
+          cache: true
+
+      - run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze
+
+      - name: Unit and widget tests
+        run: flutter test
+
+      - name: Domain package tests
+        run: dart test
+        working-directory: packages/raceday_domain
+
+      - name: Design system tests
+        run: flutter test
+        working-directory: packages/raceday_ui
+
+      - name: Supabase backend package tests
+        run: dart test
+        working-directory: packages/raceday_backend_supabase
+
+      - name: Build web admin
+        run: flutter build web --release -t lib/main_web.dart

@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:raceday_ui/raceday_ui.dart';
 
 
 
+/// MPYC brand colours as constants, for code not yet moved to
+/// `context.raceColors` (which follows the current club's branding).
 class AppColors {
-
   const AppColors._();
 
   // MPYC Navy — primary brand color from club website
@@ -27,196 +29,18 @@ class AppColors {
 
 
 
+/// App themes for the current default club (MPYC).
+///
+/// Prefer building themes from `clubBrandingProvider` with
+/// `buildRaceDayTheme`, as the entrypoints do.
 class AppTheme {
-
   const AppTheme._();
 
+  static ThemeData get mobileTheme => buildRaceDayTheme(ClubBranding.mpyc);
 
+  static ThemeData get mobileDarkTheme =>
+      buildRaceDayTheme(ClubBranding.mpyc, brightness: Brightness.dark);
 
-  static ThemeData get mobileTheme => _buildTheme(dense: false);
-
-  static ThemeData get mobileDarkTheme => _buildDarkTheme(dense: false);
-
-  static ThemeData get webTheme => _buildTheme(dense: true);
-
-
-
-  static ThemeData _buildTheme({required bool dense}) {
-
-    final base = ThemeData(
-
-      useMaterial3: true,
-
-      colorScheme: const ColorScheme.light(
-
-        primary: AppColors.primary,
-
-        secondary: AppColors.secondary,
-
-        surface: AppColors.surface,
-
-        error: AppColors.secondary,
-
-      ),
-
-      scaffoldBackgroundColor: AppColors.surface,
-
-      fontFamily: 'Inter',
-
-      visualDensity: dense ? VisualDensity.compact : VisualDensity.standard,
-
-      materialTapTargetSize: dense
-
-          ? MaterialTapTargetSize.shrinkWrap
-
-          : MaterialTapTargetSize.padded,
-
-    );
-
-
-
-    return base.copyWith(
-
-      appBarTheme: const AppBarTheme(
-
-        backgroundColor: AppColors.primary,
-
-        foregroundColor: Colors.white,
-
-      ),
-
-      cardTheme: const CardThemeData(
-
-        surfaceTintColor: Colors.white,
-
-        color: Colors.white,
-
-      ),
-
-      inputDecorationTheme: InputDecorationTheme(
-
-        isDense: dense,
-
-        border: const OutlineInputBorder(),
-
-        focusedBorder: const OutlineInputBorder(
-
-          borderSide: BorderSide(color: AppColors.accent),
-
-        ),
-
-      ),
-
-      elevatedButtonTheme: ElevatedButtonThemeData(
-
-        style: ElevatedButton.styleFrom(
-
-          backgroundColor: AppColors.primary,
-
-          foregroundColor: Colors.white,
-
-        ),
-
-      ),
-
-      textButtonTheme: TextButtonThemeData(
-
-        style: TextButton.styleFrom(foregroundColor: AppColors.primary),
-
-      ),
-
-    );
-
-  }
-
-
-
-  static ThemeData _buildDarkTheme({required bool dense}) {
-
-    final base = ThemeData(
-
-      useMaterial3: true,
-
-      brightness: Brightness.dark,
-
-      colorScheme: ColorScheme.dark(
-
-        primary: AppColors.primary,
-
-        secondary: AppColors.secondary,
-
-        surface: const Color(0xFF1E1E1E),
-
-        error: AppColors.secondary,
-
-      ),
-
-      fontFamily: 'Inter',
-
-      visualDensity: dense ? VisualDensity.compact : VisualDensity.standard,
-
-      materialTapTargetSize: dense
-
-          ? MaterialTapTargetSize.shrinkWrap
-
-          : MaterialTapTargetSize.padded,
-
-    );
-
-
-
-    return base.copyWith(
-
-      appBarTheme: const AppBarTheme(
-
-        backgroundColor: AppColors.primary,
-
-        foregroundColor: Colors.white,
-
-      ),
-
-      cardTheme: CardThemeData(
-
-        surfaceTintColor: Colors.grey.shade900,
-
-        color: Colors.grey.shade900,
-
-      ),
-
-      inputDecorationTheme: InputDecorationTheme(
-
-        isDense: dense,
-
-        border: const OutlineInputBorder(),
-
-        focusedBorder: const OutlineInputBorder(
-
-          borderSide: BorderSide(color: AppColors.accent),
-
-        ),
-
-      ),
-
-      elevatedButtonTheme: ElevatedButtonThemeData(
-
-        style: ElevatedButton.styleFrom(
-
-          backgroundColor: AppColors.primary,
-
-          foregroundColor: Colors.white,
-
-        ),
-
-      ),
-
-      textButtonTheme: TextButtonThemeData(
-
-        style: TextButton.styleFrom(foregroundColor: AppColors.accent),
-
-      ),
-
-    );
-
-  }
-
+  static ThemeData get webTheme =>
+      buildRaceDayTheme(ClubBranding.mpyc, dense: true);
 }

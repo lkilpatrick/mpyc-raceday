@@ -1,55 +1,62 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mpyc_raceday/features/app_mode/application/mode_access.dart';
+import 'package:mpyc_raceday/features/app_mode/presentation/mobile/crew_chat_screen.dart';
+import 'package:mpyc_raceday/features/app_mode/presentation/mobile/crew_dashboard_screen.dart';
+import 'package:mpyc_raceday/features/app_mode/presentation/mobile/crew_safety_screen.dart';
+import 'package:mpyc_raceday/features/app_mode/presentation/mobile/leaderboard_screen.dart';
+import 'package:mpyc_raceday/features/app_mode/presentation/mobile/mode_switcher_screen.dart';
+import 'package:mpyc_raceday/features/app_mode/presentation/mobile/spectator_screen.dart';
+import 'package:mpyc_raceday/features/app_mode/presentation/mobile/viewer_gate.dart';
 import 'package:mpyc_raceday/features/auth/presentation/mobile/login_screen.dart';
+import 'package:mpyc_raceday/features/auth/presentation/mobile/profile_screen.dart';
 import 'package:mpyc_raceday/features/auth/presentation/mobile/verification_screen.dart';
+import 'package:mpyc_raceday/features/boat_checkin/presentation/mobile/boat_checkin_screen.dart';
 import 'package:mpyc_raceday/features/checklists/presentation/mobile/active_checklist_screen.dart';
 import 'package:mpyc_raceday/features/checklists/presentation/mobile/checklist_history_screen.dart';
 import 'package:mpyc_raceday/features/checklists/presentation/mobile/checklist_list_screen.dart';
+import 'package:mpyc_raceday/features/courses/presentation/mobile/course_display_screen.dart';
+import 'package:mpyc_raceday/features/courses/presentation/mobile/course_selection_screen.dart';
+import 'package:mpyc_raceday/features/courses/presentation/mobile/fleet_broadcast_screen.dart';
+import 'package:mpyc_raceday/features/crew/presentation/mobile/crew_incident_screen.dart';
+import 'package:mpyc_raceday/features/crew/presentation/mobile/crew_profile_screen.dart';
 import 'package:mpyc_raceday/features/crew_assignment/presentation/mobile/event_detail_screen.dart';
+import 'package:mpyc_raceday/features/demo/presentation/demo_mode_screen.dart';
+import 'package:mpyc_raceday/features/incidents/presentation/mobile/incident_detail_screen.dart';
+import 'package:mpyc_raceday/features/incidents/presentation/mobile/incident_list_screen.dart';
+import 'package:mpyc_raceday/features/incidents/presentation/mobile/quick_incident_screen.dart';
 import 'package:mpyc_raceday/features/maintenance/presentation/mobile/maintenance_detail_screen.dart';
+import 'package:mpyc_raceday/features/maintenance/presentation/mobile/maintenance_feed_screen.dart';
+import 'package:mpyc_raceday/features/maintenance/presentation/mobile/maintenance_quick_report_screen.dart';
+import 'package:mpyc_raceday/features/race_mode/presentation/mobile/race_mode_screen.dart';
+import 'package:mpyc_raceday/features/race_mode/presentation/race_replay_viewer.dart';
 import 'package:mpyc_raceday/features/racing_rules/presentation/mobile/definitions_screen.dart';
 import 'package:mpyc_raceday/features/racing_rules/presentation/mobile/rule_detail_screen.dart';
 import 'package:mpyc_raceday/features/racing_rules/presentation/mobile/rules_home_screen.dart';
 import 'package:mpyc_raceday/features/racing_rules/presentation/mobile/situation_advisor_screen.dart';
+import 'package:mpyc_raceday/features/rc_race/presentation/mobile/rc_race_flow_screen.dart';
+import 'package:mpyc_raceday/features/rc_race/presentation/mobile/rc_race_history_screen.dart';
+import 'package:mpyc_raceday/features/skipper/presentation/mobile/racing_rules_reference_screen.dart';
+import 'package:mpyc_raceday/features/skipper/presentation/mobile/skipper_checkin_screen.dart';
+import 'package:mpyc_raceday/features/skipper/presentation/mobile/skipper_incident_screen.dart';
+import 'package:mpyc_raceday/features/skipper/presentation/mobile/skipper_profile_screen.dart';
+import 'package:mpyc_raceday/features/skipper/presentation/mobile/skipper_race_screen.dart';
+import 'package:mpyc_raceday/features/skipper/presentation/mobile/skipper_results_screen.dart';
 import 'package:mpyc_raceday/features/timing/presentation/mobile/finish_recording_screen.dart';
 import 'package:mpyc_raceday/features/timing/presentation/mobile/start_sequence_screen.dart';
 import 'package:mpyc_raceday/features/timing/presentation/mobile/timing_dashboard_screen.dart';
 import 'package:mpyc_raceday/features/timing/presentation/mobile/timing_results_screen.dart';
-import 'package:mpyc_raceday/features/weather/presentation/mobile/weather_history_screen.dart';
-import 'package:mpyc_raceday/features/courses/presentation/mobile/course_selection_screen.dart';
-import 'package:mpyc_raceday/features/courses/presentation/mobile/course_display_screen.dart';
-import 'package:mpyc_raceday/features/courses/presentation/mobile/fleet_broadcast_screen.dart';
-import 'package:mpyc_raceday/features/boat_checkin/presentation/mobile/boat_checkin_screen.dart';
-import 'package:mpyc_raceday/features/incidents/presentation/mobile/quick_incident_screen.dart';
-import 'package:mpyc_raceday/features/incidents/presentation/mobile/incident_list_screen.dart';
-import 'package:mpyc_raceday/features/incidents/presentation/mobile/incident_detail_screen.dart';
-import 'package:mpyc_raceday/features/maintenance/presentation/mobile/maintenance_feed_screen.dart';
-import 'package:mpyc_raceday/features/maintenance/presentation/mobile/maintenance_quick_report_screen.dart';
-import 'package:mpyc_raceday/features/auth/presentation/mobile/profile_screen.dart';
 import 'package:mpyc_raceday/features/weather/presentation/mobile/live_wind_screen.dart';
-import 'package:mpyc_raceday/features/race_mode/presentation/mobile/race_mode_screen.dart';
-import 'package:mpyc_raceday/features/race_mode/presentation/race_replay_viewer.dart';
-import 'package:mpyc_raceday/features/app_mode/presentation/mobile/mode_switcher_screen.dart';
-import 'package:mpyc_raceday/features/app_mode/presentation/mobile/crew_dashboard_screen.dart';
-import 'package:mpyc_raceday/features/app_mode/presentation/mobile/crew_chat_screen.dart';
-import 'package:mpyc_raceday/features/app_mode/presentation/mobile/crew_safety_screen.dart';
-import 'package:mpyc_raceday/features/app_mode/presentation/mobile/spectator_screen.dart';
-import 'package:mpyc_raceday/features/app_mode/presentation/mobile/leaderboard_screen.dart';
-import 'package:mpyc_raceday/features/skipper/presentation/mobile/skipper_checkin_screen.dart';
-import 'package:mpyc_raceday/features/skipper/presentation/mobile/skipper_race_screen.dart';
-import 'package:mpyc_raceday/features/skipper/presentation/mobile/skipper_results_screen.dart';
-import 'package:mpyc_raceday/features/skipper/presentation/mobile/skipper_incident_screen.dart';
-import 'package:mpyc_raceday/features/skipper/presentation/mobile/racing_rules_reference_screen.dart';
-import 'package:mpyc_raceday/features/crew/presentation/mobile/crew_profile_screen.dart';
-import 'package:mpyc_raceday/features/crew/presentation/mobile/crew_incident_screen.dart';
-import 'package:mpyc_raceday/features/skipper/presentation/mobile/skipper_profile_screen.dart';
-import 'package:mpyc_raceday/features/demo/presentation/demo_mode_screen.dart';
-import 'package:mpyc_raceday/features/rc_race/presentation/mobile/rc_race_flow_screen.dart';
-import 'package:mpyc_raceday/features/rc_race/presentation/mobile/rc_race_history_screen.dart';
+import 'package:mpyc_raceday/features/weather/presentation/mobile/weather_history_screen.dart';
 import 'package:mpyc_raceday/mobile/mobile_shell.dart';
+import 'package:mpyc_raceday/routing/refresh_listenable.dart';
 
 final GoRouter mobileRouter = GoRouter(
   initialLocation: '/home',
+  refreshListenable: StreamRefreshListenable(
+    FirebaseAuth.instance.authStateChanges(),
+  ),
   redirect: (context, state) {
     final isLoggedIn = FirebaseAuth.instance.currentUser != null;
     final isAuthRoute =
@@ -58,6 +65,19 @@ final GoRouter mobileRouter = GoRouter(
     if (!isLoggedIn && !isAuthRoute) return '/login';
     if (isLoggedIn && state.matchedLocation == '/login') return '/home';
     if (isLoggedIn && state.matchedLocation == '/verify') return '/home';
+
+    // Mode routes are only for members allowed that mode (RC duty,
+    // skipper/crew role; no viewer for competitors while racing).
+    final routeMode = modeForRoute(state.matchedLocation);
+    if (routeMode != null) {
+      final allowed = ProviderScope.containerOf(
+        context,
+        listen: false,
+      ).read(allowedAppModesProvider);
+      if (allowed != null && !allowed.contains(routeMode)) {
+        return homeRouteFor(fallbackAppMode(allowed));
+      }
+    }
     return null;
   },
   routes: [
@@ -268,7 +288,7 @@ final GoRouter mobileRouter = GoRouter(
     ),
     GoRoute(
       path: '/spectator',
-      builder: (context, state) => const SpectatorScreen(),
+      builder: (context, state) => const ViewerGate(child: SpectatorScreen()),
     ),
     GoRoute(
       path: '/leaderboard',
@@ -408,7 +428,9 @@ final GoRouter mobileRouter = GoRouter(
       builder: (context, state) {
         final eventId = state.pathParameters['eventId']!;
         final name = state.uri.queryParameters['name'] ?? 'Race Replay';
-        return RaceReplayViewer(eventId: eventId, eventName: name);
+        return ViewerGate(
+          child: RaceReplayViewer(eventId: eventId, eventName: name),
+        );
       },
     ),
     GoRoute(
@@ -416,10 +438,12 @@ final GoRouter mobileRouter = GoRouter(
       builder: (context, state) {
         final eventId = state.pathParameters['eventId']!;
         final name = state.uri.queryParameters['name'] ?? 'Delayed Live';
-        return RaceReplayViewer(
-          eventId: eventId,
-          eventName: name,
-          delayDuration: const Duration(minutes: 5),
+        return ViewerGate(
+          child: RaceReplayViewer(
+            eventId: eventId,
+            eventName: name,
+            delayDuration: viewerDelay,
+          ),
         );
       },
     ),

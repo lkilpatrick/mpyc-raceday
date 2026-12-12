@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import '../../../../shared/utils/web_utils.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../shared/utils/web_utils.dart';
 import '../../data/models/race_incident.dart';
 import '../../data/services/protest_form_generator.dart';
 import '../incidents_providers.dart';

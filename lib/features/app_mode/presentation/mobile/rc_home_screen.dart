@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -81,7 +83,7 @@ class _RcHomeScreenState extends ConsumerState<RcHomeScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Demo race reset to setup')),
         );
-        _loadTodaysEvent(); // Refresh state
+        unawaited(_loadTodaysEvent()); // Refresh state
       }
     } catch (e) {
       if (mounted) {

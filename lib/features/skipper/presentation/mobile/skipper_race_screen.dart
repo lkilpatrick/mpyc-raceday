@@ -72,7 +72,7 @@ class _SkipperRaceScreenState extends ConsumerState<SkipperRaceScreen> {
   }
 
   Future<void> _startTracking() async {
-    bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
+    final bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
     if (!serviceEnabled) return;
     LocationPermission perm = await Geolocator.checkPermission();
     if (perm == LocationPermission.denied) {
@@ -84,7 +84,7 @@ class _SkipperRaceScreenState extends ConsumerState<SkipperRaceScreen> {
       return;
     }
 
-    WakelockPlus.enable();
+    unawaited(WakelockPlus.enable());
     setState(() => _trackingActive = true);
 
     _positionSub = Geolocator.getPositionStream(
@@ -205,7 +205,7 @@ class _SkipperRaceScreenState extends ConsumerState<SkipperRaceScreen> {
   }
 
   Future<void> _finishRace() async {
-    HapticFeedback.heavyImpact();
+    unawaited(HapticFeedback.heavyImpact());
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -236,11 +236,11 @@ class _SkipperRaceScreenState extends ConsumerState<SkipperRaceScreen> {
     });
 
     // Update check-in status
-    _updateCheckinStatus('finished');
+    unawaited(_updateCheckinStatus('finished'));
   }
 
   Future<void> _withdrawDNF() async {
-    HapticFeedback.mediumImpact();
+    unawaited(HapticFeedback.mediumImpact());
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -269,7 +269,7 @@ class _SkipperRaceScreenState extends ConsumerState<SkipperRaceScreen> {
       _finished = true;
       _finishTime = DateTime.now();
     });
-    _updateCheckinStatus('dnf');
+    unawaited(_updateCheckinStatus('dnf'));
   }
 
   void _stopTracking() {

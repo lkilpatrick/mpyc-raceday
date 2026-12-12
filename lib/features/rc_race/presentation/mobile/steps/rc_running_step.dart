@@ -1,4 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,6 +5,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:mpyc_raceday/core/map_config.dart';
 
 import '../../../data/models/race_session.dart';
+import '../../rc_live_providers.dart';
 import '../../rc_race_providers.dart';
 
 /// Step 4: Race running — live map with checked-in boat positions.
@@ -85,7 +85,7 @@ class _RcRunningStepState extends ConsumerState<RcRunningStep> {
                 child: SizedBox(
                   height: 48,
                   child: FilledButton.icon(
-                    onPressed: () => _moveToScoring(),
+                    onPressed: _moveToScoring,
                     icon: const Icon(Icons.sports_score, size: 18),
                     label: const Text(
                       'Begin Scoring',
@@ -102,151 +102,117 @@ class _RcRunningStepState extends ConsumerState<RcRunningStep> {
   }
 
   Widget _buildLiveMap() {
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('live_positions')
-          .where('eventId', isEqualTo: widget.session.id)
-          .snapshots(),
-      builder: (context, liveSnap) {
-        final markers = <Marker>[];
-        final liveDocs = liveSnap.data?.docs ?? [];
+    final live =
+        ref.watch(rcLivePositionsProvider(widget.session.id)).value ??
+        const <RcBoatPosition>[];
+    final marks = ref.watch(rcMarksProvider).value ?? const <RcMapMark>[];
+    final markers = <Marker>[];
 
-        for (final doc in liveDocs) {
-          final d = doc.data() as Map<String, dynamic>;
-          final lat = (d['lat'] as num?)?.toDouble();
-          final lon = (d['lon'] as num?)?.toDouble();
-          final sail = d['sailNumber'] as String? ?? '';
-          final boat = d['boatName'] as String? ?? '';
-          final speed = (d['speedKnots'] as num?)?.toDouble() ?? 0;
-          final updatedAt = d['updatedAt'] as Timestamp?;
-          final age = updatedAt != null
-              ? DateTime.now().difference(updatedAt.toDate())
-              : const Duration(hours: 1);
-          final isStale = age.inSeconds > 60;
-          final source = d['source'] as String? ?? 'skipper';
-          final color = source == 'rc'
-              ? Colors.red
-              : isStale
-              ? Colors.grey
-              : Colors.blue;
+    for (final p in live) {
+      final lat = p.lat;
+      final lon = p.lon;
+      final sail = p.sailNumber;
+      final boat = p.boatName;
+      final speed = p.speedKts;
+      final updatedAt = p.updatedAt;
+      final age = updatedAt != null
+          ? DateTime.now().difference(updatedAt)
+          : const Duration(hours: 1);
+      final isStale = age.inSeconds > 60;
+      final source = p.source;
+      final color = source == 'rc'
+          ? Colors.red
+          : isStale
+          ? Colors.grey
+          : Colors.blue;
 
-          if (lat != null && lon != null) {
-            markers.add(
-              Marker(
-                point: LatLng(lat, lon),
-                width: 80,
-                height: 44,
-                child: Column(
+      markers.add(
+        Marker(
+          point: LatLng(lat, lon),
+          width: 80,
+          height: 44,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                decoration: BoxDecoration(
+                  color: color,
+                  borderRadius: BorderRadius.circular(8),
+                  boxShadow: [
+                    BoxShadow(
+                      color: color.withValues(alpha: 0.4),
+                      blurRadius: 4,
+                    ),
+                  ],
+                ),
+                child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: color,
-                        borderRadius: BorderRadius.circular(8),
-                        boxShadow: [
-                          BoxShadow(
-                            color: color.withValues(alpha: 0.4),
-                            blurRadius: 4,
-                          ),
-                        ],
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Icons.sailing,
-                            color: Colors.white,
-                            size: 12,
-                          ),
-                          const SizedBox(width: 3),
-                          Flexible(
-                            child: Text(
-                              sail.isNotEmpty ? sail : boat,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Text(
-                      '${speed.toStringAsFixed(1)} kn',
-                      style: TextStyle(
-                        fontSize: 8,
-                        color: isStale ? Colors.grey : Colors.black87,
-                        fontWeight: FontWeight.bold,
+                    const Icon(Icons.sailing, color: Colors.white, size: 12),
+                    const SizedBox(width: 3),
+                    Flexible(
+                      child: Text(
+                        sail.isNotEmpty ? sail : boat,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                        ),
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                   ],
                 ),
               ),
-            );
-          }
-        }
-
-        // Add course marks
-        return StreamBuilder<QuerySnapshot>(
-          stream: FirebaseFirestore.instance.collection('marks').snapshots(),
-          builder: (context, markSnap) {
-            final markDocs = markSnap.data?.docs ?? [];
-            for (final doc in markDocs) {
-              final md = doc.data() as Map<String, dynamic>;
-              final lat = (md['lat'] as num?)?.toDouble();
-              final lon = (md['lon'] as num?)?.toDouble();
-              final name = md['name'] as String? ?? doc.id;
-              if (lat != null && lon != null) {
-                markers.add(
-                  Marker(
-                    point: LatLng(lat, lon),
-                    width: 40,
-                    height: 40,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.location_on,
-                          color: Colors.orange,
-                          size: 20,
-                        ),
-                        Text(
-                          name,
-                          style: const TextStyle(
-                            fontSize: 8,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              }
-            }
-
-            return FlutterMap(
-              mapController: _mapController,
-              options: MapOptions(
-                initialCenter: _mpycCenter,
-                initialZoom: 13.5,
-              ),
-              children: [
-                TileLayer(
-                  urlTemplate:
-                      MapConfig.cartoTileUrl,
+              Text(
+                '${speed.toStringAsFixed(1)} kn',
+                style: TextStyle(
+                  fontSize: 8,
+                  color: isStale ? Colors.grey : Colors.black87,
+                  fontWeight: FontWeight.bold,
                 ),
-                if (markers.isNotEmpty) MarkerLayer(markers: markers),
-              ],
-            );
-          },
-        );
-      },
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    // Add course marks
+    for (final m in marks) {
+      final lat = m.lat;
+      final lon = m.lon;
+      final name = m.name;
+      markers.add(
+        Marker(
+          point: LatLng(lat, lon),
+          width: 40,
+          height: 40,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.location_on, color: Colors.orange, size: 20),
+              Text(
+                name,
+                style: const TextStyle(
+                  fontSize: 8,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return FlutterMap(
+      mapController: _mapController,
+      options: MapOptions(initialCenter: _mpycCenter, initialZoom: 13.5),
+      children: [
+        TileLayer(urlTemplate: MapConfig.cartoTileUrl),
+        if (markers.isNotEmpty) MarkerLayer(markers: markers),
+      ],
     );
   }
 
@@ -334,20 +300,17 @@ class _RaceClock extends StatelessWidget {
   }
 }
 
-class _BoatCountBadge extends StatelessWidget {
+class _BoatCountBadge extends ConsumerWidget {
   const _BoatCountBadge({required this.eventId});
 
   final String eventId;
 
   @override
-  Widget build(BuildContext context) {
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('live_positions')
-          .where('eventId', isEqualTo: eventId)
-          .snapshots(),
-      builder: (context, snap) {
-        final count = snap.data?.docs.length ?? 0;
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Builder(
+      builder: (context) {
+        final count =
+            ref.watch(rcLivePositionsProvider(eventId)).value?.length ?? 0;
         return Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(

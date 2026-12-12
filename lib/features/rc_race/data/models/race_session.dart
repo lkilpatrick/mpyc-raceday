@@ -14,50 +14,50 @@ enum RaceSessionStatus {
   abandoned;
 
   String get label => switch (this) {
-        setup => 'Setup',
-        checkinOpen => 'Check-In Open',
-        startPending => 'Start Pending',
-        running => 'Racing',
-        scoring => 'Scoring',
-        review => 'Review',
-        finalized => 'Finalized',
-        abandoned => 'Abandoned',
-      };
+    setup => 'Setup',
+    checkinOpen => 'Check-In Open',
+    startPending => 'Start Pending',
+    running => 'Racing',
+    scoring => 'Scoring',
+    review => 'Review',
+    finalized => 'Finalized',
+    abandoned => 'Abandoned',
+  };
 
   String get firestoreValue => switch (this) {
-        setup => 'setup',
-        checkinOpen => 'checkin_open',
-        startPending => 'start_pending',
-        running => 'running',
-        scoring => 'scoring',
-        review => 'review',
-        finalized => 'finalized',
-        abandoned => 'abandoned',
-      };
+    setup => 'setup',
+    checkinOpen => 'checkin_open',
+    startPending => 'start_pending',
+    running => 'running',
+    scoring => 'scoring',
+    review => 'review',
+    finalized => 'finalized',
+    abandoned => 'abandoned',
+  };
 
   static RaceSessionStatus fromString(String s) => switch (s) {
-        'setup' => setup,
-        'checkin_open' => checkinOpen,
-        'start_pending' => startPending,
-        'running' => running,
-        'scoring' => scoring,
-        'review' => review,
-        'finalized' => finalized,
-        'abandoned' => abandoned,
-        _ => setup,
-      };
+    'setup' => setup,
+    'checkin_open' => checkinOpen,
+    'start_pending' => startPending,
+    'running' => running,
+    'scoring' => scoring,
+    'review' => review,
+    'finalized' => finalized,
+    'abandoned' => abandoned,
+    _ => setup,
+  };
 
   /// Which step index (0-based) this status maps to in the stepper.
   int get stepIndex => switch (this) {
-        setup => 0,
-        checkinOpen => 1,
-        startPending => 2,
-        running => 3,
-        scoring => 4,
-        review => 5,
-        finalized => 5,
-        abandoned => 4,
-      };
+    setup => 0,
+    checkinOpen => 1,
+    startPending => 2,
+    running => 3,
+    scoring => 4,
+    review => 5,
+    finalized => 5,
+    abandoned => 4,
+  };
 
   bool get isTerminal => this == finalized || this == abandoned;
 }
@@ -70,11 +70,11 @@ enum BoatRaceStatus {
   dnf;
 
   String get label => switch (this) {
-        notCheckedIn => 'Not Checked In',
-        checkedIn => 'Checked In',
-        finished => 'Finished',
-        dnf => 'DNF',
-      };
+    notCheckedIn => 'Not Checked In',
+    checkedIn => 'Checked In',
+    finished => 'Finished',
+    dnf => 'DNF',
+  };
 }
 
 /// Lightweight model wrapping a race_events document for the RC flow.
@@ -121,6 +121,7 @@ class RaceSession {
   final String? notes;
   final bool isDemo;
   final bool checkinsClosed;
+
   /// Per-fleet course assignments: { 'PHRF A': { 'courseId': ..., 'courseName': ..., 'courseNumber': ... }, ... }
   final Map<String, Map<String, String>> fleetCourses;
 

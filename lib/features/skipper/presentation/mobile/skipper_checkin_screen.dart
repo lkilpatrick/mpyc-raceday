@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -515,7 +517,7 @@ class _SkipperCheckinScreenState extends ConsumerState<SkipperCheckinScreen> {
       });
 
       // 4b. Audit log — mobile check-in
-      AuditService().log(
+      unawaited(AuditService().log(
         action: 'skipper_checkin',
         entityType: 'boat_checkin',
         entityId: checkinRef.id,
@@ -527,7 +529,7 @@ class _SkipperCheckinScreenState extends ConsumerState<SkipperCheckinScreen> {
           'boatName': boatName,
           'skipperName': member?.displayName ?? '',
         },
-      );
+      ));
 
       // 5. Write initial live position
       try {
@@ -557,7 +559,7 @@ class _SkipperCheckinScreenState extends ConsumerState<SkipperCheckinScreen> {
         // Non-fatal — position will be written once race mode starts
       }
 
-      HapticFeedback.heavyImpact();
+      unawaited(HapticFeedback.heavyImpact());
       setState(() {
         _done = true;
         _checking = false;
@@ -571,7 +573,7 @@ class _SkipperCheckinScreenState extends ConsumerState<SkipperCheckinScreen> {
   }
 
   Future<bool> _ensureLocationPermission() async {
-    bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
+    final bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
     if (!serviceEnabled) return false;
 
     LocationPermission perm = await Geolocator.checkPermission();
