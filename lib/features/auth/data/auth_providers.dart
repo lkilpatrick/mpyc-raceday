@@ -1,13 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:mpyc_raceday/core/app_config.dart';
 import 'package:mpyc_raceday/core/backend_providers.dart' as backend;
-import 'package:mpyc_raceday/features/auth/data/auth_repository_impl.dart';
 import 'package:mpyc_raceday/features/auth/data/models/member.dart';
 import 'package:mpyc_raceday/features/auth/data/supabase_auth_repository.dart';
 import 'package:mpyc_raceday/features/auth/domain/auth_repository.dart';
 
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
-  if (!AppConfig.useSupabase) return AuthRepositoryImpl();
   return ClubAuthRepository(
     ref.watch(backend.supabaseClientProvider),
     ref.watch(backend.authServiceProvider),
@@ -24,15 +21,9 @@ final currentUserProvider = StreamProvider<Member?>(retry: (_, _) => null, (
   ref,
 ) {
   final repo = ref.watch(authRepositoryProvider);
-  if (AppConfig.useSupabase) {
-    final user = ref.watch(backend.authUserProvider);
-    if (user.value == null) return Stream.value(null);
-    return repo
-        .getCurrentUser()
-        .timeout(const Duration(seconds: 15))
-        .asStream();
-  }
-  return repo.streamCurrentUser();
+  final user = ref.watch(backend.authUserProvider);
+  if (user.value == null) return Stream.value(null);
+  return repo.getCurrentUser().timeout(const Duration(seconds: 15)).asStream();
 });
 
 final isAuthenticatedProvider = Provider<bool>((ref) {

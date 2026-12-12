@@ -1,15 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/app_config.dart';
 import '../../../core/backend_providers.dart';
 import '../data/models/timing_models.dart';
-import '../data/timing_repository_impl.dart';
 import '../data/timing_repository_supabase.dart';
 import '../domain/signal_controller.dart';
 import '../domain/timing_repository.dart';
 
 final timingRepositoryProvider = Provider<TimingRepository>((ref) {
-  if (!AppConfig.useSupabase) return TimingRepositoryImpl();
   final club = ref.watch(currentClubProvider).value;
   if (club == null) throw StateError('Sign in to a club to use timing');
   return DomainTimingRepository(
