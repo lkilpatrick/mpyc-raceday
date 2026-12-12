@@ -2,10 +2,47 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'models/race_session.dart';
 
-/// Repository for RC race session operations.
-/// Operates on the existing `race_events` collection, adding RC-flow fields.
-class RcRaceRepository {
-  RcRaceRepository({FirebaseFirestore? firestore})
+/// RC race session operations. Implemented on Firestore (below) and on the
+/// backend-neutral domain repositories (`DomainRcRaceRepository`, Supabase).
+abstract class RcRaceRepository {
+  Stream<RaceSession?> watchTodaysSession();
+  Stream<RaceSession?> watchSession(String eventId);
+  Future<void> updateStatus(String eventId, RaceSessionStatus status);
+  Future<void> setCourse(
+    String eventId, {
+    required String courseId,
+    required String courseName,
+    required String courseNumber,
+  });
+
+  /// Per-fleet courses, keyed by fleet name, each with courseId, courseName
+  /// and courseNumber. The first one also becomes the session's course.
+  Future<void> setFleetCourses(
+    String eventId,
+    Map<String, Map<String, String>> fleetCourses,
+  );
+  Future<void> setVhfChannel(String eventId, String channel);
+  Future<void> recordStart(
+    String eventId, {
+    required String raceStartId,
+    required DateTime startTime,
+    required String method,
+  });
+  Future<void> moveToScoring(String eventId);
+  Future<void> moveToReview(String eventId);
+  Future<void> abandonRace(String eventId, String reason);
+  Future<void> unAbandonRace(
+    String eventId, {
+    RaceSessionStatus restoreTo = RaceSessionStatus.scoring,
+  });
+  Future<void> resetRace(String eventId);
+  Future<void> finalizeResults(String eventId, {String? notes});
+  Future<List<RaceSession>> getFinalizedSessions();
+}
+
+/// Firestore implementation on the `race_events` collection.
+class FirestoreRcRaceRepository implements RcRaceRepository {
+  FirestoreRcRaceRepository({FirebaseFirestore? firestore})
     : _fs = firestore ?? FirebaseFirestore.instance;
 
   final FirebaseFirestore _fs;
@@ -14,6 +51,7 @@ class RcRaceRepository {
       _fs.collection('race_events');
 
   /// Watch today's race event as a RaceSession.
+  @override
   Stream<RaceSession?> watchTodaysSession() {
     final now = DateTime.now();
     final todayStart = DateTime(now.year, now.month, now.day);
@@ -32,6 +70,7 @@ class RcRaceRepository {
   }
 
   /// Watch a specific session by ID.
+  @override
   Stream<RaceSession?> watchSession(String eventId) {
     return _events.doc(eventId).snapshots().map((snap) {
       if (!snap.exists || snap.data() == null) return null;
@@ -40,11 +79,13 @@ class RcRaceRepository {
   }
 
   /// Transition the session status.
+  @override
   Future<void> updateStatus(String eventId, RaceSessionStatus status) async {
     await _events.doc(eventId).update({'status': status.firestoreValue});
   }
 
   /// Set the course on the session.
+  @override
   Future<void> setCourse(
     String eventId, {
     required String courseId,
@@ -58,7 +99,27 @@ class RcRaceRepository {
     });
   }
 
+  @override
+  Future<void> setFleetCourses(
+    String eventId,
+    Map<String, Map<String, String>> fleetCourses,
+  ) async {
+    final first = fleetCourses.values.firstOrNull;
+    await _events.doc(eventId).update({
+      'fleetCourses': fleetCourses,
+      if (first != null) 'courseId': first['courseId'],
+      if (first != null) 'courseName': first['courseName'],
+      if (first != null) 'courseNumber': first['courseNumber'],
+    });
+  }
+
+  @override
+  Future<void> setVhfChannel(String eventId, String channel) async {
+    await _events.doc(eventId).update({'vhfChannel': channel});
+  }
+
   /// Record the race start.
+  @override
   Future<void> recordStart(
     String eventId, {
     required String raceStartId,
@@ -74,6 +135,7 @@ class RcRaceRepository {
   }
 
   /// Transition to scoring.
+  @override
   Future<void> moveToScoring(String eventId) async {
     await _events.doc(eventId).update({
       'status': RaceSessionStatus.scoring.firestoreValue,
@@ -81,6 +143,7 @@ class RcRaceRepository {
   }
 
   /// Transition to review.
+  @override
   Future<void> moveToReview(String eventId) async {
     await _events.doc(eventId).update({
       'status': RaceSessionStatus.review.firestoreValue,
@@ -88,6 +151,7 @@ class RcRaceRepository {
   }
 
   /// Abandon the race.
+  @override
   Future<void> abandonRace(String eventId, String reason) async {
     await _events.doc(eventId).update({
       'status': RaceSessionStatus.abandoned.firestoreValue,
@@ -97,6 +161,7 @@ class RcRaceRepository {
   }
 
   /// Undo an abandon — restore to the given status (default: scoring).
+  @override
   Future<void> unAbandonRace(
     String eventId, {
     RaceSessionStatus restoreTo = RaceSessionStatus.scoring,
@@ -110,6 +175,7 @@ class RcRaceRepository {
 
   /// Reset a race back to setup — clears all race-run data so the event
   /// can be re-run (e.g. after an improper abandon or rescheduling).
+  @override
   Future<void> resetRace(String eventId) async {
     await _events.doc(eventId).update({
       'status': RaceSessionStatus.setup.firestoreValue,
@@ -124,6 +190,7 @@ class RcRaceRepository {
   }
 
   /// Finalize results and mark clubspot-ready.
+  @override
   Future<void> finalizeResults(String eventId, {String? notes}) async {
     await _events.doc(eventId).update({
       'status': RaceSessionStatus.finalized.firestoreValue,
@@ -136,6 +203,7 @@ class RcRaceRepository {
 
   /// Get all finalized sessions (for history view).
   /// Avoids composite index by sorting client-side.
+  @override
   Future<List<RaceSession>> getFinalizedSessions() async {
     final snap = await _events
         .where('status', whereIn: ['finalized', 'abandoned'])

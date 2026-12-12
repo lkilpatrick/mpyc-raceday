@@ -27,7 +27,28 @@ abstract interface class RaceEventRepository {
     bool? checkinsClosed,
     String? abandonedReason,
     bool? clubspotReady,
+    String? vhfChannel,
   });
+
+  /// RC starts the race: status running, with the start record and method.
+  Future<void> recordStart(
+    String eventId, {
+    required String raceStartId,
+    required DateTime startedAt,
+    required String method,
+  });
+
+  /// Results final and ready for Clubspot.
+  Future<void> finalizeSession(String eventId, {String? notes});
+
+  /// Undo an abandon, back to [restoreTo] (scoring by default).
+  Future<void> unAbandonSession(
+    String eventId, {
+    RaceSessionStatus restoreTo = RaceSessionStatus.scoring,
+  });
+
+  /// Back to setup, clearing everything the race run recorded.
+  Future<void> resetSession(String eventId);
 
   // RC duty roster
   Stream<List<CrewSlot>> watchCrewSlots(String eventId);

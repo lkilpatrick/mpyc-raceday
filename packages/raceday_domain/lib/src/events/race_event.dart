@@ -88,6 +88,7 @@ class RaceEvent {
     this.raceNumber = 1,
     this.fleetClass,
     this.startedAt,
+    this.raceStartId,
     this.startMethod,
     this.checkinsClosed = false,
     this.abandonedAt,
@@ -130,6 +131,9 @@ class RaceEvent {
   final int raceNumber;
   final String? fleetClass;
   final DateTime? startedAt;
+
+  /// The race_starts row the running race uses (set when the RC starts it).
+  final String? raceStartId;
   final String? startMethod;
   final bool checkinsClosed;
   final DateTime? abandonedAt;
@@ -163,6 +167,7 @@ class RaceEvent {
     int? raceNumber,
     String? fleetClass,
     DateTime? startedAt,
+    String? raceStartId,
     String? startMethod,
     bool? checkinsClosed,
     DateTime? abandonedAt,
@@ -197,6 +202,7 @@ class RaceEvent {
     raceNumber: raceNumber ?? this.raceNumber,
     fleetClass: fleetClass ?? this.fleetClass,
     startedAt: startedAt ?? this.startedAt,
+    raceStartId: raceStartId ?? this.raceStartId,
     startMethod: startMethod ?? this.startMethod,
     checkinsClosed: checkinsClosed ?? this.checkinsClosed,
     abandonedAt: abandonedAt ?? this.abandonedAt,

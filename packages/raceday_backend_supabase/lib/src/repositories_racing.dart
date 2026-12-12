@@ -78,6 +78,7 @@ class SupabaseRaceEventRepository extends SupabaseRepo
     bool? checkinsClosed,
     String? abandonedReason,
     bool? clubspotReady,
+    String? vhfChannel,
   }) async {
     final now = iso(_now());
     final row = <String, dynamic>{
@@ -92,10 +93,58 @@ class SupabaseRaceEventRepository extends SupabaseRepo
       'checkins_closed': ?checkinsClosed,
       'abandoned_reason': ?abandonedReason,
       'clubspot_ready': ?clubspotReady,
+      'vhf_channel': ?vhfChannel,
     };
     if (row.isEmpty) return;
     await db.from('race_events').update(row).eq('id', eventId);
   }
+
+  Future<void> _patch(String eventId, Row row) =>
+      db.from('race_events').update(row).eq('id', eventId);
+
+  @override
+  Future<void> recordStart(
+    String eventId, {
+    required String raceStartId,
+    required DateTime startedAt,
+    required String method,
+  }) => _patch(eventId, {
+    'session_status': RaceSessionStatus.running.wire,
+    'race_start_id': raceStartId,
+    'started_at': iso(startedAt),
+    'start_method': method,
+  });
+
+  @override
+  Future<void> finalizeSession(String eventId, {String? notes}) =>
+      _patch(eventId, {
+        'session_status': RaceSessionStatus.finalized.wire,
+        'finalized_at': iso(_now()),
+        'clubspot_ready': true,
+        'notes': ?notes,
+      });
+
+  @override
+  Future<void> unAbandonSession(
+    String eventId, {
+    RaceSessionStatus restoreTo = RaceSessionStatus.scoring,
+  }) => _patch(eventId, {
+    'session_status': restoreTo.wire,
+    'abandoned_at': null,
+    'abandoned_reason': null,
+  });
+
+  @override
+  Future<void> resetSession(String eventId) => _patch(eventId, {
+    'session_status': RaceSessionStatus.setup.wire,
+    'started_at': null,
+    'race_start_id': null,
+    'start_method': null,
+    'abandoned_at': null,
+    'abandoned_reason': null,
+    'finalized_at': null,
+    'clubspot_ready': false,
+  });
 
   @override
   Stream<List<CrewSlot>> watchCrewSlots(String eventId) => streamWhere(
