@@ -1,5 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mpyc_raceday/core/app_config.dart';
+import 'package:mpyc_raceday/core/backend_providers.dart' as backend;
 import 'package:mpyc_raceday/core/clock.dart';
 import 'package:mpyc_raceday/features/app_mode/data/app_mode.dart';
 import 'package:mpyc_raceday/features/auth/data/auth_providers.dart';
@@ -86,8 +88,21 @@ class RaceDayStatus {
 
 /// Today's race events, with the one racing first. Empty when there's no
 /// race today.
-// TODO(supabase): move behind a RaceEventRepository when it's rewired.
+
 final todaysRacesProvider = StreamProvider<List<RaceDayStatus>>((ref) {
+  if (AppConfig.useSupabase) {
+    final club = ref.watch(backend.currentClubProvider).value;
+    if (club == null) return Stream.value(const []);
+    return ref
+        .watch(backend.raceEventRepositoryProvider)
+        .watchTodaysEvents(club.id)
+        .map(
+          (events) => [
+            for (final e in events)
+              RaceDayStatus(eventId: e.id, status: e.sessionStatus.wire),
+          ]..sort((a, b) => (b.isRacing ? 1 : 0) - (a.isRacing ? 1 : 0)),
+        );
+  }
   final now = ref.watch(clockProvider)();
   final start = DateTime(now.year, now.month, now.day);
   final end = start.add(const Duration(days: 1));
@@ -115,10 +130,34 @@ final raceInProgressProvider = Provider<bool>((ref) {
   return races.any((r) => r.isRacing);
 });
 
+final dutyEventIdsProvider = StreamProvider.autoDispose<Set<String>>((ref) {
+  final club = ref.watch(backend.currentClubProvider).value;
+  if (club == null) return Stream.value(const {});
+  return ref
+      .watch(backend.raceEventRepositoryProvider)
+      .watchMySlots(club.id)
+      .map(
+        (slots) => {
+          for (final slot in slots)
+            if (slot.status.name != 'declined') slot.eventId,
+        },
+      );
+});
+
 /// Modes the signed-in member may use, or null while roles or duty
 /// assignments are still loading.
 final allowedAppModesProvider = Provider<Set<AppMode>?>((ref) {
   final member = ref.watch(currentUserProvider);
+  if (AppConfig.useSupabase) {
+    final ids = ref.watch(dutyEventIdsProvider).value ?? const <String>{};
+    final races =
+        ref.watch(todaysRacesProvider).value ?? const <RaceDayStatus>[];
+    return allowedAppModes(
+      roles: member.value?.roles ?? const [],
+      onRcDutyToday: races.any((r) => ids.contains(r.eventId)),
+      raceInProgress: races.any((r) => r.isRacing),
+    );
+  }
   final assignments = ref.watch(myAssignmentsProvider);
   if (!member.hasValue && !member.hasError) return null;
   if (!assignments.hasValue && !assignments.hasError) return null;

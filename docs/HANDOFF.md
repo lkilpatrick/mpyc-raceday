@@ -1,32 +1,20 @@
 # RaceDay handoff · 2026-12-12
 
-**Codex | Razer PC | `integration/raceday` | 2026-12-12 13:30 PST**
+**Codex | Razer PC | `integration/raceday` | 2026-12-12 13:33 PST**
 
-- WIP deployment. Supabase signup and role migration applied to the existing
-  project. Confirmation and reset URLs point to the MPYC Worker. Verified
-  first admin claim pending, address stored privately in the database.
-- Anonymous and pending accounts have no club membership. SQL signup tests,
-  31 access tests and 10 viewer tests passed with rolled-back fixtures.
-- Supabase login on web and mobile is the default. Flutter tests passed (343).
-  Recheck web recovery changes and deploy the new Worker bundle.
-  Firebase-backed data screens still need migration. Firebase logins are
-  available only in an explicit legacy MPYC build.
-- Keep the original checkout's firebase.json changes. Do not merge main.
-- Earlier deployment baseline follows.
+- [MPYC Worker](https://mpyc-raceday-trial.luke-5a1.workers.dev) version
+  2da7afb8-250e-4cd5-a809-ad3bbca7ca1b deployed. Verified public JS hash and
+  Supabase health. Default auth now uses verified signup and role approval.
+  One-time owner email configured privately on the MPYC project. No passwords
+  transferred. Check first login and recovery with owner. Browser host unavailable.
+- Supabase signup tests, 31 RLS and 10 viewer checks passed. Flutter analysis
+  clean, 343 tests passed, Android debug and release web built. Worker weather
+  tests and config validation passed. iOS and a second club deployment untested.
+- Next migrate Firestore dashboard queries and legacy Firebase identity reads.
+  Legacy data access can fail under Supabase sessions. Additional club builds
+  currently expose account management only. See cloudflare/README.md.
+- Preserve the original Razer checkout's firebase.json changes. No main merge.
 
-- Deployed [RaceDay](https://mpyc-raceday-trial.luke-5a1.workers.dev)
-  on the existing trial Worker, version `cab59c51-9ce8-40c1-ac22-fde76f305014`.
-  Root, JS, health, Supabase Auth probe and weather returned HTTP 200.
-  Browser automation was unavailable. Login and authenticated flows remain untested.
-- Linked Supabase project `gcwmbckpxspesswvxmeh` had MPYC and 57 courses,
-  with no users or memberships. Applied only the missing split-write migration,
-  sequenced after viewer mode. Rollback tests reported 31 RLS and 10 viewer passes.
-- Web compiled with BACKEND=supabase for migrated features. Web sign-in
-  and much of the app still depend on Firebase. No DNS or main changes.
-- RC home and timing now share today's session, and the map watches the event.
-  Flutter analysis clean, 338 default app tests, 3 Supabase-mode widget
-  tests and 2 Worker weather tests passed. Android was last built at the
-  previous integration baseline. Rebuild after the RC changes.
 ## Resume from either machine
 
 Fetch origin and inspect `origin/integration/raceday` before resuming.

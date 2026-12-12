@@ -13,6 +13,7 @@ class WebScaffold extends StatelessWidget {
     this.userName,
     this.userInitials,
     this.onSignOut,
+    this.onAccounts,
   });
 
   /// Header text, e.g. the club's app title.
@@ -27,6 +28,7 @@ class WebScaffold extends StatelessWidget {
   final String? userName;
   final String? userInitials;
   final VoidCallback? onSignOut;
+  final VoidCallback? onAccounts;
 
   @override
   Widget build(BuildContext context) {
@@ -64,6 +66,7 @@ class WebScaffold extends StatelessWidget {
           ],
         ),
         actions: [
+          if(onAccounts!=null)IconButton(onPressed:onAccounts,icon:const Icon(Icons.manage_accounts_outlined),tooltip:'Club access'),
           IconButton(
             onPressed: () {},
             icon: const Icon(Icons.notifications_none),

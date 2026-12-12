@@ -53,7 +53,7 @@ export default {
       case "/api/health":
         return json({
           ok: true,
-          worker: "mpyc-raceday-trial",
+          worker: env.WORKER_NAME ?? "mpyc-raceday-trial",
           colo: request.cf?.colo ?? null,
           supabaseUrl: env.SUPABASE_URL,
           time: new Date().toISOString(),
@@ -77,6 +77,7 @@ export default {
         });
       }
       case "/api/weather":
+        if (env.CLUB_SLUG && env.CLUB_SLUG !== "mpyc") return json({ stations: [] });
         return weather(request, ctx);
       default:
         return json({ error: "Not found" }, { status: 404 });

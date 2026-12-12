@@ -18,10 +18,11 @@ The five PRs listed in [HANDOFF](HANDOFF.md) are combined on
 `integration/raceday`. The Razer worktree is `C:/developer/mpyc-raceday-integration`.
 The main checkout still has local Firebase Hosting cache changes.
 The native project IDs match the Flutter Firebase options for Android and iOS.
-The default local build uses Firebase. Cloudflare builds enable Supabase for
-migrated repositories including RC session selection and live maps. The web
-router and admin login still depend on Firebase Auth.
-Verify event selection and identity across both backends before any cutover.
+Supabase Auth is the default on web and mobile. One Worker and one Supabase
+project serve each club. The root access gate waits for a verified session
+and approved club roles. An explicit BACKEND=firebase build is available for
+legacy MPYC testing. Legacy screens still require Firestore permissions that
+a Supabase login alone cannot provide. See [club deployment](../cloudflare/README.md).
 
 ## Where to look
 

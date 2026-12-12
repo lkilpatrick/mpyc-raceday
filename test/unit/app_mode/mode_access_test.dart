@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mpyc_raceday/core/app_config.dart';
 import 'package:mpyc_raceday/core/clock.dart';
 import 'package:mpyc_raceday/features/app_mode/application/mode_access.dart';
 import 'package:mpyc_raceday/features/app_mode/data/app_mode.dart';
@@ -42,20 +43,27 @@ Member _member(List<MemberRole> roles) => Member(
 void main() {
   group('hasRcDutyOn', () {
     test('counts a pending or confirmed duty today', () {
-      expect(hasRcDutyOn([_duty(_today, ConfirmationStatus.pending)], _today),
-          isTrue);
       expect(
-          hasRcDutyOn([_duty(_today, ConfirmationStatus.confirmed)], _today),
-          isTrue);
+        hasRcDutyOn([_duty(_today, ConfirmationStatus.pending)], _today),
+        isTrue,
+      );
+      expect(
+        hasRcDutyOn([_duty(_today, ConfirmationStatus.confirmed)], _today),
+        isTrue,
+      );
     });
 
     test('ignores declined duty and other days', () {
-      expect(hasRcDutyOn([_duty(_today, ConfirmationStatus.declined)], _today),
-          isFalse);
+      expect(
+        hasRcDutyOn([_duty(_today, ConfirmationStatus.declined)], _today),
+        isFalse,
+      );
       expect(
         hasRcDutyOn([
-          _duty(_today.add(const Duration(days: 1)),
-              ConfirmationStatus.confirmed),
+          _duty(
+            _today.add(const Duration(days: 1)),
+            ConfirmationStatus.confirmed,
+          ),
         ], _today),
         isFalse,
       );
@@ -64,25 +72,34 @@ void main() {
 
   group('allowedAppModes', () {
     test('a member with no roles or duty only gets the race viewer', () {
-      expect(allowedAppModes(roles: const [], onRcDutyToday: false),
-          {AppMode.onshore});
+      expect(allowedAppModes(roles: const [], onRcDutyToday: false), {
+        AppMode.onshore,
+      });
     });
 
     test('RC duty today unlocks race committee mode', () {
-      expect(allowedAppModes(roles: const [], onRcDutyToday: true),
-          {AppMode.raceCommittee, AppMode.onshore});
+      expect(allowedAppModes(roles: const [], onRcDutyToday: true), {
+        AppMode.raceCommittee,
+        AppMode.onshore,
+      });
     });
 
     test('RC chair always gets race committee mode', () {
       expect(
-        allowedAppModes(roles: const [MemberRole.rcChair], onRcDutyToday: false),
+        allowedAppModes(
+          roles: const [MemberRole.rcChair],
+          onRcDutyToday: false,
+        ),
         contains(AppMode.raceCommittee),
       );
     });
 
     test('skipper and crew roles unlock their modes, not RC', () {
       expect(
-        allowedAppModes(roles: const [MemberRole.skipper], onRcDutyToday: false),
+        allowedAppModes(
+          roles: const [MemberRole.skipper],
+          onRcDutyToday: false,
+        ),
         {AppMode.skipper, AppMode.onshore},
       );
       expect(
@@ -146,13 +163,17 @@ void main() {
 
   group('resolveAppMode', () {
     test('keeps an allowed saved mode', () {
-      expect(resolveAppMode(AppMode.skipper, {AppMode.skipper, AppMode.onshore}),
-          AppMode.skipper);
+      expect(
+        resolveAppMode(AppMode.skipper, {AppMode.skipper, AppMode.onshore}),
+        AppMode.skipper,
+      );
     });
 
     test('falls back to the race viewer', () {
-      expect(resolveAppMode(AppMode.raceCommittee, {AppMode.onshore}),
-          AppMode.onshore);
+      expect(
+        resolveAppMode(AppMode.raceCommittee, {AppMode.onshore}),
+        AppMode.onshore,
+      );
     });
 
     test('falls back to the racing mode when the viewer is off', () {
@@ -160,8 +181,10 @@ void main() {
     });
 
     test('keeps the saved mode while access is loading', () {
-      expect(resolveAppMode(AppMode.raceCommittee, null),
-          AppMode.raceCommittee);
+      expect(
+        resolveAppMode(AppMode.raceCommittee, null),
+        AppMode.raceCommittee,
+      );
     });
   });
 
@@ -193,7 +216,15 @@ void main() {
       final c = ProviderContainer(
         overrides: [
           clockProvider.overrideWithValue(() => _today),
-          currentUserProvider.overrideWith((ref) => Stream.value(_member(roles))),
+          currentUserProvider.overrideWith(
+            (ref) => Stream.value(_member(roles)),
+          ),
+          dutyEventIdsProvider.overrideWith(
+            (ref) => Stream.value({
+              for (final duty in duties)
+                if (duty.status != ConfirmationStatus.declined) duty.event.id,
+            }),
+          ),
           myAssignmentsProvider.overrideWith((ref) => Stream.value(duties)),
           todaysRacesProvider.overrideWith((ref) => Stream.value(races)),
         ],
@@ -205,7 +236,11 @@ void main() {
     Future<void> settle(ProviderContainer c) async {
       c.listen(allowedAppModesProvider, (_, _) {});
       await c.read(currentUserProvider.future);
-      await c.read(myAssignmentsProvider.future);
+      if (AppConfig.useSupabase) {
+        await c.read(dutyEventIdsProvider.future);
+      } else {
+        await c.read(myAssignmentsProvider.future);
+      }
       await c.read(todaysRacesProvider.future);
     }
 
@@ -213,6 +248,7 @@ void main() {
       final c = container(
         roles: const [],
         duties: [_duty(_today, ConfirmationStatus.confirmed)],
+        races: const [RaceDayStatus(eventId: 'e1', status: 'setup')],
       );
       await settle(c);
       expect(c.read(allowedAppModesProvider), contains(AppMode.raceCommittee));

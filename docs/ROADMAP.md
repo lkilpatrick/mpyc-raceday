@@ -27,7 +27,9 @@ This is a proposed sequence. Open PRs represent work in progress.
 
 - [x] Deploy the trial Worker and verify web assets, Supabase Auth connectivity
       and weather. Apply the missing policy migration and run both SQL suites.
-- [ ] Replace Firebase login and validate club membership end to end.
+- [x] Switch default login to Supabase, require approval and verify database permissions.
+- [ ] Verify confirmation email, recovery and device login end to end. Migrate
+      remaining Firestore screens before enabling them for other clubs.
 
 - [ ] Test Worker routes, weather cache, SPA deep links, map keys,
       authentication redirects and web updates in a preview environment.

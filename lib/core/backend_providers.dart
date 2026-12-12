@@ -15,7 +15,10 @@ final supabaseClientProvider = Provider<SupabaseClient>(
 );
 
 final authServiceProvider = Provider<AuthService>(
-  (ref) => SupabaseAuthService(ref.watch(supabaseClientProvider)),
+  (ref) => SupabaseAuthService(
+    ref.watch(supabaseClientProvider),
+    emailRedirectTo: AppConfig.siteUrl,
+  ),
 );
 
 /// Signed-in user, or null when signed out.

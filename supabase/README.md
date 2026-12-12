@@ -49,12 +49,11 @@ python3 scripts/supabase/generate_course_seed.py
 psql "$SUPABASE_DB_URL" -f supabase/seed/mpyc_courses.sql
 psql "$SUPABASE_DB_URL" -f supabase/tests/rls_test.sql   # expect: RLS TESTS: N passed, 0 failed
 
-# Make yourself web admin of MPYC after signing up (run as the DB owner)
-insert into public.club_memberships (club_id, user_id, roles)
-select c.id, u.id, '{web_admin}' from public.clubs c, auth.users u
-where c.slug = 'mpyc' and u.email = '<your email>'
-on conflict (club_id, user_id) do update set roles = excluded.roles;
 ```
+
+For initial administrator setup use the [club deployment guide](../cloudflare/README.md).
+The designated verified account claims its role once. Other accounts require
+approval under Club access.
 
 New schema changes: add a migration file here, apply it (Supabase CLI
 `supabase db push`, or the MCP connector), then rename the file to the
@@ -69,9 +68,9 @@ version the project records.
 | Everyone else in the club (race viewer, no roles needed) | `delayed_positions(event)`: each boat's latest point at least the viewer delay old | None (own profile and push token only) |
 
 Outside that window every member sees full tracks. The delay is per club:
-`club_settings` key `viewing` = `{"delay_seconds": 300, "open_join": true}`.
-Anyone signed in can join a club as a viewer with `join_club_as_viewer(slug)`
-unless `open_join` is false. Tests: `supabase/tests/viewer_mode_test.sql`.
+`club_settings` key `viewing` = `{"delay_seconds": 300, "open_join": false}`.
+Self-enrollment as a viewer is disabled by the signup migration.
+Run supabase/tests/signup_test.sql and supabase/tests/viewer_mode_test.sql.
 
 The Broadcast channel is private. Turn off "Allow public access" in the
 project's Realtime settings so nobody can open a public channel with the
