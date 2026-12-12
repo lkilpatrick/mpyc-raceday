@@ -24,7 +24,7 @@ val keystoreProperties = Properties().apply {
 }
 
 android {
-    namespace = "com.example.mpyc_raceday"
+    namespace = "org.sailsc.raceday"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -39,8 +39,7 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.example.mpyc_raceday"
+        applicationId = "org.sailsc.raceday"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

@@ -32,7 +32,7 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyBoUsNPkETrElHPra20C4rkvvuBfCFKDww',
-    appId: '1:856196031997:android:a93b0985bea7e8b3dee594',
+    appId: '1:856196031997:android:34c6622025196fd2dee594',
     messagingSenderId: '856196031997',
     projectId: 'mpyc-raceday',
     storageBucket: 'mpyc-raceday.firebasestorage.app',
