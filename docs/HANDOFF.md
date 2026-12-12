@@ -1,5 +1,26 @@
 # RaceDay handoff · 2026-12-12
 
+**Claude Code · cloud · `claude/project-thread-pdaw3c` (PR #22) · 2026-12-12 14:10 PST · WIP**
+
+- Merged `origin/integration/raceday` at `5c92f24` into this branch (clean).
+  On top of it this branch adds Phase 3 work not yet in integration:
+  `DomainCoursesRepository` (mark/wind-group codes ↔ ids, broadcasts),
+  `DomainBoatCheckinRepository` (check-ins, fleet, CSV import, fleet
+  definitions), and the last direct Firestore calls in the RC flow
+  (start sequence demo check, start sync, individual recall; course tab
+  "today" card) now go through `RcRaceRepository`.
+- Supabase: `claim_membership_on_sign_in` was applied, then disabled by
+  `disable_claim_my_membership` (execute revoked) because it bypassed the
+  club-admin approval in `club_signup`. Files are in supabase/migrations.
+- Checks at this commit: flutter analyze clean, 352 app tests, domain,
+  backend and ui package tests passed. Android, iOS and web builds not run
+  here (cloud container).
+- Next on this branch: remaining screens with direct Firestore/FirebaseAuth
+  (skipper, crew, app_mode hubs, home, admin, reports, weather, maintenance,
+  checklists, incidents). Overlaps integration's "migrate Firestore
+  dashboard queries and legacy Firebase identity reads"; agree an owner
+  before either side edits those files.
+
 **Codex | Razer PC | `integration/raceday` | 2026-12-12 domain deployment**
 
 - [MPYC Worker](https://mpyc-raceday.app) version
