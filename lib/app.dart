@@ -9,12 +9,14 @@ class RaceDayApp extends StatelessWidget {
   const RaceDayApp({
     super.key,
     required this.router,
+    required this.title,
     required this.theme,
     this.darkTheme,
     this.wrap,
   });
 
   final GoRouter router;
+  final String title;
   final ThemeData theme;
   final ThemeData? darkTheme;
 
@@ -24,7 +26,7 @@ class RaceDayApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp.router(
-      title: 'MPYC Race Day',
+      title: title,
       debugShowCheckedModeBanner: false,
       theme: theme,
       darkTheme: darkTheme,

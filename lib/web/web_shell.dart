@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mpyc_raceday/core/club_branding_provider.dart';
 import 'package:mpyc_raceday/features/auth/data/auth_providers.dart';
 import 'package:mpyc_raceday/routing/route_access.dart';
 import 'package:mpyc_raceday/web/layouts/web_scaffold.dart';
@@ -77,6 +78,7 @@ class _WebShellState extends ConsumerState<WebShell> {
 
   @override
   Widget build(BuildContext context) {
+    final branding = ref.watch(clubBrandingProvider);
     final userRoles = ref.watch(currentRolesProvider);
     final memberAsync = ref.watch(currentUserProvider);
 
@@ -114,7 +116,8 @@ class _WebShellState extends ConsumerState<WebShell> {
         : null;
 
     return WebScaffold(
-      title: 'MPYC Admin',
+      title: branding.appTitle,
+      logoAsset: branding.logoAsset,
       isSidebarCollapsed: _isCollapsed,
       onToggleSidebar: _toggleSidebar,
       userName: userName,

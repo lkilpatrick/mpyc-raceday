@@ -9,6 +9,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_core_platform_interface/firebase_core_platform_interface.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpyc_raceday/main.dart';
 
@@ -85,7 +86,7 @@ void main() {
   });
 
   testWidgets('App boots', (WidgetTester tester) async {
-    await tester.pumpWidget(const MpycRacedayApp());
+    await tester.pumpWidget(const ProviderScope(child: MpycRacedayApp()));
     expect(find.byType(MaterialApp), findsOneWidget);
   });
 }

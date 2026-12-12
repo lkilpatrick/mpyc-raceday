@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:noise_meter/noise_meter.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:raceday_domain/raceday_domain.dart';
+import 'package:raceday_ui/raceday_ui.dart';
 
 import '../../../boat_checkin/data/models/boat_checkin.dart';
 import '../../../boat_checkin/presentation/boat_checkin_providers.dart';
@@ -176,9 +177,10 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
     final clock = formatRaceClock(seq.timeToStart).replaceFirst('+', '');
 
     // Colors
+    final c = context.raceColors;
     final bgColor = under10
-        ? Colors.red.shade900
-        : (started ? Colors.green.shade900 : const Color(0xFF0D1B2A));
+        ? c.finalCountdownBackground
+        : (started ? c.racingBackground : c.raceClockBackground);
     final textColor = Colors.white;
 
     return Scaffold(
@@ -220,22 +222,22 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
                   _FlagIndicator(
                     label: 'CLASS',
                     active: seq.warningFlag,
-                    color: Colors.yellow,
+                    color: c.classFlag,
                   ),
                   _FlagIndicator(
                     label: 'PREP',
                     active: seq.preparatoryFlag,
-                    color: Colors.blue,
+                    color: c.prepFlag,
                   ),
                   _FlagIndicator(
                     label: 'X FLAG',
                     active: seq.individualRecallFlag,
-                    color: Colors.yellow.shade700,
+                    color: c.recallFlag,
                   ),
                   _FlagIndicator(
                     label: 'RACING',
                     active: started,
-                    color: Colors.green,
+                    color: c.racing,
                   ),
                 ],
               ),

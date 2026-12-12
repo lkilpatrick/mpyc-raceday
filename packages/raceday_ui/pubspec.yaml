@@ -1,0 +1,19 @@
+name: raceday_ui
+description: RaceDay design system - club branding, colour tokens and shared theme.
+publish_to: none
+version: 0.1.0
+
+environment:
+  sdk: ^3.10.4
+  flutter: ">=3.38.0"
+
+resolution: workspace
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0

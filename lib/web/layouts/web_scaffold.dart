@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:mpyc_raceday/core/theme.dart';
+import 'package:raceday_ui/raceday_ui.dart';
 
 class WebScaffold extends StatelessWidget {
   const WebScaffold({
     super.key,
     required this.title,
+    this.logoAsset,
     required this.sidebar,
     required this.body,
     required this.isSidebarCollapsed,
@@ -14,7 +15,11 @@ class WebScaffold extends StatelessWidget {
     this.onSignOut,
   });
 
+  /// Header text, e.g. the club's app title.
   final String title;
+
+  /// Club burgee/logo asset shown before the title.
+  final String? logoAsset;
   final Widget sidebar;
   final Widget body;
   final bool isSidebarCollapsed;
@@ -25,10 +30,11 @@ class WebScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.raceColors;
     return Scaffold(
       appBar: AppBar(
         backgroundColor: Colors.white,
-        foregroundColor: AppColors.primary,
+        foregroundColor: c.primary,
         surfaceTintColor: Colors.white,
         elevation: 1,
         shadowColor: Colors.black26,
@@ -36,19 +42,23 @@ class WebScaffold extends StatelessWidget {
         title: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Image.asset(
-              'assets/images/burgee.png',
-              height: 36,
-              errorBuilder: (context, error, stackTrace) => const Icon(Icons.sailing, color: AppColors.primary),
-            ),
+            if (logoAsset != null)
+              Image.asset(
+                logoAsset!,
+                height: 36,
+                errorBuilder: (context, error, stackTrace) =>
+                    Icon(Icons.sailing, color: c.primary),
+              )
+            else
+              Icon(Icons.sailing, color: c.primary),
             const SizedBox(width: 12),
-            const Text(
-              'MPYC Race Day',
+            Text(
+              title,
               style: TextStyle(
                 fontWeight: FontWeight.w700,
                 fontSize: 18,
                 letterSpacing: 0.5,
-                color: AppColors.primary,
+                color: c.primary,
               ),
             ),
           ],
@@ -77,13 +87,13 @@ class WebScaffold extends StatelessWidget {
                 ),
               ),
               const PopupMenuDivider(),
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'sign_out',
                 child: Row(
                   children: [
-                    Icon(Icons.logout, size: 18, color: Colors.red),
-                    SizedBox(width: 8),
-                    Text('Sign Out', style: TextStyle(color: Colors.red)),
+                    Icon(Icons.logout, size: 18, color: c.danger),
+                    const SizedBox(width: 8),
+                    Text('Sign Out', style: TextStyle(color: c.danger)),
                   ],
                 ),
               ),
@@ -95,7 +105,7 @@ class WebScaffold extends StatelessWidget {
                 children: [
                   CircleAvatar(
                     radius: 14,
-                    backgroundColor: AppColors.primary,
+                    backgroundColor: c.primary,
                     child: Text(
                       userInitials ?? '?',
                       style: const TextStyle(
@@ -123,11 +133,9 @@ class WebScaffold extends StatelessWidget {
           AnimatedContainer(
             duration: const Duration(milliseconds: 200),
             width: isSidebarCollapsed ? 72 : 260,
-            decoration: const BoxDecoration(
-              color: AppColors.sidebarBg,
-              border: Border(
-                right: BorderSide(color: AppColors.accent, width: 2),
-              ),
+            decoration: BoxDecoration(
+              color: c.sidebarBackground,
+              border: Border(right: BorderSide(color: c.accent, width: 2)),
             ),
             child: Column(
               children: [
@@ -150,7 +158,7 @@ class WebScaffold extends StatelessWidget {
           ),
           Expanded(
             child: Container(
-              color: AppColors.surface,
+              color: c.surface,
               child: Padding(padding: const EdgeInsets.all(16), child: body),
             ),
           ),
