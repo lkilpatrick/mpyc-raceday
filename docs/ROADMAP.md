@@ -9,8 +9,8 @@ This is a proposed sequence. Open PRs represent work in progress.
 - [x] Bring together #21 and #22 using their ancestry, then #2, #23 and #24.
       Resolve shared Dart and lint conflicts. Review role checks, app IDs,
       native Firebase configuration and dependency lockfiles.
-- [ ] Run CI checks, Android and web builds on Razer. Hand off simulator,
-      signing and device checks to Mac. Record results by commit.
+- [x] Run CI checks, Android and web builds on Razer. See [results](HANDOFF.md).
+- [ ] Validate iOS simulator, signing and devices on Mac.
 
 ## 2. Complete backend migration
 

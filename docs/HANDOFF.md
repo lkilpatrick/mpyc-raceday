@@ -1,13 +1,17 @@
 # RaceDay handoff · 2026-12-12
 
-**Codex | Razer PC | `integration/raceday` | WIP verification**
+**Codex | Razer PC | `integration/raceday` | Razer checks passed | 2026-12-12T12:55-08:00**
 
 All five PR heads below are integrated at `a3652b2`. #22 includes #21.
 Resolved lint exclusions, the RC event subscription and live/manual wind UI.
 Flutter 3.38.5 resolved the workspace lockfile. Worker tests passed (2/2)
 and Functions syntax passed. Flutter app tests passed (336), as did the domain (32),
 UI (5) and Supabase mapper (8) tests. Removed generated UI test artifacts
-from version control. Analysis and Android/web builds are pending.
+from version control. Flutter analysis passed after the import-only fix
+at `7adb4bd`. Release web and debug Android builds passed using the
+default Firebase backend. APK package verified as `org.sailsc.raceday`.
+Gradle reported deprecation and Java 8 warnings. No device, live service,
+Supabase end-to-end or iOS tests were run.
 No deployment or production data change. The original Razer checkout retains
 its local cache edits. Do not overwrite them.
 
@@ -22,7 +26,10 @@ git fetch origin
 git worktree add --track -b integration/raceday ../mpyc-raceday-integration origin/integration/raceday
 ```
 
-Run the checks in [AGENTS.md](../AGENTS.md) on the integrated commit.
+Next on Mac, run `flutter pub get` and
+`flutter build ios --simulator -t lib/main_mobile.dart` on this branch.
+Next for migration, reconcile RC event selection with the backend flag
+before staging checks. See [project context](PROJECT_CONTEXT.md).
 Mac follow-up includes iOS simulator, signing, device and service registration.
 
 ## GitHub snapshot · all five PRs open
