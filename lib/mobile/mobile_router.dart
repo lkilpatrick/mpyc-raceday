@@ -47,9 +47,13 @@ import 'package:mpyc_raceday/features/timing/presentation/mobile/timing_results_
 import 'package:mpyc_raceday/features/weather/presentation/mobile/live_wind_screen.dart';
 import 'package:mpyc_raceday/features/weather/presentation/mobile/weather_history_screen.dart';
 import 'package:mpyc_raceday/mobile/mobile_shell.dart';
+import 'package:mpyc_raceday/routing/refresh_listenable.dart';
 
 final GoRouter mobileRouter = GoRouter(
   initialLocation: '/home',
+  refreshListenable: StreamRefreshListenable(
+    FirebaseAuth.instance.authStateChanges(),
+  ),
   redirect: (context, state) {
     final isLoggedIn = FirebaseAuth.instance.currentUser != null;
     final isAuthRoute =

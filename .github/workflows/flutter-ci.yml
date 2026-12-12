@@ -34,5 +34,9 @@ jobs:
         run: dart test
         working-directory: packages/raceday_domain
 
+      - name: Design system tests
+        run: flutter test
+        working-directory: packages/raceday_ui
+
       - name: Build web admin
         run: flutter build web --release -t lib/main_web.dart

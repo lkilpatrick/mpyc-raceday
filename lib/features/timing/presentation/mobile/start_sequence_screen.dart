@@ -1,20 +1,20 @@
 import 'dart:async';
 
-import 'package:audioplayers/audioplayers.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:noise_meter/noise_meter.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:raceday_domain/raceday_domain.dart';
+import 'package:raceday_ui/raceday_ui.dart';
 
 import '../../../boat_checkin/data/models/boat_checkin.dart';
 import '../../../boat_checkin/presentation/boat_checkin_providers.dart';
 import '../../../courses/data/models/fleet_broadcast.dart';
 import '../../../courses/presentation/courses_providers.dart';
 import '../../../demo/demo_gps_service.dart';
-import '../../data/models/timing_models.dart';
-import '../timing_providers.dart';
+import '../../application/start_sequence_controller.dart';
 
 class StartSequenceScreen extends ConsumerStatefulWidget {
   const StartSequenceScreen({super.key, required this.eventId});
@@ -27,21 +27,11 @@ class StartSequenceScreen extends ConsumerStatefulWidget {
 }
 
 class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
-  Timer? _timer;
-  int _countdownSeconds = 300; // 5 minutes
-  bool _running = false;
-  bool _started = false;
   final String _className = 'Fleet';
   final int _raceNumber = 1;
-  RaceStart? _currentStart;
 
-  // Flag states
-  bool _warningFlag = false;
-  bool _prepFlag = false;
-  bool _individualRecall = false;
-
-  // Horn sound player
-  final AudioPlayer _hornPlayer = AudioPlayer();
+  StartSequenceController get _sequence =>
+      ref.read(startSequenceControllerProvider(widget.eventId).notifier);
 
   // Demo GPS streaming
   DemoGpsService? _demoGps;
@@ -60,21 +50,11 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
 
   @override
   void dispose() {
-    _timer?.cancel();
-    _stopHornListening();
-    _hornPlayer.dispose();
+    // Cancel directly: setState is not allowed during dispose.
+    unawaited(_noiseSub?.cancel());
+    _listenCountdown?.cancel();
     _demoGps?.stopStreaming();
     super.dispose();
-  }
-
-  /// Play the horn sound effect.
-  Future<void> _playHorn() async {
-    try {
-      await _hornPlayer.stop();
-      await _hornPlayer.play(AssetSource('racecalendar/horn.mp3'));
-    } catch (_) {
-      // Non-fatal — haptic fallback
-    }
   }
 
   // ── Horn Listening ──
@@ -122,8 +102,10 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
           HapticFeedback.heavyImpact();
           _stopHornListening();
           // Auto-start the sequence when horn is detected
-          if (!_running && !_started) {
-            _startSequence();
+          if (ref
+              .read(startSequenceControllerProvider(widget.eventId))
+              .isIdle) {
+            unawaited(_startSequence());
           }
         }
       });
@@ -182,15 +164,23 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final mins = _countdownSeconds.abs() ~/ 60;
-    final secs = _countdownSeconds.abs() % 60;
-    final isCountUp = _countdownSeconds < 0;
-    final under10 = _countdownSeconds > 0 && _countdownSeconds <= 10;
+    final seq = ref.watch(startSequenceControllerProvider(widget.eventId));
+    ref.listen(startSequenceControllerProvider(widget.eventId), (prev, next) {
+      if (prev != null && !prev.isStarted && next.isStarted) {
+        _onRaceStarted(next.sequence!.startTime);
+      }
+    });
+    final running = seq.isCountingDown;
+    final started = seq.isStarted;
+    final isCountUp = started;
+    final under10 = seq.isFinalCountdown;
+    final clock = formatRaceClock(seq.timeToStart).replaceFirst('+', '');
 
     // Colors
+    final c = context.raceColors;
     final bgColor = under10
-        ? Colors.red.shade900
-        : (_started ? Colors.green.shade900 : const Color(0xFF0D1B2A));
+        ? c.finalCountdownBackground
+        : (started ? c.racingBackground : c.raceClockBackground);
     final textColor = Colors.white;
 
     return Scaffold(
@@ -231,23 +221,23 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
                 children: [
                   _FlagIndicator(
                     label: 'CLASS',
-                    active: _warningFlag,
-                    color: Colors.yellow,
+                    active: seq.warningFlag,
+                    color: c.classFlag,
                   ),
                   _FlagIndicator(
                     label: 'PREP',
-                    active: _prepFlag,
-                    color: Colors.blue,
+                    active: seq.preparatoryFlag,
+                    color: c.prepFlag,
                   ),
                   _FlagIndicator(
                     label: 'X FLAG',
-                    active: _individualRecall,
-                    color: Colors.yellow.shade700,
+                    active: seq.individualRecallFlag,
+                    color: c.recallFlag,
                   ),
                   _FlagIndicator(
                     label: 'RACING',
-                    active: _started,
-                    color: Colors.green,
+                    active: started,
+                    color: c.racing,
                   ),
                 ],
               ),
@@ -256,9 +246,9 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
 
             // Mode label
             Text(
-              _started
+              started
                   ? 'RACING'
-                  : (_running
+                  : (running
                       ? 'SEQUENCE RUNNING'
                       : (_listeningForHorn
                           ? 'LISTENING FOR HORN'
@@ -272,7 +262,7 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
             const SizedBox(height: 8),
 
             // Horn listening indicator
-            if (_listeningForHorn && !_running && !_started)
+            if (_listeningForHorn && seq.isIdle)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 24),
                 child: Column(
@@ -344,7 +334,7 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
                         ),
                       ),
                     Text(
-                      '${mins.toString().padLeft(2, '0')}:${secs.toString().padLeft(2, '0')}',
+                      clock,
                       style: TextStyle(
                         color: textColor,
                         fontSize: 120,
@@ -364,7 +354,7 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
               child: Column(
                 children: [
                   // Pre-start: horn listening + manual override
-                  if (!_running && !_started && !_listeningForHorn) ...[
+                  if (seq.isIdle && !_listeningForHorn) ...[
                     // Mic permission denied warning
                     if (_micPermissionDenied)
                       Padding(
@@ -441,7 +431,7 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
                   ],
 
                   // Listening state: stop button
-                  if (_listeningForHorn && !_running && !_started)
+                  if (_listeningForHorn && seq.isIdle)
                     SizedBox(
                       width: double.infinity,
                       height: 56,
@@ -465,7 +455,7 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
                         ),
                       ),
                     ),
-                  if (_running || _started) ...[
+                  if (!seq.isIdle) ...[
                     // Top row: General Recall + Postpone
                     Row(
                       children: [
@@ -542,15 +532,15 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
                     ),
                     const SizedBox(height: 12),
                     // Advance to next signal (skip timer forward)
-                    if (_running && !_started)
+                    if (running)
                       SizedBox(
                         width: double.infinity,
                         height: 56,
                         child: FilledButton.icon(
-                          onPressed: _advanceToNextSignal,
+                          onPressed: _sequence.advanceToNextSignal,
                           icon: const Icon(Icons.skip_next, size: 22),
                           label: Text(
-                            'ADVANCE TO $_nextSignalLabel',
+                            'ADVANCE TO ${_nextSignalLabel(seq.nextSignal)}',
                             style: const TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.bold,
@@ -564,7 +554,7 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
                           ),
                         ),
                       ),
-                    if (_running && !_started) const SizedBox(height: 12),
+                    if (running) const SizedBox(height: 12),
                     // Shorten Course + Abandon row
                     Row(
                       children: [
@@ -572,7 +562,7 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
                           child: SizedBox(
                             height: 48,
                             child: FilledButton.icon(
-                              onPressed: _started ? _shortenCourse : null,
+                              onPressed: started ? _shortenCourse : null,
                               icon: const Icon(Icons.content_cut, size: 18),
                               label: const Text('SHORTEN\nCOURSE',
                                   textAlign: TextAlign.center,
@@ -618,127 +608,23 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
     );
   }
 
-  Future<void> _startSequence() async {
-    final repo = ref.read(timingRepositoryProvider);
-    final signal = ref.read(signalControllerProvider);
+  Future<void> _startSequence() =>
+      _sequence.begin(raceNumber: _raceNumber, className: _className);
 
-    // Create race start record
-    _currentStart = await repo.createRaceStart(RaceStart(
-      id: '',
-      eventId: widget.eventId,
-      raceNumber: _raceNumber,
-      className: _className,
-    ));
-
-    // Fire warning signal — Rule 26: one horn at 5:00
-    final warningTime = await signal.fireWarningSignal();
-    _currentStart = _currentStart!.copyWith(warningSignalTime: warningTime);
-    await repo.updateRaceStart(_currentStart!);
-
-    setState(() {
-      _running = true;
-      _warningFlag = true;
-      _countdownSeconds = 300;
-    });
-
-    unawaited(_playHorn()); // Warning signal horn
-    _haptic();
-    _timer = Timer.periodic(const Duration(seconds: 1), _tick);
-  }
-
-  void _tick(Timer timer) {
-    setState(() {
-      _countdownSeconds--;
-    });
-
-    // Signal events
-    if (_countdownSeconds == 240) {
-      // 4:00 — Preparatory
-      _firePrepSignal();
-    } else if (_countdownSeconds == 60) {
-      // 1:00 — Remove prep
-      _removePrepSignal();
-    } else if (_countdownSeconds == 0) {
-      // 0:00 — Start!
-      _fireStartSignal();
-    }
-
-    // Audible beeps at minute marks
-    if (_countdownSeconds > 0 &&
-        _countdownSeconds % 60 == 0 &&
-        _countdownSeconds <= 300) {
-      _haptic();
-    }
-
-    // Rapid beeps at 10-second countdown
-    if (_countdownSeconds > 0 && _countdownSeconds <= 10) {
-      _haptic();
-    }
+  /// Side effects other modes depend on once the gun goes.
+  void _onRaceStarted(DateTime startTime) {
+    // Sync to race_events so skipper/crew/spectator modes see the timer
+    unawaited(_syncStartToRaceEvents(startTime));
+    // Start demo GPS streaming if this is a demo event
+    unawaited(_startDemoGpsIfNeeded());
   }
 
   /// Label for the next signal point the timer would advance to.
-  String get _nextSignalLabel {
-    if (_countdownSeconds > 240) return 'PREP (4:00)';
-    if (_countdownSeconds > 60) return 'PREP DOWN (1:00)';
-    if (_countdownSeconds > 0) return 'START (0:00)';
-    return 'START';
-  }
-
-  /// Advance the timer to the next signal point, firing the appropriate signal.
-  void _advanceToNextSignal() {
-    if (!_running || _started) return;
-
-    if (_countdownSeconds > 240) {
-      // Jump to 4:00 — fire prep signal
-      setState(() => _countdownSeconds = 240);
-      _firePrepSignal();
-    } else if (_countdownSeconds > 60) {
-      // Jump to 1:00 — remove prep
-      setState(() => _countdownSeconds = 60);
-      _removePrepSignal();
-    } else if (_countdownSeconds > 0) {
-      // Jump to 0:00 — start!
-      setState(() => _countdownSeconds = 0);
-      _fireStartSignal();
-    }
-  }
-
-  Future<void> _firePrepSignal() async {
-    final signal = ref.read(signalControllerProvider);
-    final time = await signal.firePreparatorySignal();
-    _currentStart = _currentStart!.copyWith(prepSignalTime: time);
-    await ref.read(timingRepositoryProvider).updateRaceStart(_currentStart!);
-    setState(() => _prepFlag = true);
-    unawaited(_playHorn()); // Rule 26: one horn at 4:00 (prep)
-    _haptic();
-  }
-
-  Future<void> _removePrepSignal() async {
-    await ref.read(signalControllerProvider).removePreparatorySignal();
-    setState(() => _prepFlag = false);
-    unawaited(_playHorn()); // Rule 26: one long horn at 1:00 (prep removed)
-    _haptic();
-  }
-
-  Future<void> _fireStartSignal() async {
-    final signal = ref.read(signalControllerProvider);
-    final time = await signal.fireStartSignal();
-    _currentStart = _currentStart!.copyWith(startTime: time);
-    await ref.read(timingRepositoryProvider).updateRaceStart(_currentStart!);
-    setState(() {
-      _started = true;
-      _running = false;
-      _warningFlag = false;
-      _prepFlag = false;
-    });
-    unawaited(_playHorn()); // Rule 26: one horn at 0:00 (start)
-    _haptic();
-    // Sync to race_events so skipper/crew/spectator modes see the timer
-    unawaited(_syncStartToRaceEvents(time));
-    // Start demo GPS streaming if this is a demo event
-    unawaited(_startDemoGpsIfNeeded());
-    // Timer continues counting up (negative countdown)
-  }
+  String _nextSignalLabel(StartSignal? next) => switch (next) {
+    StartSignal.preparatory => 'PREP (4:00)',
+    StartSignal.oneMinute => 'PREP DOWN (1:00)',
+    _ => 'START (0:00)',
+  };
 
   Future<void> _generalRecall() async {
     final confirm = await showDialog<bool>(
@@ -758,23 +644,7 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
     );
     if (confirm != true) return;
 
-    final signal = ref.read(signalControllerProvider);
-    await signal.fireRecallSignal();
-
-    if (_currentStart != null) {
-      _currentStart = _currentStart!.copyWith(isGeneralRecall: true);
-      await ref.read(timingRepositoryProvider).updateRaceStart(_currentStart!);
-    }
-
-    _timer?.cancel();
-    setState(() {
-      _running = false;
-      _started = false;
-      _warningFlag = false;
-      _prepFlag = false;
-      _individualRecall = false;
-      _countdownSeconds = 300;
-    });
+    await _sequence.generalRecall();
     _haptic();
   }
 
@@ -791,11 +661,7 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
     );
     if (selected == null || selected.isEmpty) return;
 
-    final signal = ref.read(signalControllerProvider);
-    await signal.fireIndividualRecallSignal();
-    setState(() => _individualRecall = true);
-    unawaited(_playHorn());
-    _haptic();
+    await _sequence.individualRecall();
 
     // Send recall notification to selected boats via Firestore
     final batch = FirebaseFirestore.instance.batch();
@@ -822,11 +688,6 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
         ),
       );
     }
-
-    // Auto-clear X flag after a delay
-    Future.delayed(const Duration(seconds: 30), () {
-      if (mounted) setState(() => _individualRecall = false);
-    });
   }
 
   /// Rule 32 — Shorten Course (S Flag + 2 horns)
@@ -851,9 +712,7 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
     );
     if (confirm != true) return;
 
-    unawaited(_playHorn());
-    Future.delayed(const Duration(seconds: 2), _playHorn);
-    _haptic();
+    ref.read(startSequenceEffectsProvider).horn(count: 2);
 
     // Broadcast to fleet
     await ref.read(coursesRepositoryProvider).sendBroadcast(
@@ -938,18 +797,8 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
     );
     if (reason == null) return;
 
-    // 3 horns for abandonment
-    unawaited(_playHorn());
-    Future.delayed(const Duration(seconds: 2), _playHorn);
-    Future.delayed(const Duration(seconds: 4), _playHorn);
-    _haptic();
-
-    // Update race start
-    if (_currentStart != null) {
-      await ref.read(timingRepositoryProvider).updateRaceStart(
-            _currentStart!.copyWith(isPostponed: true),
-          );
-    }
+    // 3 horns for abandonment; sequence back to idle
+    _sequence.abandon();
 
     // Determine broadcast type
     final broadcastType = switch (reason) {
@@ -972,14 +821,6 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
             requiresAck: false,
           ),
         );
-
-    _timer?.cancel();
-    setState(() {
-      _running = false;
-      _started = false;
-      _warningFlag = false;
-      _prepFlag = false;
-    });
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1010,17 +851,8 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
     );
     if (confirm != true) return;
 
-    final signal = ref.read(signalControllerProvider);
-    await signal.firePostponeSignal();
-
-    // 2 horns for postponement
-    unawaited(_playHorn());
-    Future.delayed(const Duration(seconds: 2), _playHorn);
-
-    if (_currentStart != null) {
-      _currentStart = _currentStart!.copyWith(isPostponed: true);
-      await ref.read(timingRepositoryProvider).updateRaceStart(_currentStart!);
-    }
+    // AP with 2 horns; sequence back to idle
+    await _sequence.postpone();
 
     // Broadcast to fleet
     await ref.read(coursesRepositoryProvider).sendBroadcast(
@@ -1037,13 +869,6 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
           ),
         );
 
-    _timer?.cancel();
-    setState(() {
-      _running = false;
-      _started = false;
-      _warningFlag = false;
-      _prepFlag = false;
-    });
     _haptic();
   }
 
