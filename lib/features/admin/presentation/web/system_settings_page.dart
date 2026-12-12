@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -690,6 +691,8 @@ class _DataManagementTab extends StatelessWidget {
           const Text('Data Management',
               style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
           const SizedBox(height: 16),
+          const _RoleMigrationCard(),
+          const SizedBox(height: 8),
           Card(
             child: ListTile(
               leading: const Icon(Icons.download),
@@ -759,6 +762,92 @@ class _DataManagementTab extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Runs the migrateUserRoles Cloud Function: backfills the server-side role
+/// records and deletes duplicate UID-keyed member docs. Previews first.
+class _RoleMigrationCard extends StatefulWidget {
+  const _RoleMigrationCard();
+
+  @override
+  State<_RoleMigrationCard> createState() => _RoleMigrationCardState();
+}
+
+class _RoleMigrationCardState extends State<_RoleMigrationCard> {
+  bool _running = false;
+
+  Future<Map<String, dynamic>> _call({required bool dryRun}) async {
+    final result = await FirebaseFunctions.instance
+        .httpsCallable('migrateUserRoles')
+        .call<Map<String, dynamic>>({'dryRun': dryRun});
+    return Map<String, dynamic>.from(result.data);
+  }
+
+  Future<void> _run() async {
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _running = true);
+    try {
+      final preview = await _call(dryRun: true);
+      if (!mounted) return;
+      final go = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Repair member roles?'),
+          content: Text(
+            'This will refresh roles for ${preview['rolesSynced']} linked '
+            'members and delete ${preview['mirrorDocsDeleted']} duplicate '
+            'member records.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Repair'),
+            ),
+          ],
+        ),
+      );
+      if (go != true) return;
+      final res = await _call(dryRun: false);
+      messenger.showSnackBar(SnackBar(
+        content: Text(
+          'Roles refreshed for ${res['rolesSynced']} members; '
+          '${res['mirrorDocsDeleted']} duplicates removed.',
+        ),
+      ));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('Repair failed: $e')));
+    } finally {
+      if (mounted) setState(() => _running = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: ListTile(
+        leading: const Icon(Icons.admin_panel_settings),
+        title: const Text('Repair Member Roles'),
+        subtitle: const Text(
+          'Refresh every member\'s access roles and remove duplicate member '
+          'records left by older app versions. Shows a preview first.',
+        ),
+        trailing: OutlinedButton(
+          onPressed: _running ? null : _run,
+          child: _running
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Text('Repair'),
+        ),
       ),
     );
   }
