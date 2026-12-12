@@ -12,8 +12,9 @@ the Supabase + Cloudflare plan. One Worker (`mpyc-raceday-trial`) does both:
     `refreshWeather` / `scheduledWeatherFetch` Cloud Functions. Cached at the
     edge for 60 s instead of a once-a-minute scheduler writing Firestore.
 
-The web app itself is unchanged and still talks to Firebase; this trial is
-only about hosting and the Worker runtime.
+The web build enables Supabase for migrated repositories. Admin login and
+unmigrated screens still use Firebase. GET /api/health/supabase checks the
+Auth settings endpoint using the public key. It does not test a user session.
 
 ## Run
 
@@ -23,9 +24,10 @@ npm install
 CARTO_BASEMAPS_API_KEY=... npm run build:web   # same key as the Firebase deploy secret;
                       # the CARTO key must allow the workers.dev domain
 npm test              # unit tests for the weather normalisation
+node stage-assets.js  # exclude contact spreadsheets from the public site
 npx wrangler dev      # http://localhost:8787
 npx wrangler login    # once per machine (opens a browser)
-npx wrangler deploy   # https://mpyc-raceday-trial.<account>.workers.dev
+npm run deploy   # https://mpyc-raceday-trial.<account>.workers.dev
 ```
 
 Remove it with `npx wrangler delete mpyc-raceday-trial`.

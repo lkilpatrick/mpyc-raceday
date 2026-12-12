@@ -3,10 +3,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build:web": "cd .. && flutter build web --release --no-web-resources-cdn --dart-define=CARTO_BASEMAPS_API_KEY=\"$CARTO_BASEMAPS_API_KEY\"",
+    "build:web": "node build-web.js",
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "predeploy": "node stage-assets.js"
   },
   "devDependencies": {
     "wrangler": "^4.0.0"

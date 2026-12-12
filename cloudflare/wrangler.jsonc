@@ -9,7 +9,7 @@
   "workers_dev": true,
   "preview_urls": true,
   "assets": {
-    "directory": "../build/web",
+    "directory": ".wrangler/site",
     "binding": "ASSETS",
     // Flutter uses hash routes, but deep links still fall back to index.html.
     "not_found_handling": "single-page-application",

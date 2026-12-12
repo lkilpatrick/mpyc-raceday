@@ -1,19 +1,24 @@
 # RaceDay handoff · 2026-12-12
 
-**Codex | Razer PC | `integration/raceday` | Razer checks passed | 2026-12-12T12:55-08:00**
+**Codex | Razer PC | `integration/raceday` | 2026-12-12 13:16 PST**
 
-All five PR heads below are integrated at `a3652b2`. #22 includes #21.
-Resolved lint exclusions, the RC event subscription and live/manual wind UI.
-Flutter 3.38.5 resolved the workspace lockfile. Worker tests passed (2/2)
-and Functions syntax passed. Flutter app tests passed (336), as did the domain (32),
-UI (5) and Supabase mapper (8) tests. Removed generated UI test artifacts
-from version control. Flutter analysis passed after the import-only fix
-at `7adb4bd`. Release web and debug Android builds passed using the
-default Firebase backend. APK package verified as `org.sailsc.raceday`.
-Gradle reported deprecation and Java 8 warnings. No device, live service,
-Supabase end-to-end or iOS tests were run.
-No deployment or production data change. The original Razer checkout retains
-its local cache edits. Do not overwrite them.
+- Deployed [RaceDay](https://mpyc-raceday-trial.luke-5a1.workers.dev)
+  on the existing trial Worker, version `cab59c51-9ce8-40c1-ac22-fde76f305014`.
+  Root, JS, health, Supabase Auth probe and weather returned HTTP 200.
+  Browser automation was unavailable. Login and authenticated flows remain untested.
+- Linked Supabase project `gcwmbckpxspesswvxmeh` had MPYC and 57 courses,
+  with no users or memberships. Applied only the missing split-write migration,
+  sequenced after viewer mode. Rollback tests reported 31 RLS and 10 viewer passes.
+- Web compiled with BACKEND=supabase for migrated features. Web sign-in
+  and much of the app still depend on Firebase. No DNS or main changes.
+- RC home and timing now share today's session, and the map watches the event.
+  Flutter analysis clean, 338 default app tests, 3 Supabase-mode widget
+  tests and 2 Worker weather tests passed. Android was last built at the
+  previous integration baseline. Rebuild after the RC changes.
+- Next, implement Supabase sign-in and club membership for admin web and
+  mobile. Verify an authorized test account, routes and in-app reads before
+  retiring Firebase. Check CARTO and redirect domain settings. Preserve
+  uncommitted firebase.json changes in the original Razer checkout.
 
 ## Resume from either machine
 
@@ -28,8 +33,7 @@ git worktree add --track -b integration/raceday ../mpyc-raceday-integration orig
 
 Next on Mac, run `flutter pub get` and
 `flutter build ios --simulator -t lib/main_mobile.dart` on this branch.
-Next for migration, reconcile RC event selection with the backend flag
-before staging checks. See [project context](PROJECT_CONTEXT.md).
+See [project context](PROJECT_CONTEXT.md) for remaining dependencies.
 Mac follow-up includes iOS simulator, signing, device and service registration.
 
 ## GitHub snapshot · all five PRs open

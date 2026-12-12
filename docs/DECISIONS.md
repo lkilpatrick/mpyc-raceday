@@ -27,3 +27,10 @@ The final push provider and production cutover are still open decisions.
 
 For new entries include date, status, decision, rationale, consequences and
 the relevant PR or commit. Mark superseded decisions and link replacements.
+
+## 2026-12-12 ? Unreleased deployment
+
+Use the existing trial Worker and linked RaceDay Supabase project. Keep the
+original Firebase site and main branch unchanged. The unapplied policy split
+now runs after viewer mode because viewer mode alters the original policy names.
+Keep contact spreadsheets out of the Worker asset upload.

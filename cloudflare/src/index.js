@@ -58,6 +58,24 @@ export default {
           supabaseUrl: env.SUPABASE_URL,
           time: new Date().toISOString(),
         });
+      case "/api/health/supabase": {
+        // Probe the configured project with the same public key as the app.
+        // Never return provider settings, credentials or member records.
+        let ok = false;
+        try {
+          const result = await fetch(new URL("/auth/v1/settings", env.SUPABASE_URL), {
+            headers: { apikey: env.SUPABASE_PUBLISHABLE_KEY },
+            signal: AbortSignal.timeout(4000),
+          });
+          ok = result.ok && !!(await result.json()).external;
+        } catch {
+          // Keep upstream errors out of the public response.
+        }
+        return json({ ok }, {
+          status: ok ? 200 : 503,
+          headers: { "cache-control": "public, max-age=30" },
+        });
+      }
       case "/api/weather":
         return weather(request, ctx);
       default:

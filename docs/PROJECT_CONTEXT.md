@@ -18,8 +18,9 @@ The five PRs listed in [HANDOFF](HANDOFF.md) are combined on
 `integration/raceday`. The Razer worktree is `C:/developer/mpyc-raceday-integration`.
 The main checkout still has local Firebase Hosting cache changes.
 The native project IDs match the Flutter Firebase options for Android and iOS.
-The integration branch still defaults to Firebase. The mobile RC home and timing
-cards subscribe directly to Firestore even when the race repositories switch.
+The default local build uses Firebase. Cloudflare builds enable Supabase for
+migrated repositories including RC session selection and live maps. The web
+router and admin login still depend on Firebase Auth.
 Verify event selection and identity across both backends before any cutover.
 
 ## Where to look

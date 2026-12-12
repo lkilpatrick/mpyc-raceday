@@ -25,6 +25,10 @@ This is a proposed sequence. Open PRs represent work in progress.
 
 ## 3. Validate Cloudflare and cut over
 
+- [x] Deploy the trial Worker and verify web assets, Supabase Auth connectivity
+      and weather. Apply the missing policy migration and run both SQL suites.
+- [ ] Replace Firebase login and validate club membership end to end.
+
 - [ ] Test Worker routes, weather cache, SPA deep links, map keys,
       authentication redirects and web updates in a preview environment.
 - [ ] Rehearse data transfer and rollback. Reconcile record counts, identifiers,
