@@ -6,7 +6,7 @@ const {onSchedule} = require("firebase-functions/v2/scheduler");
 
 const {onRequest, onCall, HttpsError} = require("firebase-functions/v2/https");
 
-const {onDocumentCreated, onDocumentUpdated} = require("firebase-functions/v2/firestore");
+const {onDocumentCreated, onDocumentUpdated, onDocumentWritten} = require("firebase-functions/v2/firestore");
 
 
 
@@ -458,11 +458,7 @@ async function isAdminUser(decodedToken) {
 
   if (decodedToken.admin === true) return true;
 
-  const memberSnap = await db.collection("members").doc(decodedToken.uid).get();
-
-  const role = memberSnap.data()?.role;
-
-  return role === "admin";
+  return callerIsWebAdmin(decodedToken.uid);
 
 }
 
@@ -2281,55 +2277,157 @@ exports.seedScheduledMaintenance = onCall(async (request) => {
 
 
 
-// ── Seed test admin (development only) ──
+// ── User roles (security-rule lookup docs) ──
+
+//
+
+// Firestore rules resolve a signed-in user's roles from /user_roles/{uid}.
+
+// Only Cloud Functions write that collection, so a client can never grant
+
+// itself a role. Roles always come from the canonical member doc (the one
+
+// synced from Clubspot or created by an admin), never from a doc the user
+
+// could have written.
 
 
 
-exports.seedTestAdmin = onCall(async (request) => {
+/** Find the canonical member doc linked to a Firebase Auth uid. */
 
-  const testEmail = "admin@mpyc.org";
+async function findCanonicalMemberForUid(uid) {
 
-  const testPassword = "RaceDay2024!";
+  const snap = await db.collection("members").where("firebaseUid", "==", uid).get();
+
+  // Ignore legacy UID-keyed mirror docs: clients used to create those
+
+  // themselves, so their contents can't be trusted.
+
+  const docs = snap.docs.filter((d) => d.id !== uid && d.data().isUidMirror !== true);
+
+  if (docs.length === 0) return null;
+
+  return docs[0];
+
+}
 
 
 
-  // Check if admin already exists in Auth
+function normalizeRoles(roles) {
 
-  let uid;
+  if (!Array.isArray(roles)) return [];
 
-  try {
+  return roles.filter((r) => typeof r === "string");
 
-    const existing = await admin.auth().getUserByEmail(testEmail);
+}
 
-    uid = existing.uid;
 
-    // Update password in case it changed
 
-    await admin.auth().updateUser(uid, {password: testPassword});
+/** Write (or remove) /user_roles/{uid} from the canonical member doc. */
 
-    logger.info("Test admin auth user already exists", {uid});
+async function syncUserRolesForUid(uid) {
 
-  } catch (err) {
+  const ref = db.collection("user_roles").doc(uid);
 
-    if (err.code === "auth/user-not-found") {
+  const memberDoc = await findCanonicalMemberForUid(uid);
 
-      const newUser = await admin.auth().createUser({
+  if (!memberDoc) {
 
-        email: testEmail,
+    await ref.delete();
 
-        password: testPassword,
+    return null;
 
-        displayName: "MPYC Admin",
+  }
 
-      });
+  const data = memberDoc.data();
 
-      uid = newUser.uid;
+  const roles = data.isActive === false ? [] : normalizeRoles(data.roles);
 
-      logger.info("Test admin auth user created", {uid});
+  await ref.set({
 
-    } else {
+    roles,
 
-      throw new HttpsError("internal", "Failed to create auth user: " + err.message);
+    memberId: memberDoc.id,
+
+    updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+
+  });
+
+  return {memberId: memberDoc.id, roles};
+
+}
+
+
+
+async function callerIsWebAdmin(uid) {
+
+  const snap = await db.collection("user_roles").doc(uid).get();
+
+  return normalizeRoles(snap.data()?.roles).includes("web_admin");
+
+}
+
+
+
+/**
+
+ * Called by the app after every sign-in. Links the caller's canonical member
+
+ * doc (by uid, or by verified email) and refreshes /user_roles/{uid}.
+
+ */
+
+exports.syncMyRoles = onCall(async (request) => {
+
+  if (!request.auth) {
+
+    throw new HttpsError("unauthenticated", "Authentication required");
+
+  }
+
+  const uid = request.auth.uid;
+
+  let memberDoc = await findCanonicalMemberForUid(uid);
+
+
+
+  // First sign-in with email/password: link by email, but only when the
+
+  // email is verified or the account was provisioned by the server. A
+
+  // self-registered account with someone else's unverified email must not
+
+  // inherit that member's roles.
+
+  if (!memberDoc) {
+
+    const token = request.auth.token || {};
+
+    const email = (token.email || "").trim();
+
+    const userRecord = await admin.auth().getUser(uid);
+
+    const trustedEmail = token.email_verified === true ||
+
+      userRecord.customClaims?.memberId != null;
+
+    if (email && trustedEmail) {
+
+      const byEmail = await db.collection("members").where("email", "==", email).get();
+
+      const candidates = byEmail.docs.filter((d) =>
+
+        d.id !== uid && d.data().isUidMirror !== true &&
+
+        (!d.data().firebaseUid || d.data().firebaseUid === uid));
+
+      if (candidates.length > 0) {
+
+        memberDoc = candidates[0];
+
+        await memberDoc.ref.update({firebaseUid: uid});
+
+      }
 
     }
 
@@ -2337,67 +2435,175 @@ exports.seedTestAdmin = onCall(async (request) => {
 
 
 
-  // Set custom claims
+  if (!memberDoc) {
 
-  await admin.auth().setCustomUserClaims(uid, {roles: ["web_admin"], memberId: "test-admin"});
+    await db.collection("user_roles").doc(uid).delete();
 
+    return {memberId: null, roles: []};
 
+  }
 
-  // Create or update member document
+  await memberDoc.ref.update({lastLogin: admin.firestore.FieldValue.serverTimestamp()});
 
-  await db.collection("members").doc("test-admin").set({
+  const result = await syncUserRolesForUid(uid);
 
-    firstName: "MPYC",
+  return result || {memberId: null, roles: []};
 
-    lastName: "Admin",
-
-    email: testEmail,
-
-    mobileNumber: "",
-
-    memberNumber: "ADMIN-001",
-
-    signalNumber: "1627",
-
-    membershipStatus: "active",
-
-    membershipCategory: "Staff",
-
-    memberTags: ["admin", "rc"],
-
-    clubspotId: "",
-
-    roles: ["web_admin"],
-
-    firebaseUid: uid,
-
-    lastSynced: admin.firestore.FieldValue.serverTimestamp(),
-
-    lastLogin: admin.firestore.FieldValue.serverTimestamp(),
-
-    emergencyContact: {name: "", phone: ""},
-
-    isActive: true,
-
-  }, {merge: true});
+});
 
 
 
-  logger.info("Test admin seeded", {uid, email: testEmail});
+/** Keep /user_roles in step when an admin or the Clubspot sync edits a member. */
+
+exports.onMemberWritten = onDocumentWritten("members/{memberId}", async (event) => {
+
+  const before = event.data.before.exists ? event.data.before.data() : null;
+
+  const after = event.data.after.exists ? event.data.after.data() : null;
+
+  const uids = new Set();
+
+  if (before?.firebaseUid) uids.add(before.firebaseUid);
+
+  if (after?.firebaseUid) uids.add(after.firebaseUid);
+
+  if (uids.size === 0) return;
+
+
+
+  // Skip writes that can't change roles (e.g. lastLogin, appMode).
+
+  if (before && after &&
+
+      before.firebaseUid === after.firebaseUid &&
+
+      JSON.stringify(before.roles || []) === JSON.stringify(after.roles || []) &&
+
+      before.isActive === after.isActive) {
+
+    return;
+
+  }
+
+  for (const uid of uids) {
+
+    await syncUserRolesForUid(uid);
+
+  }
+
+});
+
+
+
+/**
+
+ * One-time migration (web_admin only): backfill /user_roles for every linked
+
+ * member and delete the legacy UID-keyed mirror docs that made members show
+
+ * up twice.
+
+ */
+
+exports.migrateUserRoles = onCall({timeoutSeconds: 300}, async (request) => {
+
+  if (!request.auth) {
+
+    throw new HttpsError("unauthenticated", "Authentication required");
+
+  }
+
+  const dryRun = request.data?.dryRun === true;
+
+  const isAdmin = await callerIsWebAdmin(request.auth.uid);
+
+  if (!isAdmin) {
+
+    throw new HttpsError("permission-denied", "web_admin role required");
+
+  }
+
+
+
+  const all = await db.collection("members").get();
+
+  const canonicalUids = new Set();
+
+  const mirrors = [];
+
+  for (const doc of all.docs) {
+
+    const data = doc.data();
+
+    const uid = data.firebaseUid;
+
+    if (!uid) continue;
+
+    if (doc.id === uid || data.isUidMirror === true) {
+
+      mirrors.push(doc);
+
+    } else {
+
+      canonicalUids.add(uid);
+
+    }
+
+  }
+
+  // Only delete a mirror when its canonical doc exists, so nobody is orphaned.
+
+  const toDelete = mirrors.filter((d) => canonicalUids.has(d.data().firebaseUid));
+
+
+
+  if (!dryRun) {
+
+    for (const uid of canonicalUids) {
+
+      await syncUserRolesForUid(uid);
+
+    }
+
+    let batch = db.batch();
+
+    let n = 0;
+
+    for (const doc of toDelete) {
+
+      batch.delete(doc.ref);
+
+      if (++n % 400 === 0) {
+
+        await batch.commit();
+
+        batch = db.batch();
+
+      }
+
+    }
+
+    await batch.commit();
+
+  }
+
+  logger.info("migrateUserRoles", {dryRun, synced: canonicalUids.size, mirrorsDeleted: toDelete.length});
 
   return {
 
-    email: testEmail,
+    dryRun,
 
-    password: testPassword,
+    rolesSynced: canonicalUids.size,
 
-    uid,
+    mirrorDocsDeleted: toDelete.length,
 
-    message: "Test admin created. Sign in at the web dashboard.",
+    mirrorDocsKept: mirrors.length - toDelete.length,
 
   };
 
 });
+
+
 
 
 

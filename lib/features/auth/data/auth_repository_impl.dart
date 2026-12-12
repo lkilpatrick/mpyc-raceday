@@ -47,22 +47,11 @@ class AuthRepositoryImpl implements AuthRepository {
     // Sign in with the custom token
     await _auth.signInWithCustomToken(customToken);
 
-    // Fetch the member and create the shadow UID doc so Firestore security
-    // rules (getMember → members/{uid}) can resolve the user's roles.
-    final uid = _auth.currentUser?.uid;
+    // Refresh the server-side role record that Firestore rules rely on.
+    await _syncRoles();
     final member = await _fetchMember(memberId);
     if (member == null) {
       throw Exception('Member document not found after verification');
-    }
-    // Create/update the UID-keyed shadow doc so role-based security rules work
-    if (uid != null) {
-      final memberDoc = await _firestore
-          .collection('members')
-          .doc(memberId)
-          .get();
-      if (memberDoc.exists && memberDoc.data() != null) {
-        await _ensureUidDoc(uid, memberDoc.data()!);
-      }
     }
     return member;
   }
@@ -87,32 +76,16 @@ class AuthRepositoryImpl implements AuthRepository {
     final uid = credential.user?.uid;
     if (uid == null) throw Exception('Sign in failed');
 
-    // Look up member by firebaseUid
-    final snap = await _firestore
-        .collection('members')
-        .where('firebaseUid', isEqualTo: uid)
-        .limit(1)
-        .get();
-
-    if (snap.docs.isEmpty) {
-      // Try matching by email
-      final emailSnap = await _firestore
-          .collection('members')
-          .where('email', isEqualTo: resolvedEmail)
-          .limit(1)
-          .get();
-      if (emailSnap.docs.isEmpty) {
-        throw Exception('No member record linked to this account');
-      }
-      final doc = emailSnap.docs.first;
-      // Link the UID
-      await doc.reference.update({'firebaseUid': uid});
-      await _ensureUidDoc(uid, doc.data());
-      return _memberFromDoc(doc);
+    // The server links the member record and writes the role record that
+    // Firestore rules read. Clients never write roles themselves.
+    final linkedMemberId = await _syncRoles();
+    final member = linkedMemberId != null
+        ? await _fetchMember(linkedMemberId)
+        : await _findMemberByUid(uid);
+    if (member == null) {
+      throw Exception('No member record linked to this account');
     }
-    final memberDoc = snap.docs.first;
-    await _ensureUidDoc(uid, memberDoc.data());
-    return _memberFromDoc(memberDoc);
+    return member;
   }
 
   @override
@@ -142,32 +115,12 @@ class AuthRepositoryImpl implements AuthRepository {
     final user = _auth.currentUser;
     if (user == null) return null;
 
-    // Try by UID first
-    final snap = await _firestore
-        .collection('members')
-        .where('firebaseUid', isEqualTo: user.uid)
-        .limit(1)
-        .get();
-    if (snap.docs.isNotEmpty) {
-      await _ensureUidDoc(user.uid, snap.docs.first.data());
-      return _memberFromDoc(snap.docs.first);
+    final linkedMemberId = await _syncRoles();
+    if (linkedMemberId != null) {
+      final member = await _fetchMember(linkedMemberId);
+      if (member != null) return member;
     }
-
-    // Fallback: match by email
-    if (user.email != null) {
-      final emailSnap = await _firestore
-          .collection('members')
-          .where('email', isEqualTo: user.email)
-          .limit(1)
-          .get();
-      if (emailSnap.docs.isNotEmpty) {
-        final doc = emailSnap.docs.first;
-        await doc.reference.update({'firebaseUid': user.uid});
-        await _ensureUidDoc(user.uid, doc.data());
-        return _memberFromDoc(doc);
-      }
-    }
-    return null;
+    return _findMemberByUid(user.uid);
   }
 
   @override
@@ -312,41 +265,38 @@ class AuthRepositoryImpl implements AuthRepository {
 
   static MemberRole? _parseRole(String roleStr) => _roleStringMap[roleStr];
 
-  /// Ensure a member document exists at /members/{uid} so Firestore security
-  /// rules (which look up roles via `get(/members/$(request.auth.uid))`)
-  /// can find the user's roles. The canonical member doc may be keyed by
-  /// Clubspot ID; this writes a mirror keyed by Firebase Auth UID.
-  Future<void> _ensureUidDoc(String uid, Map<String, dynamic> data) async {
+  /// Ask the server to link this account to its member record and refresh
+  /// `/user_roles/{uid}`, which Firestore security rules use to look up
+  /// roles. Returns the linked member ID, or null if there is none or the
+  /// call failed (the onMemberWritten trigger also keeps roles in sync).
+  Future<String?> _syncRoles() async {
     try {
-      final uidDocRef = _firestore.collection('members').doc(uid);
-      final uidDoc = await uidDocRef.get();
-      if (uidDoc.exists) {
-        // Keep roles in sync
-        final existingRoles = uidDoc.data()?['roles'];
-        final newRoles = data['roles'];
-        if (existingRoles?.toString() != newRoles?.toString()) {
-          await uidDocRef.update({
-            'roles': newRoles,
-            'lastLogin': FieldValue.serverTimestamp(),
-          });
-        } else {
-          await uidDocRef.update({'lastLogin': FieldValue.serverTimestamp()});
-        }
-        return;
-      }
-      // Write a copy with the UID as doc ID
-      await uidDocRef.set({
-        ...data,
-        'firebaseUid': uid,
-        'lastLogin': FieldValue.serverTimestamp(),
-      });
+      final result = await _functions
+          .httpsCallable('syncMyRoles')
+          .call<Map<String, dynamic>>();
+      return result.data['memberId'] as String?;
     } catch (e) {
-      // Non-fatal: log but don't break sign-in flow
       assert(() {
         // ignore: avoid_print
-        print('[AuthRepo] _ensureUidDoc failed for $uid: $e');
+        print('[AuthRepo] syncMyRoles failed: $e');
         return true;
       }());
+      return null;
     }
+  }
+
+  Future<Member?> _findMemberByUid(String uid) async {
+    final snap = await _firestore
+        .collection('members')
+        .where('firebaseUid', isEqualTo: uid)
+        .get();
+    // Prefer the canonical record over a legacy UID-keyed mirror doc.
+    final docs = snap.docs.where(
+      (d) => d.id != uid && d.data()['isUidMirror'] != true,
+    );
+    final doc = docs.isNotEmpty
+        ? docs.first
+        : (snap.docs.isNotEmpty ? snap.docs.first : null);
+    return doc == null ? null : _memberFromDoc(doc);
   }
 }
