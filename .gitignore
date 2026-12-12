@@ -117,3 +117,8 @@ functions/node_modules/
 
 # Firestore rules / functions tests
 firestore-tests/node_modules/
+
+# Android release signing (never commit)
+android/key.properties
+*.jks
+*.keystore
