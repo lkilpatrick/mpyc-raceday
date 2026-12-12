@@ -4,9 +4,9 @@ This is a proposed sequence. Open PRs represent work in progress.
 
 ## 1. Establish an integration baseline
 
-- [ ] Refresh PR heads and create an isolated integration branch. Preserve
+- [x] Refresh PR heads and create an isolated integration branch. Preserve
       the original feature branches and the Razer cache changes.
-- [ ] Bring together #21 and #22 using their ancestry, then #2, #23 and #24.
+- [x] Bring together #21 and #22 using their ancestry, then #2, #23 and #24.
       Resolve shared Dart and lint conflicts. Review role checks, app IDs,
       native Firebase configuration and dependency lockfiles.
 - [ ] Run CI checks, Android and web builds on Razer. Hand off simulator,

@@ -63,6 +63,7 @@ migrate_working_dir/
 .pub/
 
 /build/
+/packages/*/build/
 
 /coverage/
 
