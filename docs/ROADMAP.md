@@ -1,7 +1,8 @@
 # RaceDay migration roadmap
 
 - [x] Deploy Member approval default and clearer email limit errors.
-- [ ] Configure custom SMTP and verify delivery, recovery and first admin login.
+- [x] Configure custom SMTP (Resend) and verify first admin login.
+- [ ] Verify signup confirmation and recovery email round trip.
 - [ ] Stage Clubspot roster by club and external ID, review duplicate or inactive
       matches and require approval before linking verified accounts.
 

@@ -1,46 +1,102 @@
 # RaceDay handoff · 2026-12-12
 
-**Claude Code · cloud · `claude/project-thread-pdaw3c` (PR #22) · 2026-12-12 14:50 PST · WIP, deploying**
+**Claude Code · cloud · `claude/project-thread-pdaw3c` (PR #22) · 2026-12-12 14:55 PST · HANDOFF TO CODEX**
 
-- Merged `origin/integration/raceday` at `18008bb`. Working Luke's brief:
-  Resend SMTP via Cloudflare DNS, verify signup/reset/first admin,
-  Phase 3, Clubspot roster plan, remaining Firebase. Integration should
-  merge this branch; don't edit the converted files on integration.
-- Converted to Supabase (domain repos via lib/core/backend_providers.dart,
-  shared helpers in lib/core/race_day_providers.dart, race_day_lookup.dart,
-  club_files.dart, current_user.dart): skipper, crew, app_mode hubs and
-  spectator, home, race mode (RaceTrackRecorder), incidents, maintenance,
-  checklists, RC duty calendar (DomainCrewAssignmentRepository +
-  CrewCalendarCsv), broadcast listener, audit, report tab, protest flow,
-  boat checklist history, member sync log (server_logs kind member_sync).
-  Firestore impls and BACKEND fallbacks removed for courses, check-in,
+Resume here. Codex: merge `origin/claude/project-thread-pdaw3c` into
+`integration/raceday` (it already contains integration at `18008bb`), or
+continue on this branch. Checks at the handoff commit: `flutter analyze`
+clean, 368 app tests, raceday_domain 32 and raceday_backend_supabase 8
+package tests, cloudflare `npm test` 13/13. No web/Android/iOS build run
+from the cloud container.
+
+### Done (this branch)
+- Email: Resend SMTP live on the MPYC Supabase project
+  (gcwmbckpxspesswvxmeh). Domain mpyc-raceday.app verified in Resend via
+  Cloudflare auto-DNS; Resend's Supabase integration set SMTP (sender
+  team@mpyc-raceday.app, "Race Day Admin"). Luke signed in and
+  `claim_initial_admin` gave him web_admin (first_admin_email now null).
+  Not yet checked: a real signup confirmation and reset email round trip.
+- Screens on Supabase (domain repos via lib/core/backend_providers.dart;
+  helpers lib/core/race_day_providers.dart, race_day_lookup.dart,
+  club_files.dart, current_user.dart, club_settings_store.dart,
+  weather_feed.dart): skipper, crew, app_mode hubs + spectator, home,
+  race mode (RaceTrackRecorder), incidents, maintenance (+ dashboard),
+  checklists, RC duty calendar (DomainCrewAssignmentRepository,
+  CrewCalendarCsv), member roster admin (roles via assign_club_roles;
+  unlinked roster rows can't hold roles), system settings (club_settings;
+  Clubspot/Twilio secrets to Vault via set_club_integration_secret, config
+  in club_integrations), audit log, report tab, protest flow, member sync
+  log (server_logs kind member_sync), broadcast listener.
+- Firestore impls + BACKEND fallbacks removed for courses, check-in,
   timing, RC race, auth, incidents, maintenance, checklists, crew. Routers
-  and bootstrap no longer use FirebaseAuth; OfflineQueue removed.
+  and bootstrap no longer use FirebaseAuth/Firestore; OfflineQueue removed.
 - Storage: private buckets `photos` (10 MB images) and `attachments`
-  (25 MB), paths `<club_id>/<folder>/...`, stored in rows as
-  `bucket/path` and shown via signed URLs (StoredImage). Migration
-  20261212221509_storage_buckets applied.
-- Domain: `RaceEventRepository.signOffCrew` and `watchClubCrewSlots`.
-- Still on Firebase: system_settings_page, reports_page,
-  demo_mode_service/demo_gps_service, race_mode gps_track_service,
-  models race_track.dart/race_session.dart (Timestamp), bootstrap's
-  Firebase.initializeApp. No FCM code exists in lib yet.
-- Email: Resend SMTP live on the MPYC Supabase project (sender
-  team@mpyc-raceday.app, domain verified via Cloudflare auto-DNS, Resend
-  Supabase integration). Owner signed in and claimed web_admin.
-- Weather: Worker /api/weather now includes MPYC Ambient (primary; REST
-  via optional secrets AMBIENT_APP_KEY/AMBIENT_API_KEY, else public
-  dashboard scrape), NWS, CO-OPS and WU, plus `primary`. App reads it via
-  lib/core/weather_feed.dart (FeedWeatherRepository). Weather log entries
-  and alert thresholds (club_settings key weather_alerts) on Supabase.
-- Member roster admin page on Supabase (roles via assign_club_roles).
-- Luke approved deploying this branch to mpyc-raceday.app (2026-12-12).
-- Gaps: `notifyCrew` calls Edge/Worker function `send-crew-notification`,
-  which does not exist yet. Resend SMTP not started (needs Luke's
-  browser session for Resend/Cloudflare/Supabase consent).
-- Checks at this commit: flutter analyze clean, 363 app tests (5 removed
-  with OfflineQueue, 13 added), domain 32 and backend 8 package tests
-  pass. Builds not run (cloud container).
+  (25 MB), paths `<club_id>/<folder>/...`, stored as `bucket/path`, shown
+  via signed URLs (StoredImage). Migration 20261212221509_storage_buckets.
+- Weather: Worker /api/weather now ports the whole Cloud Function: MPYC
+  Ambient (primary; REST with optional Worker secrets AMBIENT_APP_KEY /
+  AMBIENT_API_KEY, else public-dashboard scrape), NWS, CO-OPS, 8 WU PWS,
+  plus `primary` (Ambient, else KMRY, KOAR, WU). App polls it every 60 s
+  (WeatherFeed; same-origin on web, SITE_URL on native) through
+  FeedWeatherRepository, so liveWeatherProvider, station map and
+  primaryStationProvider all use it. Weather log entries and alert
+  thresholds (club_settings key weather_alerts) on Supabase.
+- Domain additions: RaceEventRepository.signOffCrew, watchClubCrewSlots.
+
+### Live site state
+- mpyc-raceday.app still serves Codex's older build (Worker 14550faf),
+  which reads Firestore, so dashboard cards spin and weather is empty.
+  Luke approved deploying this branch (2026-12-12 14:45 PST).
+- Deploy attempt on Luke's Mac is BLOCKED: only Homebrew Flutter 3.50.1
+  is installed and `flutter pub get` can't resolve (freezed/test vs
+  flutter_test pins). Needs Flutter 3.38.5 (CI pin), e.g. a clone of
+  flutter/flutter at 3.38.5 in ~/development/flutter-3.38.5. Prepared
+  worktree: ~/Developer/personal/mpyc-raceday-deploy-pdaw3c (branch
+  deploy-pdaw3c at ac08f7c; pull the handoff commit first). CARTO key is
+  in ~/Developer/personal/mpyc-raceday-cf-trial/.env (never print it).
+  Razer has a working 3.38.5 toolchain and can deploy instead.
+- Deploy: `flutter pub get`; `cd cloudflare && npm ci && npm test`;
+  load CARTO_BASEMAPS_API_KEY from .env; `npm run build:web`;
+  `npm run deploy` (note the previous Worker version for
+  `wrangler rollback`). Verify /api/health, /api/weather (MPYC_AMBIENT
+  and `primary` present) and /?web=1. CARTO key must allow
+  mpyc-raceday.app (it already allows the workers.dev trial host).
+
+### Next steps, in priority order
+1. Deploy this branch (above) and walk every web page signed in as admin.
+2. Remaining Firebase: reports_page (Firestore aggregates; plan: load
+   rows via Supabase and keep the map-based UI), demo_mode_service +
+   demo_gps_service, race_mode/data/gps_track_service.dart,
+   models race_track.dart / race_session.dart (Timestamp), then drop
+   Firebase.initializeApp from bootstrap and the Firebase packages (keep
+   FCM only if push is wired; no FCM code exists in lib yet).
+3. Missing server functions: `send-crew-notification` (notifyCrew), push
+   sender for weather_alerts/broadcasts, Clubspot member sync writer
+   (server_logs member_sync). Target: Worker routes/cron.
+4. Clubspot roster seeding per DECISIONS (key by club + clubspot_id,
+   approve verified matches before Member, never infer elevated roles).
+   Clubspot key now stored via System settings → Vault.
+5. Optional Worker secrets AMBIENT_APP_KEY/AMBIENT_API_KEY for reliable
+   MPYC station data (scrape may fail).
+6. Refactor follow-ups from PR #21 thread: raceColors tokens per rewired
+   screen, Notifier controllers, StatefulShellRoute on mobile, RC widget
+   tests, per-club branding from club_settings.
+
+### Other open PRs
+- #21 `claude/project-thread-rdgny5` @ c0ab40c, ready for review, CI green
+  (327 tests, packages, web build). Merge first with a merge commit, then
+  retarget #22 to main. Push to main runs firebase-deploy.yml.
+- #24 `claude/project-thread-hnvh09` (cloudflare/ only), ready for review.
+  Trial Worker https://mpyc-raceday-trial.luke-5a1.workers.dev; CARTO
+  rebuild there waits on one wrangler deploy. Open: CI deploy job
+  (CLOUDFLARE_API_TOKEN), immutable cache headers for hashed assets.
+  This branch's cloudflare/ already supersedes its weather.js.
+- #23 iOS setup, #2 admin-takeover fixes: not touched here.
+
+### Needs Luke
+- Approve installing Flutter 3.38.5 on the Mac (or deploy from Razer).
+- Real signup + reset email test from the new sender.
+- Ambient API keys if available; Twilio/Clubspot keys via System settings.
 
 ## Codex to Claude Code | Razer | integration/raceday | 2026-12-12
 

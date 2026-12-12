@@ -1,5 +1,15 @@
 # RaceDay decision log
 
+## 2026-12-12 Supabase screens, storage, weather, email
+
+Screens call the backend-neutral domain repositories directly; no new
+Firestore fallbacks. Files live in private Supabase Storage buckets
+(photos, attachments) under the club id and are shown through signed
+URLs. Live station weather comes from the club Worker's /api/weather,
+polled by the app, instead of a scheduler writing rows. Integration
+secrets go to Vault and are never read back. Auth email uses Resend SMTP
+on the club domain, one sender per club deployment.
+
 ## 2026-12-12 Member approval
 
 Verified signup stays pending. Preselect Member for new approvals only.
