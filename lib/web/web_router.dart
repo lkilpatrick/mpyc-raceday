@@ -1,6 +1,4 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:go_router/go_router.dart';
-import 'package:mpyc_raceday/core/app_config.dart';
 import 'package:mpyc_raceday/features/admin/presentation/web/admin_dashboard_page.dart';
 import 'package:mpyc_raceday/features/admin/presentation/web/member_management_page.dart';
 import 'package:mpyc_raceday/features/admin/presentation/web/sync_dashboard_panel.dart';
@@ -30,18 +28,14 @@ import 'package:mpyc_raceday/features/racing_rules/presentation/web/situation_ad
 import 'package:mpyc_raceday/features/reports/presentation/web/reports_page.dart';
 import 'package:mpyc_raceday/features/weather/presentation/web/weather_analytics_panel.dart';
 import 'package:mpyc_raceday/features/weather/presentation/web/weather_log_page.dart';
-import 'package:mpyc_raceday/routing/refresh_listenable.dart';
 import 'package:mpyc_raceday/web/web_shell.dart';
 
 import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 
 final GoRouter webRouter = GoRouter(
   initialLocation: '/dashboard',
-  refreshListenable: AppConfig.useSupabase ? null : StreamRefreshListenable(
-    FirebaseAuth.instance.authStateChanges(),
-  ),
   redirect: (context, state) {
-    final isLoggedIn = AppConfig.useSupabase ? Supabase.instance.client.auth.currentSession != null : FirebaseAuth.instance.currentUser != null;
+    final isLoggedIn = Supabase.instance.client.auth.currentSession != null;
     final isAuthRoute = state.matchedLocation == '/web-login' ||
         state.matchedLocation == '/no-access';
 

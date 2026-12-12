@@ -1,7 +1,5 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:mpyc_raceday/core/app_config.dart';
 import 'package:mpyc_raceday/features/app_mode/application/mode_access.dart';
 import 'package:mpyc_raceday/features/app_mode/presentation/mobile/crew_chat_screen.dart';
 import 'package:mpyc_raceday/features/app_mode/presentation/mobile/crew_dashboard_screen.dart';
@@ -51,18 +49,14 @@ import 'package:mpyc_raceday/features/timing/presentation/mobile/timing_results_
 import 'package:mpyc_raceday/features/weather/presentation/mobile/live_wind_screen.dart';
 import 'package:mpyc_raceday/features/weather/presentation/mobile/weather_history_screen.dart';
 import 'package:mpyc_raceday/mobile/mobile_shell.dart';
-import 'package:mpyc_raceday/routing/refresh_listenable.dart';
 
 
 import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 
 final GoRouter mobileRouter = GoRouter(
   initialLocation: '/home',
-  refreshListenable: AppConfig.useSupabase ? null : StreamRefreshListenable(
-    FirebaseAuth.instance.authStateChanges(),
-  ),
   redirect: (context, state) {
-    final isLoggedIn = AppConfig.useSupabase ? Supabase.instance.client.auth.currentSession != null : FirebaseAuth.instance.currentUser != null;
+    final isLoggedIn = Supabase.instance.client.auth.currentSession != null;
     final isAuthRoute =
         state.matchedLocation == '/login' || state.matchedLocation == '/verify';
 

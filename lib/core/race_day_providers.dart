@@ -239,15 +239,19 @@ final recentBroadcastsProvider =
 
 /// A displayable URL for a stored file reference: an http(s) URL as is, or
 /// `bucket/path` in Supabase Storage as a signed URL.
+Future<String?> resolveStoredFileUrl(FileStorage storage, String stored) async {
+  if (stored.isEmpty) return null;
+  if (stored.startsWith('http')) return stored;
+  final slash = stored.indexOf('/');
+  if (slash <= 0) return null;
+  final uri = await storage.signedUrl(
+    stored.substring(0, slash),
+    stored.substring(slash + 1),
+  );
+  return uri.toString();
+}
+
+/// [resolveStoredFileUrl] for widgets.
 final storedFileUrlProvider = FutureProvider.autoDispose.family<String?, String>(
-  (ref, stored) async {
-    if (stored.isEmpty) return null;
-    if (stored.startsWith('http')) return stored;
-    final slash = stored.indexOf('/');
-    if (slash <= 0) return null;
-    final uri = await ref
-        .watch(fileStorageProvider)
-        .signedUrl(stored.substring(0, slash), stored.substring(slash + 1));
-    return uri.toString();
-  },
+  (ref, stored) => resolveStoredFileUrl(ref.watch(fileStorageProvider), stored),
 );

@@ -1,18 +1,23 @@
 import 'dart:async';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/race_day_lookup.dart';
+import '../../../incidents/data/models/race_incident.dart';
+import '../../../incidents/presentation/incidents_providers.dart';
+import '../../../maintenance/presentation/maintenance_providers.dart';
+
 /// Report tab: quick access to file a protest or report a maintenance issue.
-class ReportTabScreen extends StatefulWidget {
+class ReportTabScreen extends ConsumerStatefulWidget {
   const ReportTabScreen({super.key});
 
   @override
-  State<ReportTabScreen> createState() => _ReportTabScreenState();
+  ConsumerState<ReportTabScreen> createState() => _ReportTabScreenState();
 }
 
-class _ReportTabScreenState extends State<ReportTabScreen> {
+class _ReportTabScreenState extends ConsumerState<ReportTabScreen> {
   @override
   Widget build(BuildContext context) {
     return ListView(
@@ -57,23 +62,13 @@ class _ReportTabScreenState extends State<ReportTabScreen> {
   }
 
   Future<void> _openProtest() async {
-    // Find today's event to attach the protest to
-    final now = DateTime.now();
-    final todayStart = DateTime(now.year, now.month, now.day);
-    final todayEnd = todayStart.add(const Duration(days: 1));
-
-    final snap = await FirebaseFirestore.instance
-        .collection('race_events')
-        .where('date',
-            isGreaterThanOrEqualTo: Timestamp.fromDate(todayStart))
-        .where('date', isLessThan: Timestamp.fromDate(todayEnd))
-        .limit(1)
-        .get();
+    // Attach the protest to today's event.
+    final event = (await raceDayLookup(ref)).event;
 
     if (!mounted) return;
 
-    if (snap.docs.isNotEmpty) {
-      unawaited(context.push('/incidents/report/${snap.docs.first.id}'));
+    if (event != null) {
+      unawaited(context.push('/incidents/report/${event.id}'));
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -141,121 +136,103 @@ class _ReportCard extends StatelessWidget {
   }
 }
 
-class _RecentIncidents extends StatelessWidget {
+class _RecentIncidents extends ConsumerWidget {
   @override
-  Widget build(BuildContext context) {
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('incidents')
-          .orderBy('reportedAt', descending: true)
-          .limit(3)
-          .snapshots(),
-      builder: (context, snap) {
-        final docs = snap.data?.docs ?? [];
-        if (docs.isEmpty) {
-          return Card(
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Row(
-                children: [
-                  Icon(Icons.gavel, size: 18, color: Colors.grey.shade400),
-                  const SizedBox(width: 8),
-                  const Text('No recent incidents',
-                      style: TextStyle(color: Colors.grey, fontSize: 13)),
-                ],
-              ),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final all = ref.watch(allIncidentsProvider).value ?? const [];
+    final recent = ([...all]
+          ..sort((a, b) => b.reportedAt.compareTo(a.reportedAt)))
+        .take(3)
+        .toList();
+    if (recent.isEmpty) {
+      return Card(
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            children: [
+              Icon(Icons.gavel, size: 18, color: Colors.grey.shade400),
+              const SizedBox(width: 8),
+              const Text('No recent incidents',
+                  style: TextStyle(color: Colors.grey, fontSize: 13)),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      children: recent.map((i) {
+        final desc = i.description;
+        final status = i.status.name;
+        final timeStr = '${i.reportedAt.month}/${i.reportedAt.day}';
+        return Card(
+          child: ListTile(
+            dense: true,
+            leading: Icon(Icons.gavel,
+                size: 18,
+                color: i.status == RaceIncidentStatus.resolved
+                    ? Colors.green
+                    : Colors.red),
+            title: Text(
+              desc.length > 60 ? '${desc.substring(0, 60)}...' : desc,
+              style: const TextStyle(fontSize: 13),
             ),
-          );
-        }
-
-        return Column(
-          children: docs.map((doc) {
-            final d = doc.data() as Map<String, dynamic>;
-            final desc = d['description'] as String? ?? '';
-            final status = d['status'] as String? ?? '';
-            final ts = d['reportedAt'] as Timestamp?;
-            final timeStr = ts != null
-                ? '${ts.toDate().month}/${ts.toDate().day}'
-                : '';
-
-            return Card(
-              child: ListTile(
-                dense: true,
-                leading: Icon(Icons.gavel,
-                    size: 18,
-                    color: status == 'resolved' ? Colors.green : Colors.red),
-                title: Text(
-                  desc.length > 60 ? '${desc.substring(0, 60)}...' : desc,
-                  style: const TextStyle(fontSize: 13),
-                ),
-                subtitle: Text('$status · $timeStr',
-                    style: const TextStyle(fontSize: 11)),
-                trailing: const Icon(Icons.chevron_right, size: 18),
-                onTap: () => context.push('/incidents/detail/${doc.id}'),
-              ),
-            );
-          }).toList(),
+            subtitle:
+                Text('$status · $timeStr', style: const TextStyle(fontSize: 11)),
+            trailing: const Icon(Icons.chevron_right, size: 18),
+            onTap: () => context.push('/incidents/detail/${i.id}'),
+          ),
         );
-      },
+      }).toList(),
     );
   }
 }
 
-class _RecentMaintenance extends StatelessWidget {
+class _RecentMaintenance extends ConsumerWidget {
   @override
-  Widget build(BuildContext context) {
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('maintenance_requests')
-          .orderBy('reportedAt', descending: true)
-          .limit(3)
-          .snapshots(),
-      builder: (context, snap) {
-        final docs = snap.data?.docs ?? [];
-        if (docs.isEmpty) {
-          return Card(
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Row(
-                children: [
-                  Icon(Icons.build, size: 18, color: Colors.grey.shade400),
-                  const SizedBox(width: 8),
-                  const Text('No recent maintenance reports',
-                      style: TextStyle(color: Colors.grey, fontSize: 13)),
-                ],
-              ),
-            ),
-          );
-        }
+  Widget build(BuildContext context, WidgetRef ref) {
+    final all = ref.watch(maintenanceRequestsProvider).value ?? const [];
+    final recent = ([...all]
+          ..sort((a, b) => b.reportedAt.compareTo(a.reportedAt)))
+        .take(3)
+        .toList();
+    if (recent.isEmpty) {
+      return Card(
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            children: [
+              Icon(Icons.build, size: 18, color: Colors.grey.shade400),
+              const SizedBox(width: 8),
+              const Text('No recent maintenance reports',
+                  style: TextStyle(color: Colors.grey, fontSize: 13)),
+            ],
+          ),
+        ),
+      );
+    }
 
-        return Column(
-          children: docs.map((doc) {
-            final d = doc.data() as Map<String, dynamic>;
-            final title = d['title'] as String? ?? '';
-            final status = d['status'] as String? ?? '';
-            final priority = d['priority'] as String? ?? '';
-
-            final priorityColor = switch (priority) {
-              'critical' => Colors.red,
-              'high' => Colors.deepOrange,
-              'medium' => Colors.orange,
-              _ => Colors.green,
-            };
-
-            return Card(
-              child: ListTile(
-                dense: true,
-                leading: Icon(Icons.circle, size: 12, color: priorityColor),
-                title: Text(title, style: const TextStyle(fontSize: 13)),
-                subtitle: Text('$priority · $status',
-                    style: const TextStyle(fontSize: 11)),
-                trailing: const Icon(Icons.chevron_right, size: 18),
-                onTap: () => context.push('/maintenance/detail/${doc.id}'),
-              ),
-            );
-          }).toList(),
+    return Column(
+      children: recent.map((r) {
+        final priority = r.priority.name;
+        final priorityColor = switch (priority) {
+          'critical' => Colors.red,
+          'high' => Colors.deepOrange,
+          'medium' => Colors.orange,
+          _ => Colors.green,
+        };
+        return Card(
+          child: ListTile(
+            dense: true,
+            leading: Icon(Icons.circle, size: 12, color: priorityColor),
+            title: Text(r.title, style: const TextStyle(fontSize: 13)),
+            subtitle: Text('$priority · ${r.status.name}',
+                style: const TextStyle(fontSize: 11)),
+            trailing: const Icon(Icons.chevron_right, size: 18),
+            onTap: () => context.push('/maintenance/detail/${r.id}'),
+          ),
         );
-      },
+      }).toList(),
     );
   }
 }

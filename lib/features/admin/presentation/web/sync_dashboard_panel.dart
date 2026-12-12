@@ -1,19 +1,50 @@
 import 'dart:convert';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:mpyc_raceday/core/app_config.dart';
+import 'package:mpyc_raceday/core/backend_providers.dart';
 
-class SyncDashboardPanel extends StatefulWidget {
+/// Recent Clubspot member-sync runs: `server_logs` rows of kind
+/// `member_sync`, newest first, with the run's counts in `details`.
+final memberSyncLogsProvider =
+    StreamProvider.autoDispose<List<Map<String, dynamic>>>((ref) async* {
+      final club = await ref.watch(currentClubProvider.future);
+      if (club == null) {
+        yield const [];
+        return;
+      }
+      yield* ref
+          .watch(supabaseClientProvider)
+          .from('server_logs')
+          .stream(primaryKey: ['id'])
+          .eq('club_id', club.id)
+          .order('created_at', ascending: false)
+          .limit(200)
+          .map(
+            (rows) => rows
+                .where((r) => r['kind'] == 'member_sync')
+                .take(30)
+                .map(
+                  (r) => <String, dynamic>{
+                    ...?(r['details'] as Map?)?.cast<String, dynamic>(),
+                    'timestamp': r['created_at'],
+                    'status': r['status'],
+                  },
+                )
+                .toList(),
+          );
+    });
+
+class SyncDashboardPanel extends ConsumerStatefulWidget {
   const SyncDashboardPanel({super.key});
 
   @override
-  State<SyncDashboardPanel> createState() => _SyncDashboardPanelState();
+  ConsumerState<SyncDashboardPanel> createState() => _SyncDashboardPanelState();
 }
 
-class _SyncDashboardPanelState extends State<SyncDashboardPanel> {
+class _SyncDashboardPanelState extends ConsumerState<SyncDashboardPanel> {
   bool _syncing = false;
   String? _syncMessage;
 
@@ -21,17 +52,11 @@ class _SyncDashboardPanelState extends State<SyncDashboardPanel> {
 
   @override
   Widget build(BuildContext context) {
-    final logsStream = FirebaseFirestore.instance
-        .collection('memberSyncLogs')
-        .orderBy('timestamp', descending: true)
-        .limit(30)
-        .snapshots();
-
-    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: logsStream,
-      builder: (context, snapshot) {
-        final docs = snapshot.data?.docs ?? const [];
-        final latest = docs.isNotEmpty ? docs.first.data() : null;
+    final snapshot = ref.watch(memberSyncLogsProvider);
+    return Builder(
+      builder: (context) {
+        final docs = snapshot.value ?? const <Map<String, dynamic>>[];
+        final latest = docs.isNotEmpty ? docs.first : null;
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -99,7 +124,7 @@ class _SyncDashboardPanelState extends State<SyncDashboardPanel> {
                 itemCount: docs.length,
                 separatorBuilder: (_, index) => const Divider(height: 1),
                 itemBuilder: (context, index) {
-                  final row = docs[index].data();
+                  final row = docs[index];
                   final errors = (row['errors'] as List?) ?? const [];
                   return ListTile(
                     title: Text(_formatTimestamp(row['timestamp'])),
@@ -138,8 +163,11 @@ class _SyncDashboardPanelState extends State<SyncDashboardPanel> {
     });
 
     try {
-      final user = FirebaseAuth.instance.currentUser;
-      final token = await user?.getIdToken();
+      final token = ref
+          .read(supabaseClientProvider)
+          .auth
+          .currentSession
+          ?.accessToken;
       final response = await http.post(
         Uri.parse(url),
         headers: {
@@ -171,9 +199,8 @@ class _SyncDashboardPanelState extends State<SyncDashboardPanel> {
   }
 
   String _formatTimestamp(Object? value) {
-    if (value is Timestamp) {
-      return value.toDate().toLocal().toString();
-    }
+    final t = value is String ? DateTime.tryParse(value) : null;
+    if (t != null) return t.toLocal().toString();
     return '—';
   }
 }

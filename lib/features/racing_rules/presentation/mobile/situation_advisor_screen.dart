@@ -1,10 +1,11 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/backend_providers.dart';
 import '../../../../core/current_user.dart';
+import '../../../../core/race_day_lookup.dart';
 import '../../../incidents/data/models/race_incident.dart';
 import '../../../incidents/presentation/incidents_providers.dart';
 import '../../data/racing_rules_service.dart';
@@ -372,52 +373,32 @@ class _SituationAdvisorScreenState
       }
     } catch (_) {}
 
-    // Get weather snapshot from Firestore
-    WeatherSnapshot? weatherSnap;
-    try {
-      final weatherDoc = await FirebaseFirestore.instance
-          .collection('weather')
-          .doc('mpyc_station')
-          .get();
-      if (weatherDoc.exists) {
-        final d = weatherDoc.data()!;
-        weatherSnap = WeatherSnapshot(
-          windSpeedKts: (d['speedKts'] as num?)?.toDouble(),
-          windSpeedMph: (d['speedMph'] as num?)?.toDouble(),
-          windDirDeg: (d['dirDeg'] as num?)?.toInt(),
-          windDirLabel: d['windDirLabel'] as String?,
-          gustKts: (d['gustKts'] as num?)?.toDouble(),
-          tempF: (d['tempF'] as num?)?.toDouble(),
-          humidity: (d['humidity'] as num?)?.toDouble(),
-          pressureInHg: (d['pressureInHg'] as num?)?.toDouble(),
-          source: d['source'] as String?,
-          stationName: d['station']?['name'] as String?,
-        );
-      }
-    } catch (_) {}
-
-    // Find today's race event
-    final now = DateTime.now();
-    final todayStart = DateTime(now.year, now.month, now.day);
-    final todayEnd = todayStart.add(const Duration(days: 1));
-    String eventId = '';
-    String eventName = '';
-    String courseName = '';
-    try {
-      final eventSnap = await FirebaseFirestore.instance
-          .collection('race_events')
-          .where('date',
-              isGreaterThanOrEqualTo: Timestamp.fromDate(todayStart))
-          .where('date', isLessThan: Timestamp.fromDate(todayEnd))
-          .limit(1)
-          .get();
-      if (eventSnap.docs.isNotEmpty) {
-        final d = eventSnap.docs.first.data();
-        eventId = eventSnap.docs.first.id;
-        eventName = d['name'] as String? ?? '';
-        courseName = d['courseId'] as String? ?? '';
-      }
-    } catch (_) {}
+    // Weather snapshot and today's event, for the protest record.
+    final ctx = await raceDayLookup(ref);
+    final st = ctx.station;
+    final weatherSnap = st == null
+        ? null
+        : WeatherSnapshot(
+            windSpeedKts: st.speedKts,
+            windSpeedMph: st.speedKts == null ? null : st.speedKts! * 1.15078,
+            windDirDeg: st.dirDeg,
+            gustKts: st.gustKts,
+            tempF: st.tempF,
+            humidity: st.humidity,
+            pressureInHg: st.pressureInHg,
+            source: st.source,
+            stationName: st.stationName,
+          );
+    final eventId = ctx.event?.id ?? '';
+    final eventName = ctx.event?.name ?? '';
+    final courseId = ctx.event?.courseId;
+    var courseName = '';
+    if (courseId != null) {
+      try {
+        final c = await ref.read(courseRepositoryProvider).getCourse(courseId);
+        if (c != null) courseName = c.name.isNotEmpty ? c.name : c.courseNumber;
+      } catch (_) {}
+    }
 
     if (!mounted) return;
 

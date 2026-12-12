@@ -1,10 +1,50 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:raceday_domain/data.dart' as d;
 
+import '../../../../core/backend_providers.dart';
+import '../../../checklists/presentation/checklist_providers.dart';
 import '../../data/models/maintenance_request.dart';
 import '../maintenance_providers.dart';
+
+/// The last ten checklists run on [boatName], newest first, in the shape
+/// the history card and detail dialog read.
+final _boatCompletionsProvider = StreamProvider.autoDispose
+    .family<List<Map<String, dynamic>>, String>((ref, boatName) async* {
+      final club = await ref.watch(currentClubProvider.future);
+      if (club == null) {
+        yield const [];
+        return;
+      }
+      yield* ref
+          .watch(checklistRepositoryProvider)
+          .watchCompletions(club.id)
+          .map((list) {
+            final mine = list.where((c) => c.boatName == boatName).toList()
+              ..sort(
+                (a, b) => (b.startedAt ?? DateTime(0)).compareTo(
+                  a.startedAt ?? DateTime(0),
+                ),
+              );
+            return mine.take(10).map(_completionMap).toList();
+          });
+    });
+
+Map<String, dynamic> _completionMap(d.ChecklistCompletion c) => {
+  'checklistId': c.checklistId,
+  'checklistName': c.checklistName.isNotEmpty ? c.checklistName : null,
+  'status': c.status.name,
+  'items': [
+    for (final i in c.items)
+      {'itemId': i.itemId, 'checked': i.checked, 'note': i.note},
+  ],
+  'startedAt': c.startedAt,
+  'completedAt': c.completedAt,
+  'completedBy': c.completedBy,
+  'signOffBy': c.signedOffBy,
+  'boatName': c.boatName,
+};
 
 class MaintenanceDashboardPage extends ConsumerWidget {
   const MaintenanceDashboardPage({super.key});
@@ -203,21 +243,30 @@ class MaintenanceDashboardPage extends ConsumerWidget {
   }
 }
 
-class _BoatChecklistHistory extends StatelessWidget {
+class _BoatChecklistHistory extends ConsumerWidget {
   const _BoatChecklistHistory({required this.boatName});
   final String boatName;
 
   @override
-  Widget build(BuildContext context) {
-    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: FirebaseFirestore.instance
-          .collection('checklist_completions')
-          .where('boatName', isEqualTo: boatName)
-          .orderBy('startedAt', descending: true)
-          .limit(10)
-          .snapshots(),
-      builder: (context, snapshot) {
-        final docs = snapshot.data?.docs ?? [];
+  Widget build(BuildContext context, WidgetRef ref) {
+    final snapshot = ref.watch(_boatCompletionsProvider(boatName));
+    Future<List<Map<String, dynamic>>?> loadTemplate(String id) async {
+      final t = await ref.read(checklistsRepositoryProvider).getTemplate(id);
+      return t?.items
+          .map(
+            (i) => <String, dynamic>{
+              'id': i.id,
+              'title': i.title,
+              'description': i.description,
+              'category': i.category,
+            },
+          )
+          .toList();
+    }
+
+    return Builder(
+      builder: (context) {
+        final docs = snapshot.value ?? const <Map<String, dynamic>>[];
         if (docs.isEmpty && !snapshot.hasError) {
           return const SizedBox.shrink();
         }
@@ -251,8 +300,7 @@ class _BoatChecklistHistory extends StatelessWidget {
                   Text('No completed checklists',
                       style: Theme.of(context).textTheme.bodySmall)
                 else
-                  ...docs.map((doc) {
-                    final d = doc.data();
+                  ...docs.map((d) {
                     final checklistName =
                         d['checklistName'] as String? ?? d['checklistId'] as String? ?? 'Checklist';
                     final status = d['status'] as String? ?? '';
@@ -262,8 +310,8 @@ class _BoatChecklistHistory extends StatelessWidget {
 
                     DateTime? startedAt;
                     final startRaw = d['startedAt'];
-                    if (startRaw is Timestamp) {
-                      startedAt = startRaw.toDate();
+                    if (startRaw is DateTime) {
+                      startedAt = startRaw;
                     } else if (startRaw is String) {
                       startedAt = DateTime.tryParse(startRaw);
                     }
@@ -276,7 +324,12 @@ class _BoatChecklistHistory extends StatelessWidget {
                     };
 
                     return InkWell(
-                      onTap: () => _showCompletionDetail(context, d, checklistName),
+                      onTap: () => _showCompletionDetail(
+                        context,
+                        d,
+                        checklistName,
+                        loadTemplate,
+                      ),
                       borderRadius: BorderRadius.circular(6),
                       child: Padding(
                         padding: const EdgeInsets.only(bottom: 8),
@@ -349,6 +402,7 @@ class _BoatChecklistHistory extends StatelessWidget {
     BuildContext context,
     Map<String, dynamic> data,
     String checklistName,
+    Future<List<Map<String, dynamic>>?> Function(String id) loadTemplate,
   ) {
     final items = (data['items'] as List<dynamic>? ?? [])
         .cast<Map<String, dynamic>>();
@@ -361,16 +415,16 @@ class _BoatChecklistHistory extends StatelessWidget {
 
     DateTime? startedAt;
     final startRaw = data['startedAt'];
-    if (startRaw is Timestamp) {
-      startedAt = startRaw.toDate();
+    if (startRaw is DateTime) {
+      startedAt = startRaw;
     } else if (startRaw is String) {
       startedAt = DateTime.tryParse(startRaw);
     }
 
     DateTime? completedAt;
     final compRaw = data['completedAt'];
-    if (compRaw is Timestamp) {
-      completedAt = compRaw.toDate();
+    if (compRaw is DateTime) {
+      completedAt = compRaw;
     } else if (compRaw is String) {
       completedAt = DateTime.tryParse(compRaw);
     }
@@ -466,18 +520,12 @@ class _BoatChecklistHistory extends StatelessWidget {
 
                 // Item list — look up template for titles
                 Expanded(
-                  child: FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                  child: FutureBuilder<List<Map<String, dynamic>>?>(
                     future: checklistId.isNotEmpty
-                        ? FirebaseFirestore.instance
-                            .collection('checklists')
-                            .doc(checklistId)
-                            .get()
+                        ? loadTemplate(checklistId)
                         : null,
                     builder: (context, templateSnap) {
-                      final templateItems =
-                          (templateSnap.data?.data()?['items']
-                                  as List<dynamic>?)
-                              ?.cast<Map<String, dynamic>>();
+                      final templateItems = templateSnap.data;
 
                       return ListView.separated(
                         itemCount: items.length,

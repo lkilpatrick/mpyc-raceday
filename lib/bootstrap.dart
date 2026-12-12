@@ -1,5 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart' show FirebaseAuth;
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -7,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mpyc_raceday/core/app_config.dart';
 import 'package:mpyc_raceday/core/error_handler.dart';
-import 'package:mpyc_raceday/core/offline_queue.dart';
 import 'package:mpyc_raceday/features/auth/presentation/club_access.dart';
 import 'package:mpyc_raceday/firebase_options.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -29,13 +26,9 @@ Future<void> bootstrap(Widget app) async {
     } catch (_) {
       // Already initialized (e.g. by google-services.json on Android)
     }
-
-    if (AppConfig.useSupabase && FirebaseAuth.instance.currentUser != null) {
-      await FirebaseAuth.instance.signOut();
-    }
   }
-  // Supabase (Postgres) backend. Runs alongside Firebase while screens move
-  // over; Firebase goes away in Phase 8 except for push (FCM).
+  // Supabase (Postgres) is the backend. Firebase is still initialised for
+  // the few admin/weather screens not yet moved; it goes away after them.
   final uri = Uri.base;
   final resetRoute =
       kIsWeb &&
@@ -64,16 +57,6 @@ Future<void> bootstrap(Widget app) async {
       uri: Uri(path: '/'),
       replace: true,
     );
-  }
-  if (AppConfig.clubSlug == 'mpyc') {
-    // Enable Firestore offline persistence
-    FirebaseFirestore.instance.settings = const Settings(
-      persistenceEnabled: true,
-      cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
-    );
-
-    // Initialize offline write queue
-    OfflineQueue.instance.init();
   }
   runApp(
     ProviderScope(

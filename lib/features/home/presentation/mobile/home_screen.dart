@@ -436,7 +436,10 @@ class _YourBoatCardState extends ConsumerState<_YourBoatCard> {
           .first;
       final stored = me?.boatPhotoUrl;
       if (stored == null || stored.isEmpty) return;
-      final url = await ref.read(storedFileUrlProvider(stored).future);
+      final url = await resolveStoredFileUrl(
+        ref.read(fileStorageProvider),
+        stored,
+      );
       if (mounted) setState(() => _boatPhotoUrl = url);
     } catch (_) {}
   }
@@ -469,7 +472,10 @@ class _YourBoatCardState extends ConsumerState<_YourBoatCard> {
           .read(memberRepositoryProvider)
           .updateMyProfile(club.id, d.MemberProfileUpdate(boatPhotoUrl: stored));
       ref.invalidate(storedFileUrlProvider(stored));
-      final url = await ref.read(storedFileUrlProvider(stored).future);
+      final url = await resolveStoredFileUrl(
+        ref.read(fileStorageProvider),
+        stored,
+      );
 
       if (mounted) setState(() => _boatPhotoUrl = url);
     } catch (e) {
