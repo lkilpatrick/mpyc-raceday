@@ -1,16 +1,16 @@
 import 'dart:async';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 
+import '../../../../core/race_day_providers.dart';
 import '../../../../shared/services/audit_service.dart';
 import '../../../auth/data/auth_providers.dart';
 import '../../../boat_checkin/data/models/boat.dart';
 import '../../../boat_checkin/presentation/boat_checkin_providers.dart';
+import '../../application/skipper_checkin_service.dart';
 import '../widgets/weather_header.dart';
 
 /// Skipper check-in screen — select/change boat, then check in with GPS.
@@ -97,23 +97,24 @@ class _SkipperCheckinScreenState extends ConsumerState<SkipperCheckinScreen> {
         children: [
           const WeatherHeader(),
           Expanded(
-            child: StreamBuilder<DocumentSnapshot>(
-              stream: FirebaseFirestore.instance
-                  .collection('race_events')
-                  .doc(widget.eventId)
-                  .snapshots(),
-              builder: (context, snap) {
-                if (!snap.hasData || !snap.data!.exists) {
+            child: Builder(
+              builder: (context) {
+                final eventAsync = ref.watch(raceEventProvider(widget.eventId));
+                if (eventAsync.isLoading) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                final event = eventAsync.value;
+                if (event == null) {
                   return const Center(
                       child: Text('Race event not found',
                           style: TextStyle(color: Colors.grey)));
                 }
-
-                final d = snap.data!.data() as Map<String, dynamic>;
-                final name = d['name'] as String? ?? 'Race Day';
-                final status = d['status'] as String? ?? 'setup';
-                final courseName = d['courseName'] as String?;
-                final courseNumber = d['courseNumber'] as String?;
+                final name = event.name.isEmpty ? 'Race Day' : event.name;
+                final status = event.sessionStatus.wire;
+                final courseName = event.courseId == null
+                    ? null
+                    : ref.watch(courseNameProvider(event.courseId!)).value;
+                const String? courseNumber = null;
 
                 return ListView(
                   padding: const EdgeInsets.all(16),
@@ -430,97 +431,42 @@ class _SkipperCheckinScreenState extends ConsumerState<SkipperCheckinScreen> {
         return;
       }
 
-      final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
-      if (uid.isEmpty) {
-        setState(() {
-          _error = 'Not logged in.';
-          _checking = false;
-        });
-        return;
-      }
-
       final member = ref.read(currentUserProvider).value;
       final boatClass = _classCtrl.text.trim();
       final phrf = int.tryParse(_phrfCtrl.text.trim());
 
-      // 2. Save boat info to member profile (persists for next time)
-      await FirebaseFirestore.instance
-          .collection('members')
-          .doc(member?.id ?? uid)
-          .update({
-        'boatName': boatName,
-        'sailNumber': sail,
-        'boatClass': boatClass,
-        'phrfRating': phrf,
-      });
-
-      // 3. Update fleet record if this boat exists, or create one
-      if (_selectedFleetBoat != null) {
-        // Update existing fleet boat if fields changed
-        final fb = _selectedFleetBoat!;
-        if (fb.boatName != boatName ||
-            fb.boatClass != boatClass ||
-            fb.phrfRating != phrf) {
-          await FirebaseFirestore.instance
-              .collection('boats')
-              .doc(fb.id)
-              .update({
-            'boatName': boatName,
-            'boatClass': boatClass,
-            'phrfRating': phrf,
-          });
-        }
-      } else if (_useCustomBoat && sail.isNotEmpty) {
-        // Check if this sail number already exists in fleet
-        final existing = await FirebaseFirestore.instance
-            .collection('boats')
-            .where('sailNumber', isEqualTo: sail)
-            .limit(1)
-            .get();
-        if (existing.docs.isEmpty) {
-          // Create new fleet entry
-          await FirebaseFirestore.instance.collection('boats').add({
-            'sailNumber': sail,
-            'boatName': boatName,
-            'ownerName': member?.displayName ?? '',
-            'boatClass': boatClass,
-            'phrfRating': phrf,
-            'isActive': true,
-            'isRCFleet': false,
-            'raceCount': 0,
-          });
-        } else {
-          // Update existing fleet entry
-          await FirebaseFirestore.instance
-              .collection('boats')
-              .doc(existing.docs.first.id)
-              .update({
-            'boatName': boatName,
-            'boatClass': boatClass,
-            'phrfRating': phrf,
-          });
-        }
+      Position? pos;
+      try {
+        pos = await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.high,
+            timeLimit: Duration(seconds: 10),
+          ),
+        );
+      } catch (_) {
+        // Non-fatal: race mode publishes positions once it starts.
       }
 
-      // 4. Create check-in record
-      final checkinRef =
-          await FirebaseFirestore.instance.collection('boat_checkins').add({
-        'eventId': widget.eventId,
-        'memberId': uid,
-        'sailNumber': sail,
-        'boatName': boatName,
-        'boatClass': boatClass,
-        'phrfRating': phrf,
-        'skipperName': member?.displayName ?? '',
-        'status': 'checked_in',
-        'checkedInAt': FieldValue.serverTimestamp(),
-      });
+      final checkinId = await ref.read(skipperCheckinServiceProvider).checkIn(
+            SkipperCheckinInput(
+              eventId: widget.eventId,
+              sailNumber: sail,
+              boatName: boatName,
+              boatClass: boatClass,
+              phrfRating: phrf,
+              fleetBoatId: _useCustomBoat ? null : _selectedFleetBoat?.id,
+              skipperName: member?.displayName ?? '',
+              lat: pos?.latitude,
+              lon: pos?.longitude,
+              heading: pos?.heading,
+              accuracyM: pos?.accuracy,
+            ),
+          );
 
-      // 4b. Audit log — mobile check-in
       unawaited(AuditService().log(
         action: 'skipper_checkin',
         entityType: 'boat_checkin',
-        entityId: checkinRef.id,
+        entityId: checkinId,
         category: 'checkin',
         source: 'mobile',
         details: {
@@ -530,34 +476,6 @@ class _SkipperCheckinScreenState extends ConsumerState<SkipperCheckinScreen> {
           'skipperName': member?.displayName ?? '',
         },
       ));
-
-      // 5. Write initial live position
-      try {
-        final pos = await Geolocator.getCurrentPosition(
-          locationSettings: const LocationSettings(
-            accuracy: LocationAccuracy.high,
-            timeLimit: Duration(seconds: 10),
-          ),
-        );
-        await FirebaseFirestore.instance
-            .collection('live_positions')
-            .doc(uid)
-            .set({
-          'lat': pos.latitude,
-          'lon': pos.longitude,
-          'speedKnots': 0,
-          'heading': pos.heading,
-          'accuracy': pos.accuracy,
-          'eventId': widget.eventId,
-          'memberId': uid,
-          'boatName': boatName,
-          'sailNumber': sail,
-          'source': 'skipper',
-          'updatedAt': FieldValue.serverTimestamp(),
-        });
-      } catch (_) {
-        // Non-fatal — position will be written once race mode starts
-      }
 
       unawaited(HapticFeedback.heavyImpact());
       setState(() {

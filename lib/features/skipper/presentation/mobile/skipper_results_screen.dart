@@ -1,7 +1,9 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:raceday_domain/data.dart';
+
+import '../../../../core/race_day_providers.dart';
 
 import '../../../auth/data/auth_providers.dart';
 import '../widgets/weather_header.dart';
@@ -29,26 +31,29 @@ class SkipperResultsScreen extends ConsumerWidget {
   }
 }
 
-class _ResultsBody extends StatelessWidget {
+class _ResultsBody extends ConsumerWidget {
   const _ResultsBody({required this.mySail});
   final String mySail;
 
+  static const _shown = {
+    RaceSessionStatus.finalized,
+    RaceSessionStatus.review,
+    RaceSessionStatus.scoring,
+    RaceSessionStatus.running,
+  };
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final docs = (ref.watch(recentEventsProvider).value ?? const <RaceEvent>[])
+        .where((e) => _shown.contains(e.sessionStatus))
+        .take(10)
+        .toList();
     return Column(
       children: [
         const WeatherHeader(),
         Expanded(
-          child: StreamBuilder<QuerySnapshot>(
-            stream: FirebaseFirestore.instance
-                .collection('race_events')
-                .where('status',
-                    whereIn: ['finalized', 'review', 'scoring', 'running'])
-                .orderBy('date', descending: true)
-                .limit(10)
-                .snapshots(),
-            builder: (context, snap) {
-              final docs = snap.data?.docs ?? [];
+          child: Builder(
+            builder: (context) {
               if (docs.isEmpty) {
                 return Center(
                   child: Column(
@@ -69,11 +74,10 @@ class _ResultsBody extends StatelessWidget {
                 itemCount: docs.length,
                 itemBuilder: (context, i) {
                   final doc = docs[i];
-                  final d = doc.data() as Map<String, dynamic>;
-                  final name = d['name'] as String? ?? 'Race';
-                  final date = (d['date'] as Timestamp?)?.toDate();
-                  final status = d['status'] as String? ?? '';
-                  final raceStartId = d['raceStartId'] as String?;
+                  final name = doc.name.isEmpty ? 'Race' : doc.name;
+                  final date = doc.eventDate;
+                  final status = doc.sessionStatus.wire;
+                  final raceStartId = doc.raceStartId;
 
                   return _RaceResultCard(
                     eventId: doc.id,
@@ -166,7 +170,7 @@ class _RaceResultCard extends StatelessWidget {
   }
 }
 
-class _FinishList extends StatelessWidget {
+class _FinishList extends ConsumerWidget {
   const _FinishList({
     required this.raceStartId,
     required this.mySailNumber,
@@ -176,15 +180,11 @@ class _FinishList extends StatelessWidget {
   final String mySailNumber;
 
   @override
-  Widget build(BuildContext context) {
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('finish_records')
-          .where('raceStartId', isEqualTo: raceStartId)
-          .orderBy('position')
-          .snapshots(),
-      builder: (context, snap) {
-        final docs = snap.data?.docs ?? [];
+  Widget build(BuildContext context, WidgetRef ref) {
+    final docs = [...?ref.watch(finishesForStartProvider(raceStartId)).value]
+      ..sort((a, b) => (a.position ?? 999).compareTo(b.position ?? 999));
+    return Builder(
+      builder: (context) {
         if (docs.isEmpty) {
           return const Padding(
             padding: EdgeInsets.all(16),
@@ -238,14 +238,11 @@ class _FinishList extends StatelessWidget {
                 ),
               ),
               ...docs.map((doc) {
-                final f = doc.data() as Map<String, dynamic>;
-                final pos = f['position'] as int? ?? 0;
-                final sail = f['sailNumber'] as String? ?? '';
-                final boat = f['boatName'] as String? ?? '';
-                final elapsed =
-                    (f['elapsedSeconds'] as num?)?.toDouble() ?? 0;
-                final letterScore =
-                    f['letterScore'] as String? ?? 'finished';
+                final pos = doc.position ?? 0;
+                final sail = doc.sailNumber;
+                final boat = doc.boatName;
+                final elapsed = doc.elapsedSeconds ?? 0;
+                final letterScore = doc.code.name;
                 final isFinished = letterScore == 'finished';
                 final isMe = mySailNumber.isNotEmpty &&
                     sail == mySailNumber;

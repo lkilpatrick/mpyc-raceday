@@ -1,15 +1,17 @@
 import 'dart:async';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:intl/intl.dart';
+import 'package:raceday_domain/data.dart' show CheckinStatus;
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../../../../core/backend_providers.dart';
+import '../../../../core/race_day_providers.dart';
+
 import '../../../auth/data/auth_providers.dart';
-import '../../../race_mode/data/gps_track_service.dart';
+import '../../../race_mode/application/race_track_recorder.dart';
 import '../../../race_mode/data/models/race_track.dart';
 import '../widgets/weather_header.dart';
 
@@ -53,9 +55,26 @@ class _SkipperRaceScreenState extends ConsumerState<SkipperRaceScreen> {
   // GPS permission state
   bool _permissionDenied = false;
 
-  // Track service for live_tracks storage
-  final _trackService = GpsTrackService();
-  DateTime? _lastTrackWrite;
+  // Stores batched track points and broadcasts live positions to RC.
+  RaceTrackRecorder? _recorder;
+
+  RaceTrackRecorder? get _rec {
+    if (_recorder != null) return _recorder;
+    final clubId = ref.read(currentClubIdProvider);
+    final uid = ref.read(currentUidProvider);
+    if (clubId == null || uid == null) return null;
+    final member = ref.read(currentUserProvider).value;
+    return _recorder = RaceTrackRecorder(
+      clubId: clubId,
+      eventId: widget.eventId,
+      boatKey: uid,
+      userId: uid,
+      sailNumber: member?.sailNumber ?? '',
+      boatName: member?.boatName ?? '',
+      boatClass: member?.boatClass,
+      tracking: ref.read(trackingRepositoryProvider),
+    );
+  }
 
   @override
   void initState() {
@@ -68,6 +87,7 @@ class _SkipperRaceScreenState extends ConsumerState<SkipperRaceScreen> {
     _positionSub?.cancel();
     _elapsedTimer?.cancel();
     WakelockPlus.disable();
+    unawaited(_recorder?.flush());
     super.dispose();
   }
 
@@ -146,53 +166,11 @@ class _SkipperRaceScreenState extends ConsumerState<SkipperRaceScreen> {
       return;
     }
     _lastLiveWrite = now;
-
-    final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
-    if (uid.isEmpty) return;
-    final member = ref.read(currentUserProvider).value;
-
-    FirebaseFirestore.instance.collection('live_positions').doc(uid).set({
-      'lat': pos.latitude,
-      'lon': pos.longitude,
-      'speedKnots': speedKnots,
-      'heading': pos.heading,
-      'accuracy': pos.accuracy,
-      'eventId': widget.eventId,
-      'memberId': uid,
-      'boatName': member?.boatName ?? '',
-      'sailNumber': member?.sailNumber ?? '',
-      'source': 'skipper',
-      'updatedAt': FieldValue.serverTimestamp(),
-    });
+    unawaited(_rec?.publish(_trackPoints.last));
   }
 
   void _writeTrackPoint(Position pos, double speedKnots) {
-    // Throttle track writes to every 5 seconds
-    final now = DateTime.now();
-    if (_lastTrackWrite != null &&
-        now.difference(_lastTrackWrite!).inSeconds < 5) {
-      return;
-    }
-    _lastTrackWrite = now;
-
-    final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
-    if (uid.isEmpty) return;
-    final member = ref.read(currentUserProvider).value;
-
-    _trackService.writeTrackPoint(
-      eventId: widget.eventId,
-      boatKey: uid,
-      point: TrackPoint(
-        lat: pos.latitude,
-        lon: pos.longitude,
-        timestamp: now,
-        speedKnots: speedKnots,
-        heading: pos.heading,
-        accuracy: pos.accuracy,
-      ),
-      sailNumber: member?.sailNumber,
-      boatName: member?.boatName,
-    );
+    unawaited(_rec?.record(_trackPoints.last));
   }
 
   void _checkFinishZone(double lat, double lon) {
@@ -277,34 +255,25 @@ class _SkipperRaceScreenState extends ConsumerState<SkipperRaceScreen> {
     _elapsedTimer?.cancel();
     WakelockPlus.disable();
     setState(() => _trackingActive = false);
-
-    // Remove live position
-    final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
-    if (uid.isNotEmpty) {
-      FirebaseFirestore.instance
-          .collection('live_positions')
-          .doc(uid)
-          .delete()
-          .catchError((_) {});
-    }
+    unawaited(_rec?.flush());
   }
 
   Future<void> _updateCheckinStatus(String status) async {
-    final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
-    if (uid.isEmpty) return;
     try {
-      final snap = await FirebaseFirestore.instance
-          .collection('boat_checkins')
-          .where('eventId', isEqualTo: widget.eventId)
-          .where('memberId', isEqualTo: uid)
-          .limit(1)
-          .get();
-      if (snap.docs.isNotEmpty) {
-        await snap.docs.first.reference.update({
-          'status': status,
-          'finishedAt': FieldValue.serverTimestamp(),
-        });
-      }
+      final checkin = await ref
+          .read(checkinRepositoryProvider)
+          .watchCheckins(widget.eventId)
+          .first;
+      final uid = ref.read(currentUidProvider);
+      final mine = checkin.where(
+        (c) => uid != null && (c.skipperUserId == uid || c.checkedInBy == uid),
+      );
+      if (mine.isEmpty) return;
+      await ref.read(checkinRepositoryProvider).updateStatus(
+            mine.first.id,
+            status == 'dnf' ? CheckinStatus.dnf : CheckinStatus.finished,
+            finishedAt: DateTime.now(),
+          );
     } catch (_) {}
   }
 
@@ -313,35 +282,20 @@ class _SkipperRaceScreenState extends ConsumerState<SkipperRaceScreen> {
     setState(() => _uploading = true);
 
     try {
-      final member = ref.read(currentUserProvider).value;
-      final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
-
       final avgSpeed = _trackPoints.isNotEmpty
           ? _trackPoints.map((p) => p.speedKnots ?? 0).reduce((a, b) => a + b) /
                 _trackPoints.length
           : 0.0;
 
-      final track = RaceTrack(
-        id: '',
-        memberId: member?.id ?? uid,
-        eventId: widget.eventId,
-        eventName: '',
-        courseId: '',
-        date: _raceStartTime ?? DateTime.now(),
-        startTime: _raceStartTime ?? DateTime.now(),
-        finishTime: _finishTime,
-        points: _trackPoints,
-        boatName: member?.boatName,
-        sailNumber: member?.sailNumber,
-        boatClass: member?.boatClass,
+      final rec = _rec;
+      if (rec == null) throw StateError('Not signed in');
+      await rec.finish(
+        startedAt: _raceStartTime,
+        finishedAt: _finishTime,
         distanceNm: _totalDistanceNm,
-        avgSpeedKnots: avgSpeed,
-        maxSpeedKnots: _maxSpeedKnots,
+        maxSpeedKts: _maxSpeedKnots,
+        avgSpeedKts: avgSpeed,
       );
-
-      await FirebaseFirestore.instance
-          .collection('race_tracks')
-          .add(track.toMap());
 
       if (mounted) {
         setState(() {
@@ -394,23 +348,18 @@ class _SkipperRaceScreenState extends ConsumerState<SkipperRaceScreen> {
         children: [
           const WeatherHeader(),
           // Listen to race event for start time and status changes
-          StreamBuilder<DocumentSnapshot>(
-            stream: FirebaseFirestore.instance
-                .collection('race_events')
-                .doc(widget.eventId)
-                .snapshots(),
-            builder: (context, snap) {
-              if (snap.hasData && snap.data!.exists) {
-                final d = snap.data!.data() as Map<String, dynamic>;
-                final st = (d['startTime'] as Timestamp?)?.toDate();
-                final status = d['status'] as String? ?? '';
+          Builder(
+            builder: (context) {
+              final ev = ref.watch(raceEventProvider(widget.eventId)).value;
+              if (ev != null) {
+                final st = ev.startedAt;
+                final status = ev.sessionStatus.wire;
 
                 // Check for finish zone coordinates
-                final finishLat = (d['finishLat'] as num?)?.toDouble();
-                final finishLon = (d['finishLon'] as num?)?.toDouble();
+                final finishLat = ev.finishLat;
+                final finishLon = ev.finishLon;
                 final finishRadius =
-                    (d['finishZoneRadius'] as num?)?.toDouble() ??
-                    _defaultFinishZoneRadius;
+                    ev.finishZoneRadiusM?.toDouble() ?? _defaultFinishZoneRadius;
 
                 WidgetsBinding.instance.addPostFrameCallback((_) {
                   if (mounted) {

@@ -1,9 +1,8 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import '../../../../core/race_day_providers.dart';
 
 import '../../../auth/data/auth_providers.dart';
 import '../widgets/weather_header.dart';
@@ -103,67 +102,22 @@ class _ActiveRaceCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final now = DateTime.now();
-    final todayStart = DateTime(now.year, now.month, now.day);
-    final todayEnd = todayStart.add(const Duration(days: 1));
-
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('race_events')
-          .where('date',
-              isGreaterThanOrEqualTo: Timestamp.fromDate(todayStart))
-          .where('date', isLessThan: Timestamp.fromDate(todayEnd))
-          .limit(1)
-          .snapshots(),
-      builder: (context, snap) {
-        final docs = snap.data?.docs ?? [];
-        if (docs.isEmpty) {
-          return _noRaceCard(context);
-        }
-
-        final doc = docs.first;
-        final d = doc.data() as Map<String, dynamic>;
-        final eventId = doc.id;
-        final name = d['name'] as String? ?? 'Race Day';
-        final status = d['status'] as String? ?? 'setup';
-        final startTime = (d['startTime'] as Timestamp?)?.toDate();
-        final courseName = d['courseName'] as String?;
-
-        final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
-
-        // Check if this skipper is checked in
-        return StreamBuilder<QuerySnapshot>(
-          stream: FirebaseFirestore.instance
-              .collection('boat_checkins')
-              .where('eventId', isEqualTo: eventId)
-              .where('memberId', isEqualTo: uid)
-              .limit(1)
-              .snapshots(),
-          builder: (context, checkinSnap) {
-            final isCheckedIn =
-                (checkinSnap.data?.docs ?? []).isNotEmpty;
-            final checkinDoc = isCheckedIn
-                ? checkinSnap.data!.docs.first
-                : null;
-            final checkinData = checkinDoc?.data()
-                as Map<String, dynamic>?;
-            final boatStatus =
-                checkinData?['status'] as String? ?? 'checked_in';
-
-            return _buildRaceCard(
-              context: context,
-              ref: ref,
-              eventId: eventId,
-              name: name,
-              status: status,
-              startTime: startTime,
-              courseName: courseName,
-              isCheckedIn: isCheckedIn,
-              boatStatus: boatStatus,
-            );
-          },
-        );
-      },
+    final event = ref.watch(todaysEventProvider).value;
+    if (event == null) return _noRaceCard(context);
+    final checkin = ref.watch(myCheckinProvider(event.id)).value;
+    final courseName = event.courseId == null
+        ? null
+        : ref.watch(courseNameProvider(event.courseId!)).value;
+    return _buildRaceCard(
+      context: context,
+      ref: ref,
+      eventId: event.id,
+      name: event.name.isEmpty ? 'Race Day' : event.name,
+      status: event.sessionStatus.wire,
+      startTime: event.startedAt,
+      courseName: courseName,
+      isCheckedIn: checkin != null,
+      boatStatus: checkin?.status.wire ?? 'checked_in',
     );
   }
 
@@ -467,21 +421,17 @@ class _QuickAction extends StatelessWidget {
 // Skipper Profile Badge
 // ─────────────────────────────────────────────────────────────────
 
-class _SkipperProfileBadge extends StatelessWidget {
+class _SkipperProfileBadge extends ConsumerWidget {
   const _SkipperProfileBadge();
 
   @override
-  Widget build(BuildContext context) {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
-    if (uid == null) return const SizedBox.shrink();
-
-    return StreamBuilder<DocumentSnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('skipper_profiles')
-          .doc(uid)
-          .snapshots(),
-      builder: (context, snap) {
-        if (!snap.hasData || !snap.data!.exists) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final profileAsync = ref.watch(myProfileProvider);
+    if (profileAsync.isLoading) return const SizedBox.shrink();
+    final profile = profileAsync.value;
+    return Builder(
+      builder: (context) {
+        if (profile == null) {
           return Card(
             color: Colors.teal.shade50,
             child: InkWell(
@@ -507,10 +457,9 @@ class _SkipperProfileBadge extends StatelessWidget {
           );
         }
 
-        final d = snap.data!.data() as Map<String, dynamic>;
-        final name = d['displayName'] as String? ?? '';
-        final boat = d['boatLabel'] as String? ?? '';
-        final sail = d['sailNumber'] as String? ?? '';
+        final name = profile.displayName;
+        final boat = profile.boatLabel ?? '';
+        final sail = profile.sailNumber ?? '';
 
         return Card(
           child: InkWell(
@@ -569,34 +518,19 @@ class _SkipperProfileBadge extends StatelessWidget {
 // Recent Results Preview
 // ─────────────────────────────────────────────────────────────────
 
-class _RecentResultsPreview extends StatelessWidget {
+class _RecentResultsPreview extends ConsumerWidget {
   const _RecentResultsPreview();
 
   @override
-  Widget build(BuildContext context) {
-    // Query without orderBy to avoid composite index; sort client-side
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('race_events')
-          .where('status', whereIn: ['finalized', 'review'])
-          .snapshots(),
-      builder: (context, snap) {
-        final allDocs = snap.data?.docs ?? [];
-        if (allDocs.isEmpty) return const SizedBox.shrink();
-        // Sort by date descending client-side
-        allDocs.sort((a, b) {
-          final aDate = (a.data() as Map<String, dynamic>)['date'] as Timestamp?;
-          final bDate = (b.data() as Map<String, dynamic>)['date'] as Timestamp?;
-          if (aDate == null || bDate == null) return 0;
-          return bDate.compareTo(aDate);
-        });
-        final docs = [allDocs.first];
-
-        final d = docs.first.data() as Map<String, dynamic>;
-        final name = d['name'] as String? ?? 'Race';
-        final date = (d['date'] as Timestamp?)?.toDate();
-        final raceStartId = d['raceStartId'] as String?;
-
+  Widget build(BuildContext context, WidgetRef ref) {
+    final events = ref.watch(resultEventsProvider).value ?? const [];
+    if (events.isEmpty) return const SizedBox.shrink();
+    final latest = events.first;
+    final name = latest.name.isEmpty ? 'Race' : latest.name;
+    final date = latest.eventDate;
+    final raceStartId = latest.raceStartId;
+    return Builder(
+      builder: (context) {
         if (raceStartId == null) return const SizedBox.shrink();
 
         return Column(
@@ -622,26 +556,21 @@ class _RecentResultsPreview extends StatelessWidget {
                   children: [
                     Text(name,
                         style: const TextStyle(fontWeight: FontWeight.w600)),
-                    if (date != null)
                       Text(DateFormat.MMMd().format(date),
                           style: const TextStyle(
                               fontSize: 12, color: Colors.grey)),
                     const SizedBox(height: 8),
                     // Top 3 finishes
-                    StreamBuilder<QuerySnapshot>(
-                      stream: FirebaseFirestore.instance
-                          .collection('finish_records')
-                          .where('raceStartId', isEqualTo: raceStartId)
-                          .snapshots(),
-                      builder: (context, fSnap) {
-                        var fDocs = fSnap.data?.docs ?? [];
-                        // Sort by position client-side, take top 3
-                        fDocs.sort((a, b) {
-                          final aPos = ((a.data() as Map<String, dynamic>)['position'] as num?) ?? 999;
-                          final bPos = ((b.data() as Map<String, dynamic>)['position'] as num?) ?? 999;
-                          return aPos.compareTo(bPos);
-                        });
-                        if (fDocs.length > 3) fDocs = fDocs.sublist(0, 3);
+                    Builder(
+                      builder: (context) {
+                        final all = [
+                          ...?ref.watch(finishesForStartProvider(raceStartId)).value,
+                        ]..sort(
+                            (a, b) => (a.position ?? 999).compareTo(
+                              b.position ?? 999,
+                            ),
+                          );
+                        final fDocs = all.take(3).toList();
                         if (fDocs.isEmpty) {
                           return const Text('No finishes recorded',
                               style: TextStyle(
@@ -649,13 +578,9 @@ class _RecentResultsPreview extends StatelessWidget {
                         }
                         return Column(
                           children: fDocs.map((fd) {
-                            final f =
-                                fd.data() as Map<String, dynamic>;
-                            final pos = f['position'] as int? ?? 0;
-                            final sail =
-                                f['sailNumber'] as String? ?? '';
-                            final boat =
-                                f['boatName'] as String? ?? '';
+                            final pos = fd.position ?? 0;
+                            final sail = fd.sailNumber;
+                            final boat = fd.boatName;
                             return Padding(
                               padding: const EdgeInsets.symmetric(
                                   vertical: 2),

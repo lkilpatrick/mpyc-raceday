@@ -1,0 +1,162 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:raceday_domain/data.dart';
+
+import 'backend_providers.dart';
+
+/// Shared read models for the skipper, crew, viewer and home screens.
+///
+/// Screens watch these instead of querying the backend directly, so the
+/// backend stays behind the domain repositories in [backend_providers].
+
+/// The signed-in Supabase user id, or null.
+final currentUidProvider = Provider<String?>(
+  (ref) => ref.watch(authUserProvider).value?.id,
+);
+
+/// The current club id, or null until the member's club has loaded.
+final currentClubIdProvider = Provider<String?>(
+  (ref) => ref.watch(currentClubProvider).value?.id,
+);
+
+Stream<T> _withClub<T>(Ref ref, Stream<T> Function(String clubId) build) {
+  final club = ref.watch(currentClubProvider);
+  if (club.isLoading) return const Stream.empty();
+  final id = club.value?.id;
+  if (id == null) {
+    return Stream.error(club.error ?? StateError('Not signed in to a club'));
+  }
+  return build(id);
+}
+
+/// Today's events for the club, earliest first.
+final todaysEventsProvider = StreamProvider.autoDispose<List<RaceEvent>>(
+  (ref) => _withClub(
+    ref,
+    (clubId) =>
+        ref.watch(raceEventRepositoryProvider).watchTodaysEvents(clubId),
+  ),
+);
+
+/// The first of today's events, or null when there is no racing today.
+final todaysEventProvider = Provider.autoDispose<AsyncValue<RaceEvent?>>(
+  (ref) => ref
+      .watch(todaysEventsProvider)
+      .whenData((events) => events.isEmpty ? null : events.first),
+);
+
+final raceEventProvider = StreamProvider.autoDispose.family<RaceEvent?, String>(
+  (ref, eventId) => ref.watch(raceEventRepositoryProvider).watchEvent(eventId),
+);
+
+/// Events from the last [days] days (default 60), newest first.
+final recentEventsProvider = StreamProvider.autoDispose<List<RaceEvent>>((ref) {
+  final now = DateTime.now();
+  return _withClub(
+    ref,
+    (clubId) => ref
+        .watch(raceEventRepositoryProvider)
+        .watchEvents(
+          clubId,
+          from: now.subtract(const Duration(days: 60)),
+          to: now.add(const Duration(days: 1)),
+        )
+        .map((e) => e.reversed.toList()),
+  );
+});
+
+/// Recent events whose results are in review or final, newest first.
+final resultEventsProvider = Provider.autoDispose<AsyncValue<List<RaceEvent>>>(
+  (ref) => ref
+      .watch(recentEventsProvider)
+      .whenData(
+        (events) => events
+            .where(
+              (e) =>
+                  e.sessionStatus == RaceSessionStatus.review ||
+                  e.sessionStatus == RaceSessionStatus.finalized,
+            )
+            .toList(),
+      ),
+);
+
+final eventStartsProvider = StreamProvider.autoDispose
+    .family<List<RaceStart>, String>(
+      (ref, eventId) =>
+          ref.watch(raceStartRepositoryProvider).watchStarts(eventId),
+    );
+
+final eventBoatCheckinsProvider = StreamProvider.autoDispose
+    .family<List<BoatCheckin>, String>(
+      (ref, eventId) =>
+          ref.watch(checkinRepositoryProvider).watchCheckins(eventId),
+    );
+
+/// The signed-in skipper's check-in for [eventId], or null.
+final myCheckinProvider = Provider.autoDispose
+    .family<AsyncValue<BoatCheckin?>, String>((ref, eventId) {
+      final uid = ref.watch(currentUidProvider);
+      return ref.watch(eventBoatCheckinsProvider(eventId)).whenData((all) {
+        for (final c in all) {
+          if (uid != null && (c.skipperUserId == uid || c.checkedInBy == uid)) {
+            return c;
+          }
+        }
+        return null;
+      });
+    });
+
+final finishesForStartProvider = StreamProvider.autoDispose
+    .family<List<FinishRecord>, String>(
+      (ref, raceStartId) => ref
+          .watch(finishRecordRepositoryProvider)
+          .watchFinishesForStart(raceStartId),
+    );
+
+final eventFinishesProvider = StreamProvider.autoDispose
+    .family<List<FinishRecord>, String>(
+      (ref, eventId) =>
+          ref.watch(finishRecordRepositoryProvider).watchFinishes(eventId),
+    );
+
+/// The signed-in user's race-day profile (boat and position) in this club.
+final myProfileProvider = StreamProvider.autoDispose<UserProfile?>(
+  (ref) => _withClub(
+    ref,
+    (clubId) => ref.watch(profileRepositoryProvider).watchMyProfile(clubId),
+  ),
+);
+
+/// Active boats in the club fleet, by sail number.
+final activeBoatsProvider = StreamProvider.autoDispose<List<Boat>>(
+  (ref) => _withClub(
+    ref,
+    (clubId) => ref
+        .watch(boatRepositoryProvider)
+        .watchBoats(clubId)
+        .map(
+          (b) => [...b]..sort((x, y) => x.sailNumber.compareTo(y.sailNumber)),
+        ),
+  ),
+);
+
+/// The club's primary weather station reading, or the first one.
+final primaryStationProvider = StreamProvider.autoDispose<StationReading?>(
+  (ref) => _withClub(
+    ref,
+    (clubId) =>
+        ref.watch(weatherRepositoryProvider).watchStations(clubId).map((s) {
+          if (s.isEmpty) return null;
+          return s.firstWhere((r) => r.isPrimary, orElse: () => s.first);
+        }),
+  ),
+);
+
+/// A course's display name ("Course 7"), or null.
+final courseNameProvider = FutureProvider.autoDispose.family<String?, String>((
+  ref,
+  courseId,
+) async {
+  final course = await ref.watch(courseRepositoryProvider).getCourse(courseId);
+  if (course == null) return null;
+  return course.name.isNotEmpty ? course.name : course.courseNumber;
+});

@@ -1,11 +1,10 @@
 import 'dart:async';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/race_day_providers.dart';
 import '../widgets/weather_header.dart';
 
 /// Skipper Race tab — embedded in MobileShell (no Scaffold).
@@ -15,69 +14,29 @@ class SkipperRaceTab extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final now = DateTime.now();
-    final todayStart = DateTime(now.year, now.month, now.day);
-    final todayEnd = todayStart.add(const Duration(days: 1));
-    final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+    final event = ref.watch(todaysEventProvider).value;
+    final checkin =
+        event == null ? null : ref.watch(myCheckinProvider(event.id)).value;
+    final courseName = event?.courseId == null
+        ? null
+        : ref.watch(courseNameProvider(event!.courseId!)).value;
 
     return Column(
       children: [
         const WeatherHeader(),
         Expanded(
-          child: StreamBuilder<QuerySnapshot>(
-            stream: FirebaseFirestore.instance
-                .collection('race_events')
-                .where(
-                  'date',
-                  isGreaterThanOrEqualTo: Timestamp.fromDate(todayStart),
-                )
-                .where('date', isLessThan: Timestamp.fromDate(todayEnd))
-                .limit(1)
-                .snapshots(),
-            builder: (context, snap) {
-              final docs = snap.data?.docs ?? [];
-              if (docs.isEmpty) {
-                return _noRace(context);
-              }
-
-              final doc = docs.first;
-              final d = doc.data() as Map<String, dynamic>;
-              final eventId = doc.id;
-              final name = d['name'] as String? ?? 'Race Day';
-              final status = d['status'] as String? ?? 'setup';
-              final startTime = (d['startTime'] as Timestamp?)?.toDate();
-              final courseName = d['courseName'] as String?;
-
-              return StreamBuilder<QuerySnapshot>(
-                stream: FirebaseFirestore.instance
-                    .collection('boat_checkins')
-                    .where('eventId', isEqualTo: eventId)
-                    .where('memberId', isEqualTo: uid)
-                    .limit(1)
-                    .snapshots(),
-                builder: (context, checkinSnap) {
-                  final isCheckedIn = (checkinSnap.data?.docs ?? []).isNotEmpty;
-                  final checkinData = isCheckedIn
-                      ? checkinSnap.data!.docs.first.data()
-                            as Map<String, dynamic>
-                      : null;
-                  final boatStatus =
-                      checkinData?['status'] as String? ?? 'checked_in';
-
-                  return _raceContent(
-                    context: context,
-                    eventId: eventId,
-                    name: name,
-                    status: status,
-                    startTime: startTime,
-                    courseName: courseName,
-                    isCheckedIn: isCheckedIn,
-                    boatStatus: boatStatus,
-                  );
-                },
-              );
-            },
-          ),
+          child: event == null
+              ? _noRace(context)
+              : _raceContent(
+                  context: context,
+                  eventId: event.id,
+                  name: event.name.isEmpty ? 'Race Day' : event.name,
+                  status: event.sessionStatus.wire,
+                  startTime: event.startedAt,
+                  courseName: courseName,
+                  isCheckedIn: checkin != null,
+                  boatStatus: checkin?.status.wire ?? 'checked_in',
+                ),
         ),
       ],
     );

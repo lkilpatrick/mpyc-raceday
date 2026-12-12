@@ -1,16 +1,20 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:raceday_backend_supabase/raceday_backend_supabase.dart';
+import 'package:raceday_domain/data.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' hide AuthUser;
 
-/// Centralized audit logging service. Writes every significant
-/// create / update / delete action to the `audit_logs` Firestore collection.
+import '../../core/app_config.dart';
+
+/// Centralized audit logging. Writes significant create / update / delete
+/// actions to the club's `audit_log` table through [AuditRepository].
+///
+/// Callers construct it without a ref (`AuditService().log(...)`), so it
+/// resolves the Supabase client and the current club itself.
 class AuditService {
-  AuditService({FirebaseFirestore? firestore})
-      : _firestore = firestore ?? FirebaseFirestore.instance;
+  AuditService({SupabaseClient? client}) : _client = client;
 
-  final FirebaseFirestore _firestore;
-  CollectionReference<Map<String, dynamic>> get _col =>
-      _firestore.collection('audit_logs');
+  final SupabaseClient? _client;
+  static String? _clubId;
 
   /// Log an action. [category] is used for filtering in the UI
   /// (e.g. 'checklist', 'incident', 'course', 'member', 'maintenance',
@@ -26,27 +30,32 @@ class AuditService {
     String source = 'web',
   }) async {
     try {
-      final uid =
-          userId ?? FirebaseAuth.instance.currentUser?.uid ?? 'unknown';
-      final displayName =
-          FirebaseAuth.instance.currentUser?.displayName ?? '';
-      final email = FirebaseAuth.instance.currentUser?.email ?? '';
-
-      await _col.add({
-        'userId': uid,
-        'userName': displayName.isNotEmpty
-            ? displayName
-            : email.isNotEmpty
-                ? email
-                : uid,
-        'action': action,
-        'category': category,
-        'entityType': entityType,
-        'entityId': entityId,
-        'details': details,
-        'source': source,
-        'timestamp': FieldValue.serverTimestamp(),
-      });
+      final client = _client ?? Supabase.instance.client;
+      final user = client.auth.currentUser;
+      if (user == null) return;
+      _clubId ??= (await SupabaseClubRepository(
+        client,
+      ).getClubBySlug(AppConfig.clubSlug))?.id;
+      final clubId = _clubId;
+      if (clubId == null) return;
+      final name =
+          user.userMetadata?['display_name'] as String? ??
+          user.userMetadata?['full_name'] as String? ??
+          user.email ??
+          user.id;
+      await SupabaseAuditRepository(client).log(
+        AuditEntry(
+          clubId: clubId,
+          action: action,
+          userId: userId ?? user.id,
+          userName: name,
+          category: category,
+          entityType: entityType,
+          entityId: entityId,
+          details: details,
+          source: source,
+        ),
+      );
     } catch (_) {
       // Audit logging is best-effort — never block the main operation
     }

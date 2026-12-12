@@ -1,11 +1,11 @@
 import 'dart:async';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 
+import '../../../../core/backend_providers.dart';
+import '../../../../core/race_day_providers.dart';
 import '../../../../shared/services/audit_service.dart';
 import '../../../incidents/data/models/race_incident.dart';
 import '../../../incidents/presentation/incidents_providers.dart';
@@ -69,45 +69,40 @@ class _SkipperIncidentScreenState
       }
     } catch (_) {}
 
+    final clubId = (await ref.read(currentClubProvider.future))?.id;
+    if (clubId == null) return;
+
     // Weather
     try {
-      final weatherDoc = await FirebaseFirestore.instance
-          .collection('weather')
-          .doc('mpyc_station')
-          .get();
-      if (weatherDoc.exists) {
-        final d = weatherDoc.data()!;
+      final stations =
+          await ref.read(weatherRepositoryProvider).watchStations(clubId).first;
+      final r = stations.isEmpty
+          ? null
+          : stations.firstWhere((s) => s.isPrimary, orElse: () => stations.first);
+      if (r != null) {
         _weatherSnap = WeatherSnapshot(
-          windSpeedKts: (d['speedKts'] as num?)?.toDouble(),
-          windSpeedMph: (d['speedMph'] as num?)?.toDouble(),
-          windDirDeg: (d['dirDeg'] as num?)?.toInt(),
-          windDirLabel: d['windDirLabel'] as String?,
-          gustKts: (d['gustKts'] as num?)?.toDouble(),
-          tempF: (d['tempF'] as num?)?.toDouble(),
-          humidity: (d['humidity'] as num?)?.toDouble(),
-          pressureInHg: (d['pressureInHg'] as num?)?.toDouble(),
-          source: d['source'] as String?,
-          stationName: d['station']?['name'] as String?,
+          windSpeedKts: r.speedKts,
+          windSpeedMph: r.speedKts == null ? null : r.speedKts! * 1.15078,
+          windDirDeg: r.dirDeg,
+          gustKts: r.gustKts,
+          tempF: r.tempF,
+          humidity: r.humidity,
+          pressureInHg: r.pressureInHg,
+          source: r.source,
+          stationName: r.stationName,
         );
       }
     } catch (_) {}
 
     // Today's event
-    final now = DateTime.now();
-    final todayStart = DateTime(now.year, now.month, now.day);
-    final todayEnd = todayStart.add(const Duration(days: 1));
     try {
-      final snap = await FirebaseFirestore.instance
-          .collection('race_events')
-          .where('date',
-              isGreaterThanOrEqualTo: Timestamp.fromDate(todayStart))
-          .where('date', isLessThan: Timestamp.fromDate(todayEnd))
-          .limit(1)
-          .get();
-      if (snap.docs.isNotEmpty) {
-        _eventId = snap.docs.first.id;
-        _eventName =
-            snap.docs.first.data()['name'] as String? ?? '';
+      final events = await ref
+          .read(raceEventRepositoryProvider)
+          .watchTodaysEvents(clubId)
+          .first;
+      if (events.isNotEmpty) {
+        _eventId = events.first.id;
+        _eventName = events.first.name;
       }
     } catch (_) {}
 
@@ -328,7 +323,7 @@ class _SkipperIncidentScreenState
     setState(() => _submitting = true);
 
     try {
-      final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+      final uid = ref.read(currentUidProvider) ?? '';
       final gpsNote = _gpsPosition != null
           ? 'GPS: ${_gpsPosition!.latitude.toStringAsFixed(5)}, ${_gpsPosition!.longitude.toStringAsFixed(5)}'
           : '';
