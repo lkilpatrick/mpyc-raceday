@@ -1,0 +1,14 @@
+{
+  "name": "mpyc-raceday-worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:web": "cd .. && flutter build web --release --no-web-resources-cdn",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "node --test test/*.test.js"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}
