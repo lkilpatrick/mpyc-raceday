@@ -41,6 +41,12 @@ Member _member(List<MemberRole> roles) => Member(
 );
 
 void main() {
+  test('Member alone gets only the race viewer', () {
+    expect(allowedAppModes(roles: [MemberRole.member], onRcDutyToday: false), {
+      AppMode.onshore,
+    });
+  });
+
   group('hasRcDutyOn', () {
     test('counts a pending or confirmed duty today', () {
       expect(

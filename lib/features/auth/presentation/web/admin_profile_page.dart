@@ -38,6 +38,8 @@ class _AdminProfilePageState extends ConsumerState<AdminProfilePage> {
         return 'RC Chair';
       case MemberRole.skipper:
         return 'Skipper';
+      case MemberRole.member:
+        return 'Member';
       case MemberRole.crew:
         return 'Crew';
     }
@@ -53,6 +55,8 @@ class _AdminProfilePageState extends ConsumerState<AdminProfilePage> {
         return Colors.blue;
       case MemberRole.skipper:
         return Colors.teal;
+      case MemberRole.member:
+        return Colors.blueGrey;
       case MemberRole.crew:
         return Colors.grey;
     }

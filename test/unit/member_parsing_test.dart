@@ -18,7 +18,7 @@ void main() {
       'admin': MemberRole.webAdmin,
       'pro': MemberRole.rcChair,
       'rc_crew': MemberRole.crew,
-      'member': MemberRole.crew,
+      'member': MemberRole.member,
     };
 
     MemberRole? parseRole(String roleStr) => roleStringMap[roleStr];
@@ -41,7 +41,7 @@ void main() {
       expect(parseRole('admin'), MemberRole.webAdmin);
       expect(parseRole('pro'), MemberRole.rcChair);
       expect(parseRole('rc_crew'), MemberRole.crew);
-      expect(parseRole('member'), MemberRole.crew);
+      expect(parseRole('member'), MemberRole.member);
     });
 
     test('unknown role returns null', () {

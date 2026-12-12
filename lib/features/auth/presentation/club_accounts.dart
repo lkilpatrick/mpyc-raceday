@@ -12,6 +12,20 @@ final _accounts = FutureProvider.autoDispose((ref) async {
   return rows.cast<Map<String, dynamic>>();
 });
 
+// A draft only. Opening or cancelling this dialog never grants access.
+Set<String> approvalRoles(Iterable<String> assigned) =>
+    assigned.isEmpty ? {AppRole.member.wire} : assigned.toSet();
+
+String _label(String wire) => switch (wire) {
+  'member' => 'Member',
+  'web_admin' => 'Web Admin',
+  'club_board' => 'Club Board',
+  'rc_chair' => 'RC Chair',
+  'crew' => 'Crew',
+  'skipper' => 'Skipper',
+  _ => wire,
+};
+
 class ClubAccounts extends ConsumerWidget {
   const ClubAccounts({super.key});
 
@@ -20,7 +34,7 @@ class ClubAccounts extends ConsumerWidget {
     WidgetRef ref,
     Map<String, dynamic> row,
   ) async {
-    final roles = Set<String>.from(row['assigned'] as List);
+    final roles = approvalRoles((row['assigned'] as List).cast<String>());
     final save = await showDialog<bool>(
       context: context,
       builder: (context) => StatefulBuilder(
@@ -30,9 +44,17 @@ class ClubAccounts extends ConsumerWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                for (final role in AppRole.values)
+                for (final role in [
+                  AppRole.member,
+                  ...AppRole.values.where((r) => r != AppRole.member),
+                ])
                   CheckboxListTile(
-                    title: Text(role.wire.replaceAll('_', ' ')),
+                    title: Text(_label(role.wire)),
+                    subtitle: role == AppRole.member
+                        ? const Text(
+                            'Mobile race viewer. No crew or admin privileges.',
+                          )
+                        : null,
                     value: roles.contains(role.wire),
                     onChanged: (enabled) => refresh(() {
                       if (enabled == true) {
@@ -113,7 +135,10 @@ class ClubAccounts extends ConsumerWidget {
                         subtitle: Text(
                           (row['assigned'] as List).isEmpty
                               ? 'Awaiting approval'
-                              : (row['assigned'] as List).join(', '),
+                              : (row['assigned'] as List)
+                                    .cast<String>()
+                                    .map(_label)
+                                    .join(', '),
                         ),
                         trailing: row['account_id'] == id
                             ? const Text('You')

@@ -260,7 +260,7 @@ class AuthRepositoryImpl implements AuthRepository {
     'admin': MemberRole.webAdmin,
     'pro': MemberRole.rcChair,
     'rc_crew': MemberRole.crew,
-    'member': MemberRole.crew,
+    'member': MemberRole.member,
   };
 
   static MemberRole? _parseRole(String roleStr) => _roleStringMap[roleStr];

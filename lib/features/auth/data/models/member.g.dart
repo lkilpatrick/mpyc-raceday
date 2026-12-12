@@ -79,4 +79,5 @@ const _$MemberRoleEnumMap = {
   MemberRole.rcChair: 'rc_chair',
   MemberRole.skipper: 'skipper',
   MemberRole.crew: 'crew',
+  MemberRole.member: 'member',
 };

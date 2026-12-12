@@ -33,6 +33,15 @@ begin
   if public.claim_initial_admin(slug) then raise exception 'repeat claim'; end if;
   if not exists(select from public.club_accounts(club) where account_id=applicant)
     then raise exception 'missing applicant'; end if;
+  perform public.assign_club_roles(club,applicant,'{member}');
+  perform set_config('request.jwt.claims',json_build_object('sub',applicant,'role','authenticated')::text,true);
+  if not exists(select from public.my_memberships() where club_id=club and roles='{member}')
+    or exists(select from public.club_accounts(club)) then raise exception 'member access'; end if;
+  begin
+    perform public.assign_club_roles(club,applicant,'{web_admin}');
+    raise exception 'member self promotion';
+  exception when insufficient_privilege then null; end;
+  perform set_config('request.jwt.claims',json_build_object('sub',admin_id,'role','authenticated')::text,true);
   perform public.assign_club_roles(club,applicant,'{crew}');
   perform set_config('request.jwt.claims',json_build_object('sub',applicant,'role','authenticated')::text,true);
   if not exists(select from public.my_memberships() where club_id=club and roles='{crew}')

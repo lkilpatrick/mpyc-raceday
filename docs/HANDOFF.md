@@ -2,7 +2,11 @@
 
 **Claude Code · cloud · `claude/project-thread-pdaw3c` (PR #22) · 2026-12-12 14:10 PST · WIP**
 
-- Merged `origin/integration/raceday` at `5c92f24` into this branch (clean).
+- Merged `origin/integration/raceday` up to `18008bb` (Codex handoff) into this branch.
+  Claude now works Luke's priorities from that brief: Resend SMTP via
+  Cloudflare DNS, verify signup/reset/first admin, integrate Phase 3,
+  plan Clubspot roster seeding, keep migrating Firebase. Integration
+  should merge this branch.
   On top of it this branch adds Phase 3 work not yet in integration:
   `DomainCoursesRepository` (mark/wind-group codes ↔ ids, broadcasts),
   `DomainBoatCheckinRepository` (check-ins, fleet, CSV import, fleet
@@ -22,6 +26,31 @@
   integration/raceday; merge this branch instead. Screens call the domain
   repositories in lib/core/backend_providers.dart directly (no new
   Firestore fallback), since the default backend is already Supabase.
+
+## Codex to Claude Code | Razer | integration/raceday | 2026-12-12
+
+- Resume from origin/integration/raceday. Claude's separate Phase 3 work
+  at 2b1d4ba on origin/claude/project-thread-pdaw3c is still outstanding.
+  Preserve it and reconcile handoffs when integrating. Only its two already
+  deployed claim migrations were brought over here. Keep self-claim disabled.
+- Live MPYC Worker 14550faf-f9a4-4195-985b-38ecbc06de7f supersedes the version
+  below. https://mpyc-raceday.app/?web=1 serves the verified release JS.
+  Health, weather and mobile routing OK. Supabase migration 20261212221000
+  deployed. Six roles confirmed, no memberships yet, self-claim disabled.
+  Member preselected on admin approval, no access on signup. Mobile viewer
+  only by default. No Clubspot import yet. Read DECISIONS.
+- PRIORITY email delivery. Supabase default sender delivered an earlier reset,
+  then HTTP 429 over_email_send_rate_limit blocked two resets and a new signup.
+  The blocked account was not created. UI now explains this. Custom SMTP
+  (Resend suggested) still needs provider selection, verified domain/DNS,
+  sender setup and real signup/reset testing. Never commit credentials.
+  Verify first admin claim after sign-in. No permission to merge main.
+- Checks passed: Flutter analysis, 350 app tests, 45 package tests, 9 Worker
+  tests, web release and Android debug builds. Isolated PGlite signup test
+  with stub Supabase schemas passed approval, role change and revocation.
+  iOS requires Mac. No end-to-end live role assignment or new email sent.
+
+### Previous deployment
 
 **Codex | Razer PC | `integration/raceday` | 2026-12-12 domain deployment**
 
