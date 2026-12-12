@@ -25,6 +25,40 @@ class FakeTimingRepository implements TimingRepository {
   @override
   Future<void> updateRaceStart(RaceStart start) async => updates.add(start);
 
+  // ── Finish records (in memory, streamed like a live query) ──
+  final finishes = <FinishRecord>[];
+  final _finishStream = StreamController<List<FinishRecord>>.broadcast();
+  var _nextFinishId = 1;
+
+  void _emitFinishes() => _finishStream.add(List.of(finishes));
+
+  @override
+  Stream<List<FinishRecord>> watchFinishRecords(String raceStartId) async* {
+    yield List.of(finishes);
+    yield* _finishStream.stream;
+  }
+
+  @override
+  Future<FinishRecord> recordFinish(FinishRecord record) async {
+    final saved = record.copyWith(id: 'f${_nextFinishId++}');
+    finishes.add(saved);
+    _emitFinishes();
+    return saved;
+  }
+
+  @override
+  Future<void> updateFinishRecord(FinishRecord record) async {
+    final i = finishes.indexWhere((f) => f.id == record.id);
+    finishes[i] = record;
+    _emitFinishes();
+  }
+
+  @override
+  Future<void> deleteFinishRecord(String id) async {
+    finishes.removeWhere((f) => f.id == id);
+    _emitFinishes();
+  }
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
