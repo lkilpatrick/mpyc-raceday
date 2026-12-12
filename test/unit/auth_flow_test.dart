@@ -4,7 +4,8 @@ import 'package:mpyc_raceday/features/auth/data/models/member.dart';
 void main() {
   group('MemberRole', () {
     test('all roles exist', () {
-      expect(MemberRole.values, hasLength(5));
+      expect(MemberRole.values, hasLength(6));
+      expect(MemberRole.values, contains(MemberRole.member));
       expect(MemberRole.values, contains(MemberRole.webAdmin));
       expect(MemberRole.values, contains(MemberRole.clubBoard));
       expect(MemberRole.values, contains(MemberRole.rcChair));

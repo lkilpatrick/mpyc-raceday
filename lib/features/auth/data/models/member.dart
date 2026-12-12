@@ -23,6 +23,7 @@ enum MemberRole {
   rcChair,
   skipper,
   crew,
+  member,
 }
 
 @freezed

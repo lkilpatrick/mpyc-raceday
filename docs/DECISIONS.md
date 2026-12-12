@@ -1,5 +1,13 @@
 # RaceDay decision log
 
+## 2026-12-12 Member approval
+
+Verified signup stays pending. Preselect Member for new approvals only.
+Member alone gets mobile viewer mode, without Crew or dashboard privileges.
+Existing roles stay intact. For future Clubspot seeding, key roster rows by
+club and clubspot_id. Require approval of verified matches before granting
+Member. Never infer elevated roles from roster fields or email alone.
+
 ## 2026-12-12 MPYC web entry
 
 Keep both MPYC hosts on the same Worker. Use mpyc-raceday.app as the

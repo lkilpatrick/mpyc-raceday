@@ -293,8 +293,12 @@ class _AccountFormState extends ConsumerState<AccountForm> {
         'invalid_credentials' => 'Invalid email or password.',
         'email_not_confirmed' => 'Verify your email before signing in.',
         'weak_password' => 'Choose a stronger password.',
-        'over_email_send_rate_limit' ||
-        'over_request_rate_limit' => 'Please wait before trying again.',
+        'over_email_send_rate_limit' =>
+          'The email limit has been reached. No new email was sent. Try again later or contact your club administrator.',
+        'over_request_rate_limit' =>
+          'Too many requests. Please wait before trying again.',
+        'email_address_not_authorized' =>
+          'Email delivery is restricted. Contact your club administrator.',
         _ =>
           'Unable to complete this request. Check your details and try again.',
       };
@@ -338,7 +342,7 @@ class _AccountFormState extends ConsumerState<AccountForm> {
                 const Padding(
                   padding: EdgeInsets.only(bottom: 16),
                   child: Text(
-                    'Verify your email, then a club administrator can assign your role.',
+                    'Verify your email, then a club administrator must approve your membership.',
                   ),
                 ),
               if (!widget.recovery)

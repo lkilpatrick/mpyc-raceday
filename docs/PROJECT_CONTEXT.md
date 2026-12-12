@@ -1,5 +1,7 @@
 # MPYC RaceDay
 
+Member is the default for approved accounts. Signup alone grants no club access.
+
 [MPYC web login](https://mpyc-raceday.app/?web=1) runs on the mpyc-raceday-trial Worker. The bare domain detects mobile visitors.
 
 Monterey Peninsula Yacht Club uses a shared Flutter and Riverpod app for web

@@ -1246,4 +1246,5 @@ String _roleLabel(MemberRole role) => switch (role) {
       MemberRole.rcChair => 'RC Chair',
       MemberRole.skipper => 'Skipper',
       MemberRole.crew => 'Crew',
+      MemberRole.member => 'Member',
     };

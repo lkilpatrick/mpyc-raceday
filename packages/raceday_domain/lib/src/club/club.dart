@@ -7,7 +7,8 @@ enum AppRole {
   clubBoard('club_board'),
   rcChair('rc_chair'),
   skipper('skipper'),
-  crew('crew');
+  crew('crew'),
+  member('member');
 
   const AppRole(this.wire);
 
