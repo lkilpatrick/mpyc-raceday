@@ -29,5 +29,9 @@ jobs:
       - name: Unit and widget tests
         run: flutter test
 
+      - name: Domain package tests
+        run: dart test
+        working-directory: packages/raceday_domain
+
       - name: Build web admin
         run: flutter build web --release -t lib/main_web.dart
