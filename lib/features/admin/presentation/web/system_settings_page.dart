@@ -1,8 +1,8 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:mpyc_raceday/core/club_settings_store.dart';
+import 'package:raceday_domain/data.dart' show AuditEntry;
 
 class SystemSettingsPage extends StatefulWidget {
   const SystemSettingsPage({super.key});
@@ -85,6 +85,7 @@ class _ClubspotTabState extends State<_ClubspotTab> {
   final _clubIdCtrl = TextEditingController();
   String _syncSchedule = 'daily';
   bool _loading = true;
+  bool _keySaved = false;
 
   @override
   void initState() {
@@ -93,30 +94,37 @@ class _ClubspotTabState extends State<_ClubspotTab> {
   }
 
   Future<void> _loadSettings() async {
-    final doc = await FirebaseFirestore.instance
-        .collection('settings')
-        .doc('clubspot')
-        .get();
-    if (doc.exists) {
-      final d = doc.data()!;
-      _apiKeyCtrl.text = d['apiKey'] as String? ?? '';
-      _clubIdCtrl.text = d['clubId'] as String? ?? '';
+    try {
+      final d = await ClubSettingsStore().integration('clubspot');
+      _keySaved = d['apiKeySet'] == true;
+      _clubIdCtrl.text = d['clubspotClubId'] as String? ?? '';
       _syncSchedule = d['syncSchedule'] as String? ?? 'daily';
-    }
-    setState(() => _loading = false);
+    } catch (_) {}
+    if (mounted) setState(() => _loading = false);
   }
 
   Future<void> _save() async {
-    await FirebaseFirestore.instance
-        .collection('settings')
-        .doc('clubspot')
-        .set({
-      'apiKey': _apiKeyCtrl.text.trim(),
-      'clubId': _clubIdCtrl.text.trim(),
-      'syncSchedule': _syncSchedule,
-      'updatedAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
+    final store = ClubSettingsStore();
+    final key = _apiKeyCtrl.text.trim();
+    try {
+      if (key.isNotEmpty) await store.setSecret('clubspot', key);
+      _keySaved = _keySaved || key.isNotEmpty;
+      await store.setIntegration('clubspot', {
+        'apiKeySet': _keySaved,
+        'clubspotClubId': _clubIdCtrl.text.trim(),
+        'syncSchedule': _syncSchedule,
+      });
+      _apiKeyCtrl.clear();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Save failed: $e')),
+        );
+      }
+      return;
+    }
     if (mounted) {
+      setState(() {});
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Clubspot settings saved')),
       );
@@ -134,7 +142,7 @@ class _ClubspotTabState extends State<_ClubspotTab> {
   Widget build(BuildContext context) {
     if (_loading) return const Center(child: CircularProgressIndicator());
 
-    final needsSetup = _apiKeyCtrl.text.trim().isEmpty;
+    final needsSetup = !_keySaved;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
@@ -183,7 +191,9 @@ class _ClubspotTabState extends State<_ClubspotTab> {
               decoration: InputDecoration(
                 labelText: 'API Key',
                 border: const OutlineInputBorder(),
-                helperText: 'Stored securely in Firestore',
+                helperText: _keySaved
+                    ? 'A key is saved (hidden). Enter a new one to replace it.'
+                    : 'Stored in the database vault; never shown again',
                 errorText: needsSetup ? 'API key is required for member sync' : null,
               ),
             ),
@@ -271,34 +281,30 @@ class _NotificationsTabState extends State<_NotificationsTab> {
   }
 
   Future<void> _loadSettings() async {
-    final doc = await FirebaseFirestore.instance
-        .collection('settings')
-        .doc('notifications')
-        .get();
-    if (doc.exists) {
-      final d = doc.data()!;
-      _twilioSidCtrl.text = d['twilioSid'] as String? ?? '';
-      _twilioTokenCtrl.text = d['twilioToken'] as String? ?? '';
-      _twilioFromCtrl.text = d['twilioFrom'] as String? ?? '';
-      final t = d['triggers'] as Map<String, dynamic>? ?? {};
+    try {
+      final store = ClubSettingsStore();
+      final twilio = await store.integration('twilio');
+      _twilioSidCtrl.text = twilio['accountSid'] as String? ?? '';
+      _twilioFromCtrl.text = twilio['from'] as String? ?? '';
+      final d = await store.get('notifications');
+      final t = d['triggers'] as Map? ?? const {};
       for (final key in _triggers.keys) {
         _triggers[key] = t[key] as bool? ?? true;
       }
-    }
-    setState(() => _loading = false);
+    } catch (_) {}
+    if (mounted) setState(() => _loading = false);
   }
 
   Future<void> _save() async {
-    await FirebaseFirestore.instance
-        .collection('settings')
-        .doc('notifications')
-        .set({
-      'twilioSid': _twilioSidCtrl.text.trim(),
-      'twilioToken': _twilioTokenCtrl.text.trim(),
-      'twilioFrom': _twilioFromCtrl.text.trim(),
-      'triggers': _triggers,
-      'updatedAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
+    final store = ClubSettingsStore();
+    final token = _twilioTokenCtrl.text.trim();
+    if (token.isNotEmpty) await store.setSecret('twilio', token);
+    await store.setIntegration('twilio', {
+      'accountSid': _twilioSidCtrl.text.trim(),
+      'from': _twilioFromCtrl.text.trim(),
+    });
+    await store.set('notifications', {'triggers': _triggers});
+    _twilioTokenCtrl.clear();
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Notification settings saved')),
@@ -343,6 +349,7 @@ class _NotificationsTabState extends State<_NotificationsTab> {
               obscureText: true,
               decoration: const InputDecoration(
                 labelText: 'Auth Token',
+                helperText: 'Saved to the vault and never shown; leave blank to keep',
                 border: OutlineInputBorder(),
               ),
             ),
@@ -414,29 +421,21 @@ class _WeatherSettingsTabState extends State<_WeatherSettingsTab> {
   }
 
   Future<void> _loadSettings() async {
-    final doc = await FirebaseFirestore.instance
-        .collection('settings')
-        .doc('weather')
-        .get();
-    if (doc.exists) {
-      final d = doc.data()!;
+    try {
+      final d = await ClubSettingsStore().get('weather');
       _windAlertThreshold = (d['windAlertThreshold'] as num?)?.toDouble() ?? 25;
-      _pollingMinutes = d['pollingMinutes'] as int? ?? 15;
+      _pollingMinutes = (d['pollingMinutes'] as num?)?.toInt() ?? 15;
       _units = d['units'] as String? ?? 'imperial';
-    }
-    setState(() => _loading = false);
+    } catch (_) {}
+    if (mounted) setState(() => _loading = false);
   }
 
   Future<void> _save() async {
-    await FirebaseFirestore.instance
-        .collection('settings')
-        .doc('weather')
-        .set({
+    await ClubSettingsStore().set('weather', {
       'windAlertThreshold': _windAlertThreshold,
       'pollingMinutes': _pollingMinutes,
       'units': _units,
-      'updatedAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
+    });
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Weather settings saved')),
@@ -537,29 +536,21 @@ class _RaceSettingsTabState extends State<_RaceSettingsTab> {
   }
 
   Future<void> _loadSettings() async {
-    final doc = await FirebaseFirestore.instance
-        .collection('settings')
-        .doc('race')
-        .get();
-    if (doc.exists) {
-      final d = doc.data()!;
+    try {
+      final d = await ClubSettingsStore().get('race');
       _handicapSystem = d['handicapSystem'] as String? ?? 'PHRF';
       _timingPrecision = d['timingPrecision'] as String? ?? 'seconds';
-      _startSequenceMinutes = d['startSequenceMinutes'] as int? ?? 5;
-    }
-    setState(() => _loading = false);
+      _startSequenceMinutes = (d['startSequenceMinutes'] as num?)?.toInt() ?? 5;
+    } catch (_) {}
+    if (mounted) setState(() => _loading = false);
   }
 
   Future<void> _save() async {
-    await FirebaseFirestore.instance
-        .collection('settings')
-        .doc('race')
-        .set({
+    await ClubSettingsStore().set('race', {
       'handicapSystem': _handicapSystem,
       'timingPrecision': _timingPrecision,
       'startSequenceMinutes': _startSequenceMinutes,
-      'updatedAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
+    });
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Race settings saved')),
@@ -691,8 +682,6 @@ class _DataManagementTab extends StatelessWidget {
           const Text('Data Management',
               style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
           const SizedBox(height: 16),
-          const _RoleMigrationCard(),
-          const SizedBox(height: 8),
           Card(
             child: ListTile(
               leading: const Icon(Icons.download),
@@ -747,96 +736,6 @@ class _DataManagementTab extends StatelessWidget {
   }
 }
 
-/// Runs the migrateUserRoles Cloud Function: backfills the server-side role
-/// records and deletes duplicate UID-keyed member docs. Previews first.
-class _RoleMigrationCard extends StatefulWidget {
-  const _RoleMigrationCard();
-
-  @override
-  State<_RoleMigrationCard> createState() => _RoleMigrationCardState();
-}
-
-class _RoleMigrationCardState extends State<_RoleMigrationCard> {
-  bool _running = false;
-
-  Future<Map<String, dynamic>> _call({required bool dryRun}) async {
-    final result = await FirebaseFunctions.instance
-        .httpsCallable('migrateUserRoles')
-        .call<Map<String, dynamic>>({'dryRun': dryRun});
-    return Map<String, dynamic>.from(result.data);
-  }
-
-  Future<void> _run() async {
-    final messenger = ScaffoldMessenger.of(context);
-    setState(() => _running = true);
-    try {
-      final preview = await _call(dryRun: true);
-      if (!mounted) return;
-      final go = await showDialog<bool>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text('Repair member roles?'),
-          content: Text(
-            'This will refresh roles for ${preview['rolesSynced']} linked '
-            'members and delete ${preview['mirrorDocsDeleted']} duplicate '
-            'member records.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('Repair'),
-            ),
-          ],
-        ),
-      );
-      if (go != true) return;
-      final res = await _call(dryRun: false);
-      messenger.showSnackBar(SnackBar(
-        content: Text(
-          'Roles refreshed for ${res['rolesSynced']} members; '
-          '${res['mirrorDocsDeleted']} duplicates removed.',
-        ),
-      ));
-    } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('Repair failed: $e')));
-    } finally {
-      if (mounted) setState(() => _running = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      child: ListTile(
-        leading: const Icon(Icons.admin_panel_settings),
-        title: const Text('Repair Member Roles'),
-        subtitle: const Text(
-          'Refresh every member\'s access roles and remove duplicate member '
-          'records left by older app versions. Shows a preview first.',
-        ),
-        trailing: OutlinedButton(
-          onPressed: _running ? null : _run,
-          child: _running
-              ? const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Text('Repair'),
-        ),
-      ),
-    );
-  }
-}
-
-// ═══════════════════════════════════════════════════════
-// Tab 7 — Audit Log
-// ═══════════════════════════════════════════════════════
-
 class _AuditLogTab extends StatefulWidget {
   const _AuditLogTab();
 
@@ -885,13 +784,18 @@ class _AuditLogTabState extends State<_AuditLogTab> {
           ),
         ),
         Expanded(
-          child: StreamBuilder<QuerySnapshot>(
-            stream: _buildQuery().snapshots(),
+          child: StreamBuilder<List<AuditEntry>>(
+            stream: _auditStream,
             builder: (context, snap) {
               if (snap.connectionState == ConnectionState.waiting) {
                 return const Center(child: CircularProgressIndicator());
               }
-              final docs = snap.data?.docs ?? [];
+              final docs = (snap.data ?? const <AuditEntry>[])
+                  .where(
+                    (e) =>
+                        _actionFilter == 'all' || e.category == _actionFilter,
+                  )
+                  .toList();
               if (docs.isEmpty) {
                 return const Center(child: Text('No audit log entries'));
               }
@@ -909,22 +813,18 @@ class _AuditLogTabState extends State<_AuditLogTab> {
                       DataColumn(label: Text('Entity')),
                       DataColumn(label: Text('Details')),
                     ],
-                    rows: docs.map((doc) {
-                      final d = doc.data() as Map<String, dynamic>;
-                      final ts = d['timestamp'] as Timestamp?;
+                    rows: docs.map((d) {
+                      final ts = d.createdAt;
                       final timeStr = ts != null
-                          ? DateFormat('MMM d, h:mm a')
-                              .format(ts.toDate())
+                          ? DateFormat('MMM d, h:mm a').format(ts.toLocal())
                           : '';
-                      final userName = d['userName'] as String? ??
-                          d['userId'] as String? ??
-                          '';
-                      final action = d['action'] as String? ?? '';
-                      final entityType =
-                          d['entityType'] as String? ?? '';
-                      final entityId =
-                          d['entityId'] as String? ?? '';
-                      final details = d['details'];
+                      final userName = d.userName.isNotEmpty
+                          ? d.userName
+                          : (d.userId ?? '');
+                      final action = d.action;
+                      final entityType = d.entityType ?? '';
+                      final entityId = d.entityId ?? '';
+                      final details = d.details;
                       final detailStr = _formatDetails(details);
 
                       return DataRow(cells: [
@@ -1000,18 +900,7 @@ class _AuditLogTabState extends State<_AuditLogTab> {
     return details.toString();
   }
 
-  Query<Map<String, dynamic>> _buildQuery() {
-    Query<Map<String, dynamic>> query = FirebaseFirestore.instance
-        .collection('audit_logs')
-        .orderBy('timestamp', descending: true)
-        .limit(200);
-    if (_actionFilter != 'all') {
-      query = FirebaseFirestore.instance
-          .collection('audit_logs')
-          .where('category', isEqualTo: _actionFilter)
-          .orderBy('timestamp', descending: true)
-          .limit(200);
-    }
-    return query;
-  }
+  late final Stream<List<AuditEntry>> _auditStream = ClubSettingsStore()
+      .watchAudit(limit: 500);
+
 }
