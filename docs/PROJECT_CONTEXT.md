@@ -1,5 +1,7 @@
 # MPYC RaceDay
 
+[MPYC web login](https://mpyc-raceday.app/?web=1) runs on the mpyc-raceday-trial Worker. The bare domain detects mobile visitors.
+
 Monterey Peninsula Yacht Club uses a shared Flutter and Riverpod app for web
 administration and race-day mobile workflows. Race committee members manage
 starts, check-ins, finishes and scoring. Skippers and crew participate from

@@ -13,7 +13,7 @@ export function clubConfig(input) {
       !/^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(input.SUPABASE_URL) ||
       input.SUPABASE_URL.includes("gcwmbckpxspesswvxmeh") ||
       !/^sb_publishable_[\w-]+$/.test(input.SUPABASE_PUBLISHABLE_KEY) ||
-      !/^https:\/\/[a-z0-9.-]+$/.test(input.SITE_URL) || input.SITE_URL.includes("mpyc-raceday-trial") ||
+      !/^https:\/\/[a-z0-9.-]+$/.test(input.SITE_URL) || input.SITE_URL.includes("mpyc-raceday-trial") || input.SITE_URL === "https://mpyc-raceday.app" ||
       /[<>"&]/.test(input.CLUB_NAME + input.CLUB_SHORT_NAME) ||
       (input.CLUB_LOGO && !/^assets\/images\/[\w-]+\.png$/.test(input.CLUB_LOGO))) {
     throw new Error("Invalid or reserved club settings");

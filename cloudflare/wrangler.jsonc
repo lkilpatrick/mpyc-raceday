@@ -7,16 +7,21 @@
   "main": "src/index.js",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
+  "routes": [{ "pattern": "mpyc-raceday.app", "custom_domain": true }],
   "preview_urls": true,
   "assets": {
     "directory": ".wrangler/site",
     "binding": "ASSETS",
     // Flutter uses hash routes, but deep links still fall back to index.html.
     "not_found_handling": "single-page-application",
-    // Only /api/* runs the Worker; everything else is served straight from assets.
-    "run_worker_first": ["/api/*"]
+    // Check the device only on entry. Let Flutter assets bypass the Worker.
+    "run_worker_first": ["/", "/index.html", "/api/*"]
   },
   "vars": {
+    // Set each ID independently once the corresponding listing is public.
+    "IOS_APP_ID": "",
+    "ANDROID_PACKAGE_ID": "",
+    "CLUB_SLUG": "mpyc",
     // Client-safe values only. Secrets go in `wrangler secret put` or .dev.vars.
     "SUPABASE_URL": "https://gcwmbckpxspesswvxmeh.supabase.co",
     "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_Bq8PKw4FhQCHWLP4eW13QA_qu-JbzpK"

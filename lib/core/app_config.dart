@@ -52,10 +52,16 @@ abstract final class AppConfig {
   );
   static const siteUrl = String.fromEnvironment(
     'SITE_URL',
-    defaultValue: clubSlug == 'mpyc'
-        ? 'https://mpyc-raceday-trial.luke-5a1.workers.dev'
-        : '',
+    defaultValue: clubSlug == 'mpyc' ? 'https://mpyc-raceday.app' : '',
   );
+  // A PKCE link must return to the browser origin that requested it.
+  static String get authOrigin =>
+      clubSlug == 'mpyc' &&
+          Uri.base.scheme == 'https' &&
+          Uri.base.host == 'mpyc-raceday-trial.luke-5a1.workers.dev'
+      ? Uri.base.origin
+      : siteUrl;
+
   static const backend = String.fromEnvironment(
     'BACKEND',
     defaultValue: 'supabase',
@@ -72,7 +78,8 @@ abstract final class AppConfig {
         Uri.tryParse(siteUrl)?.scheme != 'https' ||
         (clubSlug != 'mpyc' &&
             (supabaseUrl.contains('gcwmbckpxspesswvxmeh') ||
-                siteUrl.contains('mpyc-raceday-trial')))) {
+                siteUrl.contains('mpyc-raceday-trial') ||
+                siteUrl == 'https://mpyc-raceday.app'))) {
       throw StateError('Invalid or incomplete RaceDay club configuration');
     }
   }

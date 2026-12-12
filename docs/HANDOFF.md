@@ -1,12 +1,17 @@
 # RaceDay handoff · 2026-12-12
 
-**Codex | Razer PC | `integration/raceday` | 2026-12-12 13:38 PST**
+**Codex | Razer PC | `integration/raceday` | 2026-12-12 domain deployment**
 
-- [MPYC Worker](https://mpyc-raceday-trial.luke-5a1.workers.dev) version
-  0d9af275-0abd-4567-9256-f6ac91e9dff8 deployed. Verified public JS hash and
+- [MPYC Worker](https://mpyc-raceday.app) version
+  89d0acc1-3051-4909-9494-6ef1814e24f5 deployed. Supabase site and redirect
+  URLs updated, trial URLs retained. Chrome desktop and simulated Android
+  and iOS confirmed login via /?web=1 on mobile. Both listings unpublished.
+  Set IDs independently in cloudflare/wrangler.jsonc when public.
+  Nine Worker and 45 package tests passed. No native rebuild for domain change.
+  Verified public JS hash and
   Supabase health. Default auth now uses verified signup and role approval.
   One-time owner email configured privately on the MPYC project. No passwords
-  transferred. Check first login and recovery with owner. Browser host unavailable.
+  transferred. Check first login and recovery with owner.
 - Supabase signup tests, 31 RLS and 10 viewer checks passed. Flutter analysis
   clean, 347 tests passed and release web built. Android last built before reset fix. Worker weather
   tests and config validation passed. iOS and a second club deployment untested.

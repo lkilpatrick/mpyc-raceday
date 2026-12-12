@@ -4,8 +4,7 @@ A trial of the "web on Cloudflare, Cloud Functions become Workers" part of
 the Supabase + Cloudflare plan. One Worker (`mpyc-raceday-trial`) does both:
 
 - **Static assets**: serves the Flutter web build (`../build/web`) from
-  Cloudflare's edge, with SPA fallback to `index.html`. Static requests never
-  run Worker code, so they are free and don't count against request limits.
+  Cloudflare's edge, with SPA fallback to `index.html`. Only /, /index.html and /api/* run Worker code.
 - **API routes** (`/api/*`, `src/index.js`):
   - `GET /api/health`: which Cloudflare location answered, plus the Supabase URL from config.
   - `GET /api/weather`: port of the NWS + NOAA CO-OPS part of the
@@ -22,23 +21,29 @@ Auth settings endpoint using the public key. It does not test a user session.
 cd cloudflare
 npm install
 CARTO_BASEMAPS_API_KEY=... npm run build:web   # same key as the Firebase deploy secret;
-                      # the CARTO key must allow the workers.dev domain
+                      # the CARTO key must allow mpyc-raceday.app and the trial host
 npm test              # unit tests for the weather normalisation
 node stage-assets.js  # exclude contact spreadsheets from the public site
 npx wrangler dev      # http://localhost:8787
 npx wrangler login    # once per machine (opens a browser)
-npm run deploy   # https://mpyc-raceday-trial.<account>.workers.dev
+npm run deploy   # https://mpyc-raceday.app
 ```
 
-Remove it with `npx wrangler delete mpyc-raceday-trial`.
+## MPYC mobile entry
+
+The bare site shows the web login on desktop. On iOS and Android it shows
+release status with a link to /?web=1. To enable each store redirect, set
+IOS_APP_ID (numeric Apple ID) or ANDROID_PACKAGE_ID (published application ID)
+in wrangler.jsonc and redeploy with the current web build. Leave unpublished
+IDs blank. Query strings always open Flutter so Supabase callbacks stay local.
 
 ## Notes
 
 - Only client-safe values (Supabase URL, publishable key) are in
   `wrangler.jsonc`. Secrets go in `npx wrangler secret put NAME` (deployed) or
   a git-ignored `.dev.vars` (local).
-- Firebase Auth may need the `*.workers.dev` hostname added under Authorized
-  domains for sign-in flows that redirect or pop up.
+- Supabase Site URL is https://mpyc-raceday.app. Allow /?recovery=1 there
+  and keep the trial workers.dev origin and its /?recovery=1 URL allowed.
 
 ## Separate club deployments
 

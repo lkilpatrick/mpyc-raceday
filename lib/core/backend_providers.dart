@@ -17,7 +17,7 @@ final supabaseClientProvider = Provider<SupabaseClient>(
 final authServiceProvider = Provider<AuthService>(
   (ref) => SupabaseAuthService(
     ref.watch(supabaseClientProvider),
-    emailRedirectTo: AppConfig.siteUrl,
+    emailRedirectTo: AppConfig.authOrigin,
   ),
 );
 

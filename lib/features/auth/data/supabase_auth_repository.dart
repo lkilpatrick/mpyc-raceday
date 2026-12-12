@@ -105,7 +105,7 @@ class ClubAuthRepository implements AuthRepository {
   @override
   Future<void> sendPasswordReset(String email) => db.auth.resetPasswordForEmail(
     email,
-    redirectTo: '${AppConfig.siteUrl}/?recovery=1',
+    redirectTo: '${AppConfig.authOrigin}/?recovery=1',
   );
 
   @override

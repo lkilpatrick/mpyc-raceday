@@ -1,6 +1,6 @@
 // MPYC RaceDay trial Worker.
-// Static Flutter web assets are served by the assets binding; only /api/*
-// reaches this code (see run_worker_first in wrangler.jsonc).
+// Entry requests and API routes reach the Worker. Other assets bypass it.
+import { entryResponse } from "./entry.js";
 
 import { fetchAllStations } from "./weather.js";
 
@@ -48,6 +48,9 @@ export default {
           "access-control-allow-headers": "content-type, authorization",
         },
       });
+    }
+    if (url.pathname === "/" || url.pathname === "/index.html") {
+      return entryResponse(request, env);
     }
     switch (url.pathname) {
       case "/api/health":

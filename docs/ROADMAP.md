@@ -27,6 +27,8 @@ This is a proposed sequence. Open PRs represent work in progress.
 
 - [x] Deploy the trial Worker and verify web assets, Supabase Auth connectivity
       and weather. Apply the missing policy migration and run both SQL suites.
+- [x] Connect mpyc-raceday.app and add mobile web fallback.
+- [ ] Enable and verify each store redirect after publication.
 - [x] Switch default login to Supabase, require approval and verify database permissions.
 - [ ] Verify confirmation email, recovery and device login end to end. Migrate
       remaining Firestore screens before enabling them for other clubs.

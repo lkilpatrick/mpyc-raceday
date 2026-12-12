@@ -1,5 +1,14 @@
 # RaceDay decision log
 
+## 2026-12-12 MPYC web entry
+
+Keep both MPYC hosts on the same Worker. Use mpyc-raceday.app as the
+Supabase Site URL and return PKCE links to the requesting MPYC origin.
+Route bare mobile visits by platform only. Leave redirects disabled until
+each listing is public. Disable Flutter offline caching on this build so
+return visits reach the Worker.
+
+
 ## 2026-12-12 · Shared development process · Owner approved
 
 Use GitHub checkpoints for Codex and Claude Code across Razer and Mac.
