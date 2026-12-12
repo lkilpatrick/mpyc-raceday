@@ -132,3 +132,29 @@ test("migrateUserRoles requires web_admin and removes duplicate mirror docs", as
   assert.equal((await db.doc(`members/${boss.uid}`).get()).exists, false);
   assert.equal((await db.doc("members/cs-boss").get()).exists, true);
 });
+
+test("sendNotification is limited to web_admin / rc_chair", async () => {
+  const gus = await admin.auth().createUser({email: "gus@example.com"});
+  await db.doc("members/cs-gus").set({
+    email: "gus@example.com", roles: ["crew"], firebaseUid: gus.uid, isActive: true,
+  });
+  await callAs(fns.syncMyRoles, gus.uid);
+  await assert.rejects(
+    callAs(fns.sendNotification, gus.uid, {to: "+15555550100", message: "hi", channel: "sms"}),
+    /role required/);
+});
+
+test("createMemberPortalSession only opens the caller's own portal", async () => {
+  const hal = await admin.auth().createUser({email: "hal@example.com"});
+  await db.doc("members/cs-hal").set({
+    email: "hal@example.com", memberNumber: "1001", roles: ["crew"], firebaseUid: hal.uid, isActive: true,
+  });
+  await callAs(fns.syncMyRoles, hal.uid);
+  await assert.rejects(
+    callAs(fns.createMemberPortalSession, hal.uid, {membershipNumber: "2002"}),
+    /only open your own member portal/);
+  // Own number passes the check (then fails later on the missing Clubspot key).
+  await assert.rejects(
+    callAs(fns.createMemberPortalSession, hal.uid, {membershipNumber: "1001"}),
+    (err) => !/only open your own/.test(err.message));
+});

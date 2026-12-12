@@ -708,6 +708,16 @@ exports.sendNotification = onCall(async (request) => {
 
   }
 
+  // Sends SMS/email to an arbitrary address, so restrict it to staff.
+
+  const callerRoles = await getCallerRoles(request.auth.uid);
+
+  if (!callerRoles.some((r) => ["web_admin", "rc_chair"].includes(r))) {
+
+    throw new HttpsError("permission-denied", "web_admin or rc_chair role required");
+
+  }
+
   if (!to || !message) {
 
     throw new HttpsError("invalid-argument", "to and message are required");
@@ -2359,11 +2369,19 @@ async function syncUserRolesForUid(uid) {
 
 
 
-async function callerIsWebAdmin(uid) {
+async function getCallerRoles(uid) {
 
   const snap = await db.collection("user_roles").doc(uid).get();
 
-  return normalizeRoles(snap.data()?.roles).includes("web_admin");
+  return normalizeRoles(snap.data()?.roles);
+
+}
+
+
+
+async function callerIsWebAdmin(uid) {
+
+  return (await getCallerRoles(uid)).includes("web_admin");
 
 }
 
@@ -3013,6 +3031,26 @@ exports.createMemberPortalSession = onCall(async (request) => {
   if (!membershipNumber) {
 
     throw new HttpsError("invalid-argument", "membershipNumber is required");
+
+  }
+
+  // A portal session logs into that member's Clubspot account, so only
+
+  // allow it for the caller's own membership (or for web admins).
+
+  const callerRoles = await getCallerRoles(request.auth.uid);
+
+  if (!callerRoles.includes("web_admin")) {
+
+    const own = await findCanonicalMemberForUid(request.auth.uid);
+
+    const ownNumber = own ? String(own.data().memberNumber || "") : "";
+
+    if (!ownNumber || ownNumber !== String(membershipNumber)) {
+
+      throw new HttpsError("permission-denied", "You can only open your own member portal");
+
+    }
 
   }
 
