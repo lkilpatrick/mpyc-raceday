@@ -15,11 +15,13 @@
 - Checks at this commit: flutter analyze clean, 352 app tests, domain,
   backend and ui package tests passed. Android, iOS and web builds not run
   here (cloud container).
-- Next on this branch: remaining screens with direct Firestore/FirebaseAuth
-  (skipper, crew, app_mode hubs, home, admin, reports, weather, maintenance,
-  checklists, incidents). Overlaps integration's "migrate Firestore
-  dashboard queries and legacy Firebase identity reads"; agree an owner
-  before either side edits those files.
+- Ownership (Luke, 2026-12-12 13:59 PST): this branch owns moving the
+  remaining screens off Firestore/FirebaseAuth (skipper, crew, app_mode
+  hubs, home, race mode, admin, reports, weather, maintenance, checklists,
+  incidents, broadcast listener, audit). Codex: don't edit those files on
+  integration/raceday; merge this branch instead. Screens call the domain
+  repositories in lib/core/backend_providers.dart directly (no new
+  Firestore fallback), since the default backend is already Supabase.
 
 **Codex | Razer PC | `integration/raceday` | 2026-12-12 domain deployment**
 
