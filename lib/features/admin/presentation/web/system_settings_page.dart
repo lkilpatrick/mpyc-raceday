@@ -699,14 +699,12 @@ class _DataManagementTab extends StatelessWidget {
               title: const Text('Export All Data'),
               subtitle: const Text(
                   'Download all Firestore collections as JSON'),
-              trailing: OutlinedButton(
-                onPressed: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                        content: Text('Export started — check downloads')),
-                  );
-                },
-                child: const Text('Export'),
+              trailing: const Tooltip(
+                message: 'Not available yet',
+                child: OutlinedButton(
+                  onPressed: null,
+                  child: Text('Export (soon)'),
+                ),
               ),
             ),
           ),
@@ -716,14 +714,12 @@ class _DataManagementTab extends StatelessWidget {
               leading: const Icon(Icons.upload),
               title: const Text('Import Historical Data'),
               subtitle: const Text('Upload JSON to restore or migrate data'),
-              trailing: OutlinedButton(
-                onPressed: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                        content: Text('Import feature — select file')),
-                  );
-                },
-                child: const Text('Import'),
+              trailing: const Tooltip(
+                message: 'Not available yet',
+                child: OutlinedButton(
+                  onPressed: null,
+                  child: Text('Import (soon)'),
+                ),
               ),
             ),
           ),
@@ -736,28 +732,12 @@ class _DataManagementTab extends StatelessWidget {
                   style: TextStyle(color: Colors.red.shade700)),
               subtitle: const Text(
                   'Remove data older than selected date (irreversible)'),
-              trailing: OutlinedButton(
-                onPressed: () {
-                  showDialog(
-                    context: context,
-                    builder: (dialogContext) => AlertDialog(
-                      title: const Text('Purge Data?'),
-                      content: const Text(
-                          'This will permanently delete old records. Are you sure?'),
-                      actions: [
-                        TextButton(
-                            onPressed: () => Navigator.pop(dialogContext),
-                            child: const Text('Cancel')),
-                        FilledButton(
-                            onPressed: () => Navigator.pop(dialogContext),
-                            style: FilledButton.styleFrom(
-                                backgroundColor: Colors.red),
-                            child: const Text('Purge')),
-                      ],
-                    ),
-                  );
-                },
-                child: const Text('Purge'),
+              trailing: const Tooltip(
+                message: 'Not available yet',
+                child: OutlinedButton(
+                  onPressed: null,
+                  child: Text('Purge (soon)'),
+                ),
               ),
             ),
           ),
