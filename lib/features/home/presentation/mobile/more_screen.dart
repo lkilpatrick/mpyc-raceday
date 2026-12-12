@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mpyc_raceday/features/app_mode/application/mode_access.dart';
 
 import '../../../app_mode/data/app_mode.dart';
 
@@ -10,8 +11,7 @@ class MoreScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final modeAsync = ref.watch(appModeProvider);
-    final mode = modeAsync.value ?? currentAppMode();
+    final mode = ref.watch(effectiveAppModeProvider);
     final isRC = mode == AppMode.raceCommittee;
     final isSkipper = mode == AppMode.skipper;
     final isCrew = mode == AppMode.crew;
@@ -22,7 +22,7 @@ class MoreScreen extends ConsumerWidget {
         _MoreItem(
           icon: Icons.swap_horiz,
           label: 'Switch Mode',
-          subtitle: 'Change between RC, Skipper, Crew, Onshore',
+          subtitle: 'Modes you are assigned to, or the race viewer',
           onTap: () => context.push('/mode-switcher'),
           color: Colors.indigo,
         ),

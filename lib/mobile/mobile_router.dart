@@ -1,11 +1,14 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mpyc_raceday/features/app_mode/application/mode_access.dart';
 import 'package:mpyc_raceday/features/app_mode/presentation/mobile/crew_chat_screen.dart';
 import 'package:mpyc_raceday/features/app_mode/presentation/mobile/crew_dashboard_screen.dart';
 import 'package:mpyc_raceday/features/app_mode/presentation/mobile/crew_safety_screen.dart';
 import 'package:mpyc_raceday/features/app_mode/presentation/mobile/leaderboard_screen.dart';
 import 'package:mpyc_raceday/features/app_mode/presentation/mobile/mode_switcher_screen.dart';
 import 'package:mpyc_raceday/features/app_mode/presentation/mobile/spectator_screen.dart';
+import 'package:mpyc_raceday/features/app_mode/presentation/mobile/viewer_gate.dart';
 import 'package:mpyc_raceday/features/auth/presentation/mobile/login_screen.dart';
 import 'package:mpyc_raceday/features/auth/presentation/mobile/profile_screen.dart';
 import 'package:mpyc_raceday/features/auth/presentation/mobile/verification_screen.dart';
@@ -62,6 +65,19 @@ final GoRouter mobileRouter = GoRouter(
     if (!isLoggedIn && !isAuthRoute) return '/login';
     if (isLoggedIn && state.matchedLocation == '/login') return '/home';
     if (isLoggedIn && state.matchedLocation == '/verify') return '/home';
+
+    // Mode routes are only for members allowed that mode (RC duty,
+    // skipper/crew role; no viewer for competitors while racing).
+    final routeMode = modeForRoute(state.matchedLocation);
+    if (routeMode != null) {
+      final allowed = ProviderScope.containerOf(
+        context,
+        listen: false,
+      ).read(allowedAppModesProvider);
+      if (allowed != null && !allowed.contains(routeMode)) {
+        return homeRouteFor(fallbackAppMode(allowed));
+      }
+    }
     return null;
   },
   routes: [
@@ -272,7 +288,7 @@ final GoRouter mobileRouter = GoRouter(
     ),
     GoRoute(
       path: '/spectator',
-      builder: (context, state) => const SpectatorScreen(),
+      builder: (context, state) => const ViewerGate(child: SpectatorScreen()),
     ),
     GoRoute(
       path: '/leaderboard',
@@ -412,7 +428,9 @@ final GoRouter mobileRouter = GoRouter(
       builder: (context, state) {
         final eventId = state.pathParameters['eventId']!;
         final name = state.uri.queryParameters['name'] ?? 'Race Replay';
-        return RaceReplayViewer(eventId: eventId, eventName: name);
+        return ViewerGate(
+          child: RaceReplayViewer(eventId: eventId, eventName: name),
+        );
       },
     ),
     GoRoute(
@@ -420,10 +438,12 @@ final GoRouter mobileRouter = GoRouter(
       builder: (context, state) {
         final eventId = state.pathParameters['eventId']!;
         final name = state.uri.queryParameters['name'] ?? 'Delayed Live';
-        return RaceReplayViewer(
-          eventId: eventId,
-          eventName: name,
-          delayDuration: const Duration(minutes: 5),
+        return ViewerGate(
+          child: RaceReplayViewer(
+            eventId: eventId,
+            eventName: name,
+            delayDuration: viewerDelay,
+          ),
         );
       },
     ),
