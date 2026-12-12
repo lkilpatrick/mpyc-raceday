@@ -1,4 +1,17 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+DateTime _parseDateTime(dynamic v) {
+  if (v is DateTime) return v;
+  if (v is String) return DateTime.parse(v);
+  if (v is int) return DateTime.fromMillisecondsSinceEpoch(v);
+  return DateTime.now();
+}
+
+DateTime? _parseNullableDateTime(dynamic v) {
+  if (v == null) return null;
+  if (v is DateTime) return v;
+  if (v is String) return DateTime.tryParse(v);
+  if (v is int) return DateTime.fromMillisecondsSinceEpoch(v);
+  return null;
+}
 
 class TrackPoint {
   const TrackPoint({
@@ -20,7 +33,7 @@ class TrackPoint {
   Map<String, dynamic> toMap() => {
         'lat': lat,
         'lon': lon,
-        'timestamp': Timestamp.fromDate(timestamp),
+        'timestamp': timestamp.toIso8601String(),
         if (speedKnots != null) 'speedKnots': speedKnots,
         if (heading != null) 'heading': heading,
         if (accuracy != null) 'accuracy': accuracy,
@@ -29,7 +42,7 @@ class TrackPoint {
   factory TrackPoint.fromMap(Map<String, dynamic> m) => TrackPoint(
         lat: (m['lat'] as num).toDouble(),
         lon: (m['lon'] as num).toDouble(),
-        timestamp: (m['timestamp'] as Timestamp).toDate(),
+        timestamp: _parseDateTime(m['timestamp']),
         speedKnots: (m['speedKnots'] as num?)?.toDouble(),
         heading: (m['heading'] as num?)?.toDouble(),
         accuracy: (m['accuracy'] as num?)?.toDouble(),
@@ -79,9 +92,9 @@ class RaceTrack {
         'eventId': eventId,
         'eventName': eventName,
         'courseId': courseId,
-        'date': Timestamp.fromDate(date),
-        'startTime': Timestamp.fromDate(startTime),
-        if (finishTime != null) 'finishTime': Timestamp.fromDate(finishTime!),
+        'date': date.toIso8601String(),
+        'startTime': startTime.toIso8601String(),
+        if (finishTime != null) 'finishTime': finishTime!.toIso8601String(),
         'points': points.map((p) => p.toMap()).toList(),
         if (boatName != null) 'boatName': boatName,
         if (sailNumber != null) 'sailNumber': sailNumber,
@@ -91,7 +104,7 @@ class RaceTrack {
         if (maxSpeedKnots != null) 'maxSpeedKnots': maxSpeedKnots,
         'source': source,
         'pointCount': points.length,
-        'createdAt': FieldValue.serverTimestamp(),
+        'createdAt': DateTime.now().toUtc().toIso8601String(),
       };
 
   factory RaceTrack.fromDoc(String id, Map<String, dynamic> m) {
@@ -102,9 +115,9 @@ class RaceTrack {
       eventId: m['eventId'] as String? ?? '',
       eventName: m['eventName'] as String? ?? '',
       courseId: m['courseId'] as String? ?? '',
-      date: (m['date'] as Timestamp).toDate(),
-      startTime: (m['startTime'] as Timestamp).toDate(),
-      finishTime: (m['finishTime'] as Timestamp?)?.toDate(),
+      date: _parseDateTime(m['date']),
+      startTime: _parseDateTime(m['startTime']),
+      finishTime: _parseNullableDateTime(m['finishTime']),
       points: pointsList
           .map((p) => TrackPoint.fromMap(p as Map<String, dynamic>))
           .toList(),

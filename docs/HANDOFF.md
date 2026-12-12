@@ -1,5 +1,41 @@
 # RaceDay handoff · 2026-12-12
 
+**Antigravity · Razer PC · `integration/raceday` · 2026-12-12 15:35 PST · Deployed & Firebase removed**
+
+### Done
+- Fast-forwarded `integration/raceday` to `origin/claude/project-thread-pdaw3c` (`95a7ac5`).
+- Migrated remaining Firebase files onto Supabase:
+  - `lib/features/reports/presentation/web/reports_page.dart`: all 7 tabs and CSV export now query Supabase (`race_events`, `boat_checkins`, `incidents` + `incident_boats`, `checklist_completions`, `maintenance_requests`, `event_crew_slots`, `boats`, `weather_entries`), scoped by `club_id`.
+  - `lib/features/demo/demo_mode_service.dart` & `lib/features/demo/demo_gps_service.dart`: migrated to Supabase (`race_events`, `boats` with `DEMO-` sail prefix, `boat_checkins`, `TrackingRepository`, `live_positions`). Removed `lib/features/race_mode/data/gps_track_service.dart`.
+  - `lib/features/race_mode/data/models/race_track.dart` & `lib/features/rc_race/data/models/race_session.dart`: replaced Firestore `Timestamp` with ISO-8601 `DateTime` parsing.
+- Removed Firebase runtime & packages:
+  - Dropped `Firebase.initializeApp` from `lib/bootstrap.dart` and removed `lib/firebase_options.dart`.
+  - Removed `firebase_core`, `cloud_firestore`, `firebase_auth`, `firebase_messaging`, `firebase_storage`, `cloud_functions`, and `firebase_core_platform_interface` from `pubspec.yaml` and updated test mocks (`test/widget_test.dart`, `test/widget/mobile_login_screen_test.dart`).
+- Built and deployed the Firebase-free web release to `mpyc-raceday.app` and `mpyc-raceday-trial.luke-5a1.workers.dev`:
+  - Current Worker Version ID: `a4d44de8-e67c-40e0-98ab-b3c1f0619155`
+  - Previous Worker Version IDs (for `wrangler rollback`): `b27b0239-1b49-4c7a-aaf0-83307de6247f` (at `95a7ac5`), `14550faf-f9a4-4195-985b-38ecbc06de7f` (at `18008bb`).
+  - Verified live `/api/health` (`ok: true`), `/api/weather` (8 stations, `MPYC_AMBIENT` + `primary: KMRY`), and `/?web=1` (HTTP 200, serves Flutter web bundle).
+
+### Checks run
+- `flutter pub get`: passed (19 Firebase packages removed).
+- `flutter analyze`: passed (`No issues found!`).
+- `flutter test`: passed (`368/368`).
+- Package tests: `raceday_domain` (`32/32`), `raceday_backend_supabase` (`8/8`), `raceday_ui` (`5/5`).
+- Cloudflare Worker `npm ci && npm test`: passed (`13/13`).
+- `npm run build:web` (after `flutter clean`): passed (`build/web` compiled cleanly without Firebase).
+- Skipped: Android debug APK build/emulator test (pending owner confirmation to launch `MPYC_API_36`), iOS simulator build (requires Mac with Flutter 3.38.5), live admin walkthrough of every web page, and live signup/reset email round trip.
+- Original Razer checkout `c:\developer\mpyc-raceday` untouched (still preserves local uncommitted `firebase.json`). No push to `main`.
+
+### Next steps
+1. Walk every web page on `https://mpyc-raceday.app/?web=1` signed in as admin (including `/reports`) and test a real signup confirmation + password reset email round trip.
+2. Build and test Android app on `MPYC_API_36` (`flutter build apk --debug -t lib/main_mobile.dart`) and iOS on Mac once Flutter 3.38.5 is installed.
+3. Port remaining server functions to Worker routes/cron: `send-crew-notification`, push sender for `weather_alerts`/`broadcasts`, Clubspot member sync writer (`server_logs` `member_sync`).
+4. Clubspot roster seeding per DECISIONS, optional `AMBIENT_APP_KEY`/`AMBIENT_API_KEY` Worker secrets, and PR #21 refactor follow-ups.
+
+---
+
+## Previous handoff
+
 **Claude Code · cloud · `claude/project-thread-pdaw3c` (PR #22) · 2026-12-12 14:55 PST · HANDOFF TO CODEX**
 
 Resume here. Codex: merge `origin/claude/project-thread-pdaw3c` into

@@ -1,4 +1,10 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+DateTime? _parseDateTime(dynamic v) {
+  if (v == null) return null;
+  if (v is DateTime) return v;
+  if (v is String) return DateTime.tryParse(v);
+  if (v is int) return DateTime.fromMillisecondsSinceEpoch(v);
+  return null;
+}
 
 /// Status state machine for a race session.
 /// setup → checkin_open → start_pending → running → scoring → review → finalized
@@ -129,7 +135,7 @@ class RaceSession {
     return RaceSession(
       id: id,
       name: d['name'] as String? ?? 'Race Day',
-      date: (d['date'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      date: _parseDateTime(d['date']) ?? DateTime.now(),
       status: RaceSessionStatus.fromString(d['status'] as String? ?? 'setup'),
       courseId: d['courseId'] as String?,
       courseName: d['courseName'] as String?,
@@ -137,11 +143,11 @@ class RaceSession {
       raceNumber: d['raceNumber'] as int? ?? 1,
       fleetClass: d['fleetClass'] as String?,
       raceStartId: d['raceStartId'] as String?,
-      startTime: (d['startTime'] as Timestamp?)?.toDate(),
+      startTime: _parseDateTime(d['startTime']),
       startMethod: d['startMethod'] as String?,
-      abandonedAt: (d['abandonedAt'] as Timestamp?)?.toDate(),
+      abandonedAt: _parseDateTime(d['abandonedAt']),
       abandonedReason: d['abandonedReason'] as String?,
-      finalizedAt: (d['finalizedAt'] as Timestamp?)?.toDate(),
+      finalizedAt: _parseDateTime(d['finalizedAt']),
       clubspotReady: d['clubspotReady'] as bool? ?? false,
       notes: d['notes'] as String?,
       isDemo: d['isDemo'] as bool? ?? false,

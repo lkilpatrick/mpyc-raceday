@@ -1,14 +1,16 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../core/app_config.dart';
 import '../../core/current_user.dart';
 
 /// Service to create a demo race event with sample boats and check-ins
 /// for testing features without affecting real data or sending notifications.
 class DemoModeService {
-  static final _fs = FirebaseFirestore.instance;
+  static SupabaseClient get _db => Supabase.instance.client;
 
-  static const _demoPrefix = 'DEMO_';
+  static const _demoSailPrefix = 'DEMO-';
 
-  /// Sample boats for the demo fleet
+  /// Sample boats for the demo fleet.
   static const _sampleBoats = [
     _SampleBoat('Shields', '101', 'Salty Dog', 'John Smith', null),
     _SampleBoat('Shields', '107', 'Sea Breeze', 'Jane Doe', null),
@@ -22,255 +24,206 @@ class DemoModeService {
     _SampleBoat('PHRF B', '333', 'Wind Dancer', 'Chris Davis', 144),
   ];
 
-  /// Check if a demo race already exists for today.
-  /// Avoids composite index by querying date range then filtering client-side.
-  static Future<String?> getTodaysDemoEventId() async {
-    final now = DateTime.now();
-    final todayStart = DateTime(now.year, now.month, now.day);
-    final todayEnd = todayStart.add(const Duration(days: 1));
+  static String _dateOnly(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-'
+      '${d.month.toString().padLeft(2, '0')}-'
+      '${d.day.toString().padLeft(2, '0')}';
 
-    final snap = await _fs
-        .collection('race_events')
-        .where('date',
-            isGreaterThanOrEqualTo: Timestamp.fromDate(todayStart))
-        .where('date', isLessThan: Timestamp.fromDate(todayEnd))
-        .get();
-
-    // Filter for demo events client-side to avoid composite index
-    for (final doc in snap.docs) {
-      final data = doc.data();
-      if (data['isDemo'] == true) return doc.id;
+  static Future<String> _clubId() async {
+    final row = await _db
+        .from('clubs')
+        .select('id')
+        .eq('slug', AppConfig.clubSlug)
+        .maybeSingle();
+    final id = row?['id'] as String?;
+    if (id == null || id.isEmpty) {
+      throw StateError('Club "${AppConfig.clubSlug}" not found');
     }
-    return null;
+    return id;
   }
 
-  /// Create a full demo race: event + boats + check-ins
+  static String? _nullableUserId() {
+    final uid = currentUserId();
+    return uid.isEmpty ? null : uid;
+  }
+
+  /// Check if a demo race already exists for today.
+  static Future<String?> getTodaysDemoEventId() async {
+    final clubId = await _clubId();
+    final today = _dateOnly(DateTime.now());
+    final rows = await _db
+        .from('race_events')
+        .select('id')
+        .eq('club_id', clubId)
+        .eq('event_date', today)
+        .eq('is_demo', true)
+        .limit(1);
+    if (rows.isEmpty) return null;
+    return rows.first['id'] as String?;
+  }
+
+  /// Create a full demo race: event + boats + check-ins.
   static Future<String> createDemoRace() async {
-    // Check if demo already exists today
     final existing = await getTodaysDemoEventId();
     if (existing != null) return existing;
 
-    final uid = (currentUserId().isEmpty ? 'demo' : currentUserId());
+    final clubId = await _clubId();
+    final uid = _nullableUserId();
     final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day, 10, 0); // 10 AM
 
-    // 1. Create demo race event
-    final eventRef = await _fs.collection('race_events').add({
-      'name': 'Demo Race Day',
-      'date': Timestamp.fromDate(today),
-      'seriesId': 'demo_series',
-      'seriesName': 'Demo Series',
-      'status': 'setup',
-      'courseId': '',
-      'isDemo': true,
-      'createdBy': uid,
-      'createdAt': FieldValue.serverTimestamp(),
-      'notes': 'Auto-generated demo race for testing. Safe to delete.',
-      'crewSlots': [],
-    });
-    final eventId = eventRef.id;
+    // 1. Create demo race event.
+    final inserted = await _db
+        .from('race_events')
+        .insert({
+          'club_id': clubId,
+          'name': 'Demo Race Day',
+          'event_date': _dateOnly(now),
+          'start_time': '10:00:00',
+          'status': 'scheduled',
+          'session_status': 'setup',
+          'is_demo': true,
+          'created_by': ?uid,
+          'notes': 'Auto-generated demo race for testing. Safe to delete.',
+        })
+        .select('id')
+        .single();
+    final eventId = inserted['id'] as String;
 
-    // 2. Ensure sample boats exist in fleet
-    final batch = _fs.batch();
-    final boatIds = <String>[];
+    // 2. Upsert sample boats into fleet (prefixed sail_number avoids collisions).
+    final boatIds = await _ensureDemoBoats(clubId);
 
-    for (final boat in _sampleBoats) {
-      final boatId = '$_demoPrefix${boat.sailNumber}';
-      boatIds.add(boatId);
-      batch.set(
-        _fs.collection('boats').doc(boatId),
-        {
-          'sailNumber': boat.sailNumber,
-          'boatName': boat.boatName,
-          'ownerName': boat.ownerName,
-          'boatClass': boat.boatClass,
-          'phrfRating': boat.phrfRating,
-          'isActive': true,
-          'isRCFleet': false,
-          'raceCount': 0,
-          'isDemo': true,
-        },
-        SetOptions(merge: true),
-      );
-    }
-    await batch.commit();
-
-    // 3. Check in some boats (first 6 of 10)
-    final checkinBatch = _fs.batch();
-    for (var i = 0; i < 6 && i < _sampleBoats.length; i++) {
-      final boat = _sampleBoats[i];
-      final checkinRef = _fs.collection('boat_checkins').doc();
-      checkinBatch.set(checkinRef, {
-        'eventId': eventId,
-        'boatId': boatIds[i],
-        'sailNumber': boat.sailNumber,
-        'boatName': boat.boatName,
-        'skipperName': boat.ownerName,
-        'boatClass': boat.boatClass,
-        'checkedInAt': Timestamp.fromDate(
-            now.subtract(Duration(minutes: 30 - i * 5))),
-        'checkedInBy': uid,
-        'crewCount': 2 + (i % 3),
-        'crewNames': ['Crew ${i * 2 + 1}', 'Crew ${i * 2 + 2}'],
-        'safetyEquipmentVerified': true,
-        'phrfRating': boat.phrfRating,
-        'notes': '',
-        'isDemo': true,
-      });
-    }
-    await checkinBatch.commit();
+    // 3. Check in the first 6 boats.
+    await _insertSampleCheckins(clubId, eventId, boatIds, uid);
 
     return eventId;
   }
 
-  /// Reset a demo race back to setup state (keeps event + boats, clears runtime data).
-  static Future<void> resetDemoRace(String eventId) async {
-    // Reset the event doc back to setup
-    await _fs.collection('race_events').doc(eventId).update({
-      'status': 'setup',
-      'courseId': '',
-      'courseName': FieldValue.delete(),
-      'courseNumber': FieldValue.delete(),
-      'raceStartId': FieldValue.delete(),
-      'startTime': FieldValue.delete(),
-      'startMethod': FieldValue.delete(),
-      'abandonedAt': FieldValue.delete(),
-      'abandonedReason': FieldValue.delete(),
-      'finalizedAt': FieldValue.delete(),
-      'clubspotReady': false,
-      'checkinsClosed': false,
-      'notes': 'Demo race reset at ${DateTime.now()}',
-    });
-
-    // Delete check-ins for this event
-    final checkins = await _fs
-        .collection('boat_checkins')
-        .where('eventId', isEqualTo: eventId)
-        .get();
-    for (final doc in checkins.docs) {
-      await doc.reference.delete();
-    }
-
-    // Delete race starts for this event
-    final starts = await _fs
-        .collection('race_starts')
-        .where('eventId', isEqualTo: eventId)
-        .get();
-    for (final doc in starts.docs) {
-      // Delete finish records for each race start
-      final finishes = await _fs
-          .collection('finish_records')
-          .where('raceStartId', isEqualTo: doc.id)
-          .get();
-      for (final f in finishes.docs) {
-        await f.reference.delete();
-      }
-      await doc.reference.delete();
-    }
-
-    // Delete fleet broadcasts for this event
-    final broadcasts = await _fs
-        .collection('fleet_broadcasts')
-        .where('eventId', isEqualTo: eventId)
-        .get();
-    for (final doc in broadcasts.docs) {
-      await doc.reference.delete();
-    }
-
-    // Re-create sample check-ins
-    final uid = (currentUserId().isEmpty ? 'demo' : currentUserId());
-    final now = DateTime.now();
-    final checkinBatch = _fs.batch();
-    for (var i = 0; i < 6 && i < _sampleBoats.length; i++) {
-      final boat = _sampleBoats[i];
-      final boatId = '$_demoPrefix${boat.sailNumber}';
-      final checkinRef = _fs.collection('boat_checkins').doc();
-      checkinBatch.set(checkinRef, {
-        'eventId': eventId,
-        'boatId': boatId,
-        'sailNumber': boat.sailNumber,
-        'boatName': boat.boatName,
-        'skipperName': boat.ownerName,
-        'boatClass': boat.boatClass,
-        'checkedInAt': Timestamp.fromDate(
-            now.subtract(Duration(minutes: 30 - i * 5))),
-        'checkedInBy': uid,
-        'crewCount': 2 + (i % 3),
-        'crewNames': ['Crew ${i * 2 + 1}', 'Crew ${i * 2 + 2}'],
-        'safetyEquipmentVerified': true,
-        'phrfRating': boat.phrfRating,
-        'notes': '',
-        'isDemo': true,
-      });
-    }
-    await checkinBatch.commit();
+  static Future<List<String>> _ensureDemoBoats(String clubId) async {
+    final rows = _sampleBoats
+        .map(
+          (b) => {
+            'club_id': clubId,
+            'sail_number': '$_demoSailPrefix${b.sailNumber}',
+            'boat_name': b.boatName,
+            'owner_name': b.ownerName,
+            'boat_class': b.boatClass,
+            'phrf_rating': b.phrfRating,
+            'is_active': true,
+            'is_rc_fleet': false,
+          },
+        )
+        .toList();
+    final upserted = await _db
+        .from('boats')
+        .upsert(rows, onConflict: 'club_id,sail_number')
+        .select('id, sail_number');
+    final bySail = {
+      for (final r in upserted) r['sail_number'] as String: r['id'] as String,
+    };
+    return _sampleBoats
+        .map((b) => bySail['$_demoSailPrefix${b.sailNumber}'] ?? '')
+        .toList();
   }
 
-  /// Clean up all demo data
+  static Future<void> _insertSampleCheckins(
+    String clubId,
+    String eventId,
+    List<String> boatIds,
+    String? uid,
+  ) async {
+    final now = DateTime.now().toUtc();
+    final rows = <Map<String, dynamic>>[];
+    for (var i = 0; i < 6 && i < _sampleBoats.length; i++) {
+      final boat = _sampleBoats[i];
+      final boatId = i < boatIds.length && boatIds[i].isNotEmpty
+          ? boatIds[i]
+          : null;
+      rows.add({
+        'club_id': clubId,
+        'event_id': eventId,
+        'boat_id': ?boatId,
+        'sail_number': '$_demoSailPrefix${boat.sailNumber}',
+        'boat_name': boat.boatName,
+        'skipper_name': boat.ownerName,
+        'boat_class': boat.boatClass,
+        'checked_in_at': now
+            .subtract(Duration(minutes: 30 - i * 5))
+            .toIso8601String(),
+        'checked_in_by': ?uid,
+        'crew_count': 2 + (i % 3),
+        'crew_names': ['Crew ${i * 2 + 1}', 'Crew ${i * 2 + 2}'],
+        'safety_equipment_verified': true,
+        'phrf_rating': boat.phrfRating,
+        'notes': '',
+        'is_demo': true,
+      });
+    }
+    if (rows.isNotEmpty) {
+      await _db.from('boat_checkins').insert(rows);
+    }
+  }
+
+  /// Reset a demo race back to setup state (keeps event + boats, clears runtime data).
+  static Future<void> resetDemoRace(String eventId) async {
+    final clubId = await _clubId();
+    final uid = _nullableUserId();
+
+    await _db
+        .from('race_events')
+        .update({
+          'session_status': 'setup',
+          'course_id': null,
+          'course_selected_at': null,
+          'current_start_id': null,
+          'started_at': null,
+          'start_method': null,
+          'abandoned_at': null,
+          'abandoned_reason': null,
+          'finalized_at': null,
+          'clubspot_ready': false,
+          'checkins_closed': false,
+          'notes': 'Demo race reset at ${DateTime.now()}',
+        })
+        .eq('id', eventId)
+        .eq('club_id', clubId);
+
+    await _db.from('finish_records').delete().eq('event_id', eventId);
+    await _db.from('race_starts').delete().eq('event_id', eventId);
+    await _db.from('boat_checkins').delete().eq('event_id', eventId);
+    await _db.from('fleet_broadcasts').delete().eq('event_id', eventId);
+
+    final boatIds = await _ensureDemoBoats(clubId);
+    await _insertSampleCheckins(clubId, eventId, boatIds, uid);
+  }
+
+  /// Clean up all demo data for this club.
   static Future<void> cleanupDemoData() async {
-    // Delete demo events
-    final events = await _fs
-        .collection('race_events')
-        .where('isDemo', isEqualTo: true)
-        .get();
+    final clubId = await _clubId();
 
-    // Delete finish records and broadcasts for each demo event
-    for (final doc in events.docs) {
-      final starts = await _fs
-          .collection('race_starts')
-          .where('eventId', isEqualTo: doc.id)
-          .get();
-      for (final s in starts.docs) {
-        final finishes = await _fs
-            .collection('finish_records')
-            .where('raceStartId', isEqualTo: s.id)
-            .get();
-        for (final f in finishes.docs) {
-          await f.reference.delete();
-        }
-      }
-      final broadcasts = await _fs
-          .collection('fleet_broadcasts')
-          .where('eventId', isEqualTo: doc.id)
-          .get();
-      for (final b in broadcasts.docs) {
-        await b.reference.delete();
-      }
-      await doc.reference.delete();
-    }
+    // Deleting demo race_events cascades to race_starts, boat_checkins,
+    // finish_records, fleet_broadcasts, live_positions, track_points.
+    await _db
+        .from('race_events')
+        .delete()
+        .eq('club_id', clubId)
+        .eq('is_demo', true);
 
-    // Delete demo boats
-    final boats = await _fs
-        .collection('boats')
-        .where('isDemo', isEqualTo: true)
-        .get();
-    for (final doc in boats.docs) {
-      await doc.reference.delete();
-    }
-
-    // Delete demo check-ins
-    final checkins = await _fs
-        .collection('boat_checkins')
-        .where('isDemo', isEqualTo: true)
-        .get();
-    for (final doc in checkins.docs) {
-      await doc.reference.delete();
-    }
-
-    // Delete demo race starts
-    final starts = await _fs
-        .collection('race_starts')
-        .where('isDemo', isEqualTo: true)
-        .get();
-    for (final doc in starts.docs) {
-      await doc.reference.delete();
-    }
+    await _db
+        .from('boats')
+        .delete()
+        .eq('club_id', clubId)
+        .like('sail_number', '$_demoSailPrefix%');
   }
 }
 
 class _SampleBoat {
   const _SampleBoat(
-      this.boatClass, this.sailNumber, this.boatName, this.ownerName, this.phrfRating);
+    this.boatClass,
+    this.sailNumber,
+    this.boatName,
+    this.ownerName,
+    this.phrfRating,
+  );
   final String boatClass;
   final String sailNumber;
   final String boatName;

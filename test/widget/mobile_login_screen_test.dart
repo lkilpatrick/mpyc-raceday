@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:ui' as ui;
 
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -82,7 +81,7 @@ class _FakeAuthRepository extends AuthRepository {
   Stream<Member?> streamCurrentUser() => const Stream.empty();
 
   @override
-  Stream<User?> authStateChanges() => const Stream.empty();
+  Stream<Object?> authStateChanges() => const Stream.empty();
 
   @override
   Future<void> signOut() => Future.error(UnimplementedError());
@@ -127,7 +126,7 @@ void main() {
     tester,
   ) async {
     final repo = _FakeAuthRepository()
-      ..signInError = FirebaseAuthException(code: 'invalid-credential');
+      ..signInError = Exception('invalid-credential');
     await tester.pumpWidget(_buildApp(repo));
     await tester.pumpAndSettle();
 

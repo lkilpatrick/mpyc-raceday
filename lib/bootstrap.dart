@@ -1,4 +1,3 @@
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -6,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mpyc_raceday/core/app_config.dart';
 import 'package:mpyc_raceday/core/error_handler.dart';
 import 'package:mpyc_raceday/features/auth/presentation/club_access.dart';
-import 'package:mpyc_raceday/firebase_options.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Shared startup for every entrypoint (`main_mobile.dart`, `main_web.dart`
@@ -18,17 +16,6 @@ Future<void> bootstrap(Widget app) async {
   ErrorHandler.init();
 
   AppConfig.validate();
-  if (AppConfig.clubSlug == 'mpyc') {
-    try {
-      await Firebase.initializeApp(
-        options: DefaultFirebaseOptions.currentPlatform,
-      );
-    } catch (_) {
-      // Already initialized (e.g. by google-services.json on Android)
-    }
-  }
-  // Supabase (Postgres) is the backend. Firebase is still initialised for
-  // the few admin/weather screens not yet moved; it goes away after them.
   final uri = Uri.base;
   final resetRoute =
       kIsWeb &&
