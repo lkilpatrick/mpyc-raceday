@@ -20,7 +20,8 @@ only about hosting and the Worker runtime.
 ```sh
 cd cloudflare
 npm install
-npm run build:web     # flutter build web into ../build/web
+CARTO_BASEMAPS_API_KEY=... npm run build:web   # same key as the Firebase deploy secret;
+                      # the CARTO key must allow the workers.dev domain
 npm test              # unit tests for the weather normalisation
 npx wrangler dev      # http://localhost:8787
 npx wrangler login    # once per machine (opens a browser)
