@@ -1,5 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/app_config.dart';
+import '../../../core/backend_providers.dart';
+import '../data/courses_repository_domain.dart';
 import '../data/courses_repository_impl.dart';
 import '../data/models/course_config.dart';
 import '../data/models/fleet_broadcast.dart';
@@ -8,7 +11,15 @@ import '../data/models/mark_distance.dart';
 import '../domain/courses_repository.dart';
 
 final coursesRepositoryProvider = Provider<CoursesRepository>((ref) {
-  return CoursesRepositoryImpl();
+  if (!AppConfig.useSupabase) return CoursesRepositoryImpl();
+  final club = ref.watch(currentClubProvider).value;
+  if (club == null) throw StateError('Sign in to a club to see courses');
+  return DomainCoursesRepository(
+    clubId: club.id,
+    courses: ref.watch(courseRepositoryProvider),
+    events: ref.watch(raceEventRepositoryProvider),
+    broadcasts: ref.watch(broadcastRepositoryProvider),
+  );
 });
 
 final allCoursesProvider = StreamProvider<List<CourseConfig>>((ref) {
