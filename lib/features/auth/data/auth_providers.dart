@@ -20,12 +20,17 @@ final authStateProvider = StreamProvider<Object?>((ref) {
   return repo.authStateChanges();
 });
 
-final currentUserProvider = StreamProvider<Member?>((ref) {
+final currentUserProvider = StreamProvider<Member?>(retry: (_, _) => null, (
+  ref,
+) {
   final repo = ref.watch(authRepositoryProvider);
   if (AppConfig.useSupabase) {
     final user = ref.watch(backend.authUserProvider);
     if (user.value == null) return Stream.value(null);
-    return repo.getCurrentUser().asStream();
+    return repo
+        .getCurrentUser()
+        .timeout(const Duration(seconds: 15))
+        .asStream();
   }
   return repo.streamCurrentUser();
 });

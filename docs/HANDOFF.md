@@ -1,15 +1,19 @@
 # RaceDay handoff · 2026-12-12
 
-**Codex | Razer PC | `integration/raceday` | 2026-12-12 13:33 PST**
+**Codex | Razer PC | `integration/raceday` | 2026-12-12 13:38 PST**
 
 - [MPYC Worker](https://mpyc-raceday-trial.luke-5a1.workers.dev) version
-  2da7afb8-250e-4cd5-a809-ad3bbca7ca1b deployed. Verified public JS hash and
+  0d9af275-0abd-4567-9256-f6ac91e9dff8 deployed. Verified public JS hash and
   Supabase health. Default auth now uses verified signup and role approval.
   One-time owner email configured privately on the MPYC project. No passwords
   transferred. Check first login and recovery with owner. Browser host unavailable.
 - Supabase signup tests, 31 RLS and 10 viewer checks passed. Flutter analysis
-  clean, 343 tests passed, Android debug and release web built. Worker weather
+  clean, 347 tests passed and release web built. Android last built before reset fix. Worker weather
   tests and config validation passed. iOS and a second club deployment untested.
+- Reset fix deployed. /?reset=1 and expired callbacks bypass session and
+  club loading. Successful code exchange requires a recovery response for
+  the active user. Widget tests cover expired, valid and mismatched sessions.
+  Live email round trip and successful first admin claim still need checking.
 - Next migrate Firestore dashboard queries and legacy Firebase identity reads.
   Legacy data access can fail under Supabase sessions. Additional club builds
   currently expose account management only. See cloudflare/README.md.

@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart' show FirebaseAuth;
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mpyc_raceday/core/app_config.dart';
 import 'package:mpyc_raceday/core/error_handler.dart';
@@ -35,38 +36,34 @@ Future<void> bootstrap(Widget app) async {
   }
   // Supabase (Postgres) backend. Runs alongside Firebase while screens move
   // over; Firebase goes away in Phase 8 except for push (FCM).
-  final recoveryCode = kIsWeb && Uri.base.queryParameters['recovery'] == '1'
-      ? Uri.base.queryParameters['code']
-      : null;
+  final uri = Uri.base;
+  final resetRoute =
+      kIsWeb &&
+      AppConfig.useSupabase &&
+      (uri.queryParameters['recovery'] == '1' ||
+          uri.queryParameters['reset'] == '1');
+  RecoveryEntry? recovery;
   if (AppConfig.supabaseUrl.isNotEmpty) {
     await Supabase.initialize(
-      authOptions: FlutterAuthClientOptions(
-        detectSessionInUri: recoveryCode == null,
-      ),
+      authOptions: FlutterAuthClientOptions(detectSessionInUri: !resetRoute),
       url: AppConfig.supabaseUrl,
       publishableKey: AppConfig.supabasePublishableKey,
     );
   }
 
-  if (AppConfig.useSupabase) {
-    Supabase.instance.client.auth.onAuthStateChange.listen((change) {
-      if (change.event == AuthChangeEvent.passwordRecovery) {
-        recoveryUser.value = change.session?.user.id;
-      } else if (change.event == AuthChangeEvent.signedOut) {
-        recoveryUser.value = null;
-      }
-    }, onError: (Object _) {});
-    // The SDK otherwise consumes the initial web callback before the listener
-    // above exists. Only the verified recovery event opens the password form.
-    if (recoveryCode != null) {
-      try {
-        await Supabase.instance.client.auth.exchangeCodeForSession(
-          recoveryCode,
-        );
-      } on AuthException {
-        recoveryError.value = true;
-      }
-    }
+  if (resetRoute) {
+    recovery = await RecoveryEntry.resolve(uri, (code) async {
+      final response = await Supabase.instance.client.auth
+          .exchangeCodeForSession(code);
+      return response.redirectType == AuthChangeEvent.passwordRecovery.name
+          ? response.session.user.id
+          : null;
+    });
+    // Do not replay the one-use code on reload or expose it in later URLs.
+    await SystemNavigator.routeInformationUpdated(
+      uri: Uri(path: '/'),
+      replace: true,
+    );
   }
   if (AppConfig.clubSlug == 'mpyc') {
     // Enable Firestore offline persistence
@@ -79,6 +76,10 @@ Future<void> bootstrap(Widget app) async {
     OfflineQueue.instance.init();
   }
   runApp(
-    ProviderScope(child: AppConfig.useSupabase ? ClubAccess(child: app) : app),
+    ProviderScope(
+      child: AppConfig.useSupabase
+          ? ClubAccess(recovery: recovery, child: app)
+          : app,
+    ),
   );
 }

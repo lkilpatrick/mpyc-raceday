@@ -12,90 +12,142 @@ import 'package:url_launcher/url_launcher.dart';
 
 enum AccountAction { login, signup, reset, recover }
 
-final recoveryError = ValueNotifier<bool>(false);
-final recoveryUser = ValueNotifier<String?>(null);
+/// A recovery callback is separate from any restored sign-in. Never use an
+/// existing session as evidence that a reset link was verified.
+class RecoveryEntry {
+  const RecoveryEntry.request({this.message}) : verifiedId = null;
+  const RecoveryEntry.verified(this.verifiedId) : message = null;
+
+  final String? message;
+  final String? verifiedId;
+
+  static const invalid = RecoveryEntry.request(
+    message:
+        'This reset link is invalid or has expired. Request a new link and open the newest email in this browser.',
+  );
+
+  static Future<RecoveryEntry?> resolve(
+    Uri uri,
+    Future<String?> Function(String code) verify,
+  ) async {
+    final params = uri.queryParameters;
+    if (params['recovery'] != '1') {
+      return params['reset'] == '1' ? const RecoveryEntry.request() : null;
+    }
+    final code = params['code'];
+    if (params.containsKey('error') ||
+        params.containsKey('error_code') ||
+        code == null ||
+        code.trim().isEmpty) {
+      return invalid;
+    }
+    try {
+      final id = await verify(code).timeout(const Duration(seconds: 15));
+      return id == null || id.isEmpty ? invalid : RecoveryEntry.verified(id);
+    } on AuthException {
+      return invalid;
+    } catch (_) {
+      return const RecoveryEntry.request(
+        message:
+            'Could not verify this link. Check your connection and request a new one.',
+      );
+    }
+  }
+}
 
 /// Do not construct protected routers or their data listeners before approval.
-class ClubAccess extends ConsumerWidget {
-  const ClubAccess({super.key, required this.child});
+class ClubAccess extends ConsumerStatefulWidget {
+  const ClubAccess({super.key, required this.child, this.recovery});
   final Widget child;
+  final RecoveryEntry? recovery;
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return ValueListenableBuilder<String?>(
-      valueListenable: recoveryUser,
-      builder: (context, recovering, _) =>
-          Consumer(builder: (context, inner, _) => _content(inner, recovering)),
-    );
-  }
+  ConsumerState<ClubAccess> createState() => _ClubAccessState();
+}
 
-  Widget _content(WidgetRef ref, String? recovering) {
+class _ClubAccessState extends ConsumerState<ClubAccess> {
+  late RecoveryEntry? entry = widget.recovery;
+
+  @override
+  Widget build(BuildContext context) {
     final brand = ref.watch(clubBrandingProvider);
-    final user = ref.watch(backend.authUserProvider);
-    final id = user.value?.id;
+    final flow = entry;
     Widget page;
-    if (user.isLoading) {
-      page = const CircularProgressIndicator();
-    } else if (id == null || user.hasError) {
-      page = const AccountForm();
-    } else if (recovering == id) {
+    if (flow != null) {
+      final verifiedId = flow.verifiedId;
+      final valid =
+          verifiedId != null &&
+          ref.watch(backend.authServiceProvider).currentUser?.id == verifiedId;
       page = AccountForm(
-        recovery: true,
-        onDone: () => recoveryUser.value = null,
+        key: const ValueKey('reset'),
+        verifiedId: valid ? verifiedId : null,
+        requestReset: !valid,
+        initialMessage: !valid && verifiedId != null
+            ? RecoveryEntry.invalid.message
+            : flow.message,
+        onDone: () => setState(() => entry = null),
       );
     } else {
-      final member = ref.watch(currentUserProvider);
-      final current = member.value;
-      if (member.isLoading) {
+      final user = ref.watch(backend.authUserProvider);
+      final id = user.value?.id;
+      if (user.isLoading) {
         page = const CircularProgressIndicator();
-      } else if (!member.hasError &&
-          current != null &&
-          (!kIsWeb || current.canAccessWebDashboard)) {
-        if (AppConfig.clubSlug == 'mpyc') {
-          return KeyedSubtree(key: ValueKey(id), child: child);
-        }
-        page = Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(brand.clubName),
-            Text(current.displayName),
-            if (current.isWebAdmin) const Expanded(child: ClubAccounts()),
-            const _Logout(),
-          ],
-        );
+      } else if (id == null || user.hasError) {
+        page = const AccountForm();
       } else {
-        page = Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.lock_outline, size: 42, color: brand.primary),
-            const SizedBox(height: 16),
-            Text(
-              brand.appTitle,
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
-                color: brand.primary,
+        final member = ref.watch(currentUserProvider);
+        final current = member.value;
+        if (member.isLoading) {
+          page = const CircularProgressIndicator();
+        } else if (!member.hasError &&
+            current != null &&
+            (!kIsWeb || current.canAccessWebDashboard)) {
+          if (AppConfig.clubSlug == 'mpyc') {
+            return KeyedSubtree(key: ValueKey(id), child: widget.child);
+          }
+          page = Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(brand.clubName),
+              Text(current.displayName),
+              if (current.isWebAdmin) const Expanded(child: ClubAccounts()),
+              const _Logout(),
+            ],
+          );
+        } else {
+          page = Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.lock_outline, size: 42, color: brand.primary),
+              const SizedBox(height: 16),
+              Text(
+                brand.appTitle,
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                  color: brand.primary,
+                ),
               ),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              member.hasError
-                  ? 'Could not check club access. Please retry.'
-                  : current == null
-                  ? 'Your account needs a role from a club administrator.'
-                  : 'Your role allows mobile access only.',
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 16),
-            FilledButton(
-              onPressed: () {
-                ref.invalidate(currentUserProvider);
-                ref.invalidate(backend.currentClubProvider);
-              },
-              child: const Text('Check access'),
-            ),
-            const _Logout(),
-          ],
-        );
+              const SizedBox(height: 12),
+              Text(
+                member.hasError
+                    ? 'Could not check club access. Please retry.'
+                    : current == null
+                    ? 'Your account needs a role from a club administrator.'
+                    : 'Your role allows mobile access only.',
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: () {
+                  ref.invalidate(currentUserProvider);
+                  ref.invalidate(backend.currentClubProvider);
+                },
+                child: const Text('Check access'),
+              ),
+              const _Logout(),
+            ],
+          );
+        }
       }
     }
     return MaterialApp(
@@ -129,8 +181,17 @@ class _Logout extends ConsumerWidget {
 }
 
 class AccountForm extends ConsumerStatefulWidget {
-  const AccountForm({super.key, this.recovery = false, this.onDone});
-  final bool recovery;
+  const AccountForm({
+    super.key,
+    this.verifiedId,
+    this.requestReset = false,
+    this.initialMessage,
+    this.onDone,
+  });
+  final String? verifiedId;
+  bool get recovery => verifiedId != null;
+  final bool requestReset;
+  final String? initialMessage;
   final VoidCallback? onDone;
   @override
   ConsumerState<AccountForm> createState() => _AccountFormState();
@@ -141,13 +202,11 @@ class _AccountFormState extends ConsumerState<AccountForm> {
   final password = TextEditingController();
   late AccountAction action = widget.recovery
       ? AccountAction.recover
-      : kIsWeb && Uri.base.queryParameters['reset'] == '1'
+      : widget.requestReset
       ? AccountAction.reset
       : AccountAction.login;
   bool busy = false;
-  String? message = recoveryError.value
-      ? 'This reset link could not be verified. Request a new link in this browser.'
-      : null;
+  late String? message = widget.initialMessage;
   @override
   void dispose() {
     email.dispose();
@@ -211,14 +270,22 @@ class _AccountFormState extends ConsumerState<AccountForm> {
           message =
               'Check your email to verify your account. Your club assigns access after verification.';
         case AccountAction.reset:
-          await ref.read(authRepositoryProvider).sendPasswordReset(address);
+          await ref
+              .read(authRepositoryProvider)
+              .sendPasswordReset(address)
+              .timeout(const Duration(seconds: 15));
           if (!mounted) return;
-          select(AccountAction.login);
+          if (!widget.requestReset) select(AccountAction.login);
           message =
-              'If your account exists, check your email for a password reset link.';
+              'If your account exists, open the newest reset link in this browser. Each link works once.';
         case AccountAction.recover:
-          await service.updatePassword(secret);
-          recoveryError.value = false;
+          if (service.currentUser?.id != widget.verifiedId) {
+            message = 'Your session changed. Request a new link.';
+            return;
+          }
+          await service
+              .updatePassword(secret)
+              .timeout(const Duration(seconds: 15));
           if (mounted) widget.onDone?.call();
       }
     } on AuthException catch (e) {
@@ -320,10 +387,12 @@ class _AccountFormState extends ConsumerState<AccountForm> {
                   onPressed: busy ? null : resetPassword,
                   child: const Text('Forgot password?'),
                 ),
-              ] else if (!widget.recovery)
+              ] else
                 TextButton(
-                  onPressed: busy ? null : () => select(AccountAction.login),
-                  child: const Text('Back to sign in'),
+                  onPressed: busy
+                      ? null
+                      : widget.onDone ?? () => select(AccountAction.login),
+                  child: Text(widget.recovery ? 'Cancel' : 'Back to sign in'),
                 ),
             ],
           ),
