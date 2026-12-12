@@ -25,34 +25,52 @@ class _RcHomeScreenState extends ConsumerState<RcHomeScreen> {
   String _status = '';
   bool _isDemo = false;
 
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _eventSub;
+
   @override
   void initState() {
     super.initState();
     _loadTodaysEvent();
   }
 
-  Future<void> _loadTodaysEvent() async {
+  @override
+  void dispose() {
+    _eventSub?.cancel();
+    super.dispose();
+  }
+
+  /// Listens to today's race event so the card picks up demo races created
+  /// and status changes made elsewhere (it used to load once in initState).
+  void _loadTodaysEvent() {
     final now = DateTime.now();
     final todayStart = DateTime(now.year, now.month, now.day);
     final todayEnd = todayStart.add(const Duration(days: 1));
-    try {
-      final snap = await FirebaseFirestore.instance
-          .collection('race_events')
-          .where('date',
-              isGreaterThanOrEqualTo: Timestamp.fromDate(todayStart))
-          .where('date', isLessThan: Timestamp.fromDate(todayEnd))
-          .limit(1)
-          .get();
-      if (snap.docs.isNotEmpty && mounted) {
-        final d = snap.docs.first.data();
+    _eventSub?.cancel();
+    _eventSub = FirebaseFirestore.instance
+        .collection('race_events')
+        .where('date', isGreaterThanOrEqualTo: Timestamp.fromDate(todayStart))
+        .where('date', isLessThan: Timestamp.fromDate(todayEnd))
+        .limit(1)
+        .snapshots()
+        .listen((snap) {
+      if (!mounted) return;
+      if (snap.docs.isEmpty) {
         setState(() {
-          _eventId = snap.docs.first.id;
-          _eventName = d['name'] as String? ?? 'Race Day';
-          _status = d['status'] as String? ?? 'setup';
-          _isDemo = d['isDemo'] as bool? ?? false;
+          _eventId = null;
+          _eventName = '';
+          _status = '';
+          _isDemo = false;
         });
+        return;
       }
-    } catch (_) {}
+      final d = snap.docs.first.data();
+      setState(() {
+        _eventId = snap.docs.first.id;
+        _eventName = d['name'] as String? ?? 'Race Day';
+        _status = d['status'] as String? ?? 'setup';
+        _isDemo = d['isDemo'] as bool? ?? false;
+      });
+    }, onError: (_) {});
   }
 
   Future<void> _resetDemo() async {
@@ -83,7 +101,6 @@ class _RcHomeScreenState extends ConsumerState<RcHomeScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Demo race reset to setup')),
         );
-        unawaited(_loadTodaysEvent()); // Refresh state
       }
     } catch (e) {
       if (mounted) {
