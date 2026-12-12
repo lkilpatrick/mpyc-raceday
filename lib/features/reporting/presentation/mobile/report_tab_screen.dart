@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -22,7 +24,7 @@ class _ReportTabScreenState extends State<ReportTabScreen> {
           color: Colors.red,
           title: 'File a Protest',
           subtitle: 'Report a racing incident or rule violation',
-          onTap: () => _openProtest(),
+          onTap: _openProtest,
         ),
         const SizedBox(height: 8),
 
@@ -71,7 +73,7 @@ class _ReportTabScreenState extends State<ReportTabScreen> {
     if (!mounted) return;
 
     if (snap.docs.isNotEmpty) {
-      context.push('/incidents/report/${snap.docs.first.id}');
+      unawaited(context.push('/incidents/report/${snap.docs.first.id}'));
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(

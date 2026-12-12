@@ -320,7 +320,7 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '${(_listenSecondsLeft ~/ 60)}:${(_listenSecondsLeft % 60).toString().padLeft(2, '0')} remaining',
+                      '${_listenSecondsLeft ~/ 60}:${(_listenSecondsLeft % 60).toString().padLeft(2, '0')} remaining',
                       style: const TextStyle(
                           fontSize: 13, color: Colors.white54),
                     ),
@@ -641,7 +641,7 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
       _countdownSeconds = 300;
     });
 
-    _playHorn(); // Warning signal horn
+    unawaited(_playHorn()); // Warning signal horn
     _haptic();
     _timer = Timer.periodic(const Duration(seconds: 1), _tick);
   }
@@ -709,14 +709,14 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
     _currentStart = _currentStart!.copyWith(prepSignalTime: time);
     await ref.read(timingRepositoryProvider).updateRaceStart(_currentStart!);
     setState(() => _prepFlag = true);
-    _playHorn(); // Rule 26: one horn at 4:00 (prep)
+    unawaited(_playHorn()); // Rule 26: one horn at 4:00 (prep)
     _haptic();
   }
 
   Future<void> _removePrepSignal() async {
     await ref.read(signalControllerProvider).removePreparatorySignal();
     setState(() => _prepFlag = false);
-    _playHorn(); // Rule 26: one long horn at 1:00 (prep removed)
+    unawaited(_playHorn()); // Rule 26: one long horn at 1:00 (prep removed)
     _haptic();
   }
 
@@ -731,12 +731,12 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
       _warningFlag = false;
       _prepFlag = false;
     });
-    _playHorn(); // Rule 26: one horn at 0:00 (start)
+    unawaited(_playHorn()); // Rule 26: one horn at 0:00 (start)
     _haptic();
     // Sync to race_events so skipper/crew/spectator modes see the timer
-    _syncStartToRaceEvents(time);
+    unawaited(_syncStartToRaceEvents(time));
     // Start demo GPS streaming if this is a demo event
-    _startDemoGpsIfNeeded();
+    unawaited(_startDemoGpsIfNeeded());
     // Timer continues counting up (negative countdown)
   }
 
@@ -794,7 +794,7 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
     final signal = ref.read(signalControllerProvider);
     await signal.fireIndividualRecallSignal();
     setState(() => _individualRecall = true);
-    _playHorn();
+    unawaited(_playHorn());
     _haptic();
 
     // Send recall notification to selected boats via Firestore
@@ -851,7 +851,7 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
     );
     if (confirm != true) return;
 
-    _playHorn();
+    unawaited(_playHorn());
     Future.delayed(const Duration(seconds: 2), _playHorn);
     _haptic();
 
@@ -939,7 +939,7 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
     if (reason == null) return;
 
     // 3 horns for abandonment
-    _playHorn();
+    unawaited(_playHorn());
     Future.delayed(const Duration(seconds: 2), _playHorn);
     Future.delayed(const Duration(seconds: 4), _playHorn);
     _haptic();
@@ -1014,7 +1014,7 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
     await signal.firePostponeSignal();
 
     // 2 horns for postponement
-    _playHorn();
+    unawaited(_playHorn());
     Future.delayed(const Duration(seconds: 2), _playHorn);
 
     if (_currentStart != null) {
@@ -1070,7 +1070,7 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
       ),
     );
     if (confirm == true) {
-      _startSequence();
+      unawaited(_startSequence());
     }
   }
 

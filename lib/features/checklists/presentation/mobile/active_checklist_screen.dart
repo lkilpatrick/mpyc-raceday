@@ -385,7 +385,7 @@ class _ChecklistItemTileState extends ConsumerState<_ChecklistItemTile> {
                     isDense: true,
                   ),
                   maxLines: 2,
-                  onSubmitted: (value) => _saveNote(value),
+                  onSubmitted: _saveNote,
                   onTapOutside: (_) => _saveNote(_noteController.text),
                 ),
               ),

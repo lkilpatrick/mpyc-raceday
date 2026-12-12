@@ -125,7 +125,7 @@ class _CrewIncidentScreenState extends ConsumerState<CrewIncidentScreen> {
       if (snap.docs.isNotEmpty) {
         _eventId = snap.docs.first.id;
         _eventName =
-            (snap.docs.first.data())['name'] as String? ?? '';
+            snap.docs.first.data()['name'] as String? ?? '';
       }
     } catch (_) {}
 

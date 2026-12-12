@@ -143,7 +143,7 @@ class _RcStartStepState extends ConsumerState<RcStartStep> {
           );
 
       if (mounted) {
-        HapticFeedback.heavyImpact();
+        unawaited(HapticFeedback.heavyImpact());
       }
     } catch (e) {
       if (mounted) {
@@ -272,7 +272,7 @@ class _RcStartStepState extends ConsumerState<RcStartStep> {
 
                   // Countdown
                   Text(
-                    '${(_listenSecondsLeft ~/ 60)}:${(_listenSecondsLeft % 60).toString().padLeft(2, '0')} remaining',
+                    '${_listenSecondsLeft ~/ 60}:${(_listenSecondsLeft % 60).toString().padLeft(2, '0')} remaining',
                     style: const TextStyle(fontSize: 14, color: Colors.grey),
                   ),
                 ],
@@ -320,7 +320,7 @@ class _RcStartStepState extends ConsumerState<RcStartStep> {
               width: double.infinity,
               height: 72,
               child: FilledButton.icon(
-                onPressed: () => _confirmManualStart(),
+                onPressed: _confirmManualStart,
                 icon: const Icon(Icons.play_arrow, size: 28),
                 label: const Text('Manual Start',
                     style:
@@ -380,7 +380,7 @@ class _RcStartStepState extends ConsumerState<RcStartStep> {
       ),
     );
     if (confirm == true) {
-      _recordStart('manual');
+      unawaited(_recordStart('manual'));
     }
   }
 }

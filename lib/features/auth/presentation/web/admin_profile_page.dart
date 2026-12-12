@@ -295,7 +295,7 @@ class _AdminProfilePageState extends ConsumerState<AdminProfilePage> {
                       ),
                       const SizedBox(height: 16),
                       OutlinedButton.icon(
-                        onPressed: () => _handleSignOut(),
+                        onPressed: _handleSignOut,
                         icon: const Icon(Icons.logout, color: Colors.red),
                         label: const Text(
                           'Sign Out',

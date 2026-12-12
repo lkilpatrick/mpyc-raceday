@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 
@@ -428,13 +429,13 @@ class MaintenanceRepositoryImpl implements MaintenanceRepository {
 
         .set(_requestToMap(request), SetOptions(merge: true));
 
-    _audit.log(
+    unawaited(_audit.log(
       action: 'update_maintenance_request',
       entityType: 'maintenance_request',
       entityId: request.id,
       category: 'maintenance',
       details: {'title': request.title, 'status': request.status.name},
-    );
+    ));
 
   }
 
@@ -462,13 +463,13 @@ class MaintenanceRepositoryImpl implements MaintenanceRepository {
 
     await _requestsCol.doc(requestId).update(updates);
 
-    _audit.log(
+    unawaited(_audit.log(
       action: 'update_maintenance_status',
       entityType: 'maintenance_request',
       entityId: requestId,
       category: 'maintenance',
       details: {'newStatus': _statusToStr(status)},
-    );
+    ));
 
   }
 
@@ -480,13 +481,13 @@ class MaintenanceRepositoryImpl implements MaintenanceRepository {
 
     await _requestsCol.doc(requestId).update({'assignedTo': assignedTo});
 
-    _audit.log(
+    unawaited(_audit.log(
       action: 'assign_maintenance',
       entityType: 'maintenance_request',
       entityId: requestId,
       category: 'maintenance',
       details: {'assignedTo': assignedTo},
-    );
+    ));
 
   }
 
@@ -518,12 +519,12 @@ class MaintenanceRepositoryImpl implements MaintenanceRepository {
 
     await _requestsCol.doc(requestId).delete();
 
-    _audit.log(
+    unawaited(_audit.log(
       action: 'delete_maintenance_request',
       entityType: 'maintenance_request',
       entityId: requestId,
       category: 'maintenance',
-    );
+    ));
 
   }
 
@@ -639,13 +640,13 @@ class MaintenanceRepositoryImpl implements MaintenanceRepository {
 
         .set(_scheduleToMap(item), SetOptions(merge: true));
 
-    _audit.log(
+    unawaited(_audit.log(
       action: 'save_scheduled_maintenance',
       entityType: 'scheduled_maintenance',
       entityId: item.id,
       category: 'maintenance',
       details: {'title': item.title},
-    );
+    ));
 
   }
 
@@ -657,12 +658,12 @@ class MaintenanceRepositoryImpl implements MaintenanceRepository {
 
     await _scheduleCol.doc(id).delete();
 
-    _audit.log(
+    unawaited(_audit.log(
       action: 'delete_scheduled_maintenance',
       entityType: 'scheduled_maintenance',
       entityId: id,
       category: 'maintenance',
-    );
+    ));
 
   }
 

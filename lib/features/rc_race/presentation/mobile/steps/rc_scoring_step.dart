@@ -221,7 +221,7 @@ class _RcScoringStepState extends ConsumerState<RcScoringStep> {
                     child: SizedBox(
                       height: 48,
                       child: OutlinedButton.icon(
-                        onPressed: () => _confirmAbandon(),
+                        onPressed: _confirmAbandon,
                         icon: const Icon(
                           Icons.cancel,
                           color: Colors.red,
@@ -246,7 +246,7 @@ class _RcScoringStepState extends ConsumerState<RcScoringStep> {
                     child: SizedBox(
                       height: 48,
                       child: FilledButton.icon(
-                        onPressed: () => _moveToReview(),
+                        onPressed: _moveToReview,
                         icon: const Icon(Icons.rate_review, size: 18),
                         label: const Text(
                           'Review Results',

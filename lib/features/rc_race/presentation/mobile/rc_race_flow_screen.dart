@@ -4,12 +4,12 @@ import 'package:go_router/go_router.dart';
 
 import '../../data/models/race_session.dart';
 import '../rc_race_providers.dart';
-import 'steps/rc_setup_step.dart';
 import 'steps/rc_checkin_step.dart';
-import 'steps/rc_start_step.dart';
+import 'steps/rc_review_step.dart';
 import 'steps/rc_running_step.dart';
 import 'steps/rc_scoring_step.dart';
-import 'steps/rc_review_step.dart';
+import 'steps/rc_setup_step.dart';
+import 'steps/rc_start_step.dart';
 
 /// Guided RC race flow — stepper that walks through the full race lifecycle.
 ///

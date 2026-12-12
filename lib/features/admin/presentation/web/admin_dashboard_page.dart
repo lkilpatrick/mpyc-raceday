@@ -2,11 +2,11 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
-import '../../../../shared/utils/web_utils.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 
+import '../../../../shared/utils/web_utils.dart';
 import '../../../courses/data/models/course_config.dart';
 import '../../../courses/data/models/mark_distance.dart';
 import '../../../courses/presentation/courses_providers.dart';
@@ -427,7 +427,7 @@ class _WeatherCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 6),
-                    ...stationList.take(5).map((s) => _stationRow(s)),
+                    ...stationList.take(5).map(_stationRow),
                   ],
                 ],
               );

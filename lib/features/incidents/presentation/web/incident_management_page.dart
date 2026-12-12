@@ -165,43 +165,43 @@ class _IncidentManagementPageState
                             DataColumn(
                               label: const Text('Date',
                                   style: TextStyle(fontWeight: FontWeight.bold)),
-                              onSort: (i, asc) => _onSort(i, asc),
+                              onSort: _onSort,
                             ),
                             DataColumn(
                               label: const Text('Event',
                                   style: TextStyle(fontWeight: FontWeight.bold)),
-                              onSort: (i, asc) => _onSort(i, asc),
+                              onSort: _onSort,
                             ),
                             DataColumn(
                               label: const Text('Description',
                                   style: TextStyle(fontWeight: FontWeight.bold)),
-                              onSort: (i, asc) => _onSort(i, asc),
+                              onSort: _onSort,
                             ),
                             DataColumn(
                               label: const Text('Race',
                                   style: TextStyle(fontWeight: FontWeight.bold)),
                               numeric: true,
-                              onSort: (i, asc) => _onSort(i, asc),
+                              onSort: _onSort,
                             ),
                             DataColumn(
                               label: const Text('Boats',
                                   style: TextStyle(fontWeight: FontWeight.bold)),
-                              onSort: (i, asc) => _onSort(i, asc),
+                              onSort: _onSort,
                             ),
                             DataColumn(
                               label: const Text('Rules',
                                   style: TextStyle(fontWeight: FontWeight.bold)),
-                              onSort: (i, asc) => _onSort(i, asc),
+                              onSort: _onSort,
                             ),
                             DataColumn(
                               label: const Text('Status',
                                   style: TextStyle(fontWeight: FontWeight.bold)),
-                              onSort: (i, asc) => _onSort(i, asc),
+                              onSort: _onSort,
                             ),
                             DataColumn(
                               label: const Text('Reporter',
                                   style: TextStyle(fontWeight: FontWeight.bold)),
-                              onSort: (i, asc) => _onSort(i, asc),
+                              onSort: _onSort,
                             ),
                           ],
                           rows: filtered.map((inc) {

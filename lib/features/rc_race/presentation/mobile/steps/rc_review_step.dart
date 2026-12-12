@@ -348,7 +348,7 @@ class _RcReviewStepState extends ConsumerState<RcReviewStep> {
             width: double.infinity,
             height: 48,
             child: OutlinedButton.icon(
-              onPressed: () => _backToScoring(),
+              onPressed: _backToScoring,
               icon: const Icon(Icons.arrow_back),
               label: const Text('Back to Scoring'),
             ),
@@ -359,7 +359,7 @@ class _RcReviewStepState extends ConsumerState<RcReviewStep> {
             width: double.infinity,
             height: 56,
             child: FilledButton.icon(
-              onPressed: _finalizing ? null : () => _finalizeResults(),
+              onPressed: _finalizing ? null : _finalizeResults,
               icon: _finalizing
                   ? const SizedBox(
                       width: 20,
@@ -384,7 +384,7 @@ class _RcReviewStepState extends ConsumerState<RcReviewStep> {
             width: double.infinity,
             height: 56,
             child: FilledButton.icon(
-              onPressed: () => _undoAbandon(),
+              onPressed: _undoAbandon,
               icon: const Icon(Icons.undo),
               label: const Text(
                 'Undo Abandon — Resume Race',
@@ -398,7 +398,7 @@ class _RcReviewStepState extends ConsumerState<RcReviewStep> {
             width: double.infinity,
             height: 48,
             child: OutlinedButton.icon(
-              onPressed: () => _resetRaceToSetup(),
+              onPressed: _resetRaceToSetup,
               icon: const Icon(Icons.restart_alt, color: Colors.grey),
               label: const Text(
                 'Reset Race to Setup',

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -214,24 +215,24 @@ class ChecklistsRepositoryImpl implements ChecklistsRepository {
     await _templatesCol
         .doc(checklist.id)
         .set(_checklistToMap(checklist), SetOptions(merge: true));
-    _audit.log(
+    unawaited(_audit.log(
       action: 'save_template',
       entityType: 'checklist',
       entityId: checklist.id,
       category: 'checklist',
       details: {'name': checklist.name, 'itemCount': checklist.items.length},
-    );
+    ));
   }
 
   @override
   Future<void> deleteTemplate(String checklistId) async {
     await _templatesCol.doc(checklistId).delete();
-    _audit.log(
+    unawaited(_audit.log(
       action: 'delete_template',
       entityType: 'checklist',
       entityId: checklistId,
       category: 'checklist',
-    );
+    ));
   }
 
   // ── Completions ──
@@ -283,7 +284,7 @@ class ChecklistsRepositoryImpl implements ChecklistsRepository {
     }
     return query.snapshots().map(
           (snap) => snap.docs
-              .map((d) => _completionFromDoc(d))
+              .map(_completionFromDoc)
               .toList(),
         );
   }
@@ -362,12 +363,12 @@ class ChecklistsRepositoryImpl implements ChecklistsRepository {
       'status': 'completedPendingSignoff',
       'completedAt': Timestamp.fromDate(DateTime.now()),
     });
-    _audit.log(
+    unawaited(_audit.log(
       action: 'request_signoff',
       entityType: 'checklist_completion',
       entityId: completionId,
       category: 'checklist',
-    );
+    ));
   }
 
   @override
@@ -380,13 +381,13 @@ class ChecklistsRepositoryImpl implements ChecklistsRepository {
       'signOffBy': signOffUserId,
       'signOffAt': Timestamp.fromDate(DateTime.now()),
     });
-    _audit.log(
+    unawaited(_audit.log(
       action: 'sign_off',
       entityType: 'checklist_completion',
       entityId: completionId,
       category: 'checklist',
       details: {'signOffBy': signOffUserId},
-    );
+    ));
   }
 
   // ── Photo upload ──
@@ -400,7 +401,7 @@ class ChecklistsRepositoryImpl implements ChecklistsRepository {
     final ref = _storage.ref('checklists/$completionId/$itemId.jpg');
     final metadata = SettableMetadata(contentType: 'image/jpeg');
     await ref.putData(imageBytes, metadata);
-    return await ref.getDownloadURL();
+    return ref.getDownloadURL();
   }
 
 }

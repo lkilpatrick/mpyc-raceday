@@ -85,7 +85,7 @@ class _RcRunningStepState extends ConsumerState<RcRunningStep> {
                 child: SizedBox(
                   height: 48,
                   child: FilledButton.icon(
-                    onPressed: () => _moveToScoring(),
+                    onPressed: _moveToScoring,
                     icon: const Icon(Icons.sports_score, size: 18),
                     label: const Text(
                       'Begin Scoring',

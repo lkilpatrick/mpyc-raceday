@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
@@ -299,24 +301,24 @@ class CrewAssignmentRepositoryImpl implements CrewAssignmentRepository {
   @override
   Future<void> saveEvent(RaceEvent event) async {
     await _eventsCol.doc(event.id).set(_eventToMap(event), SetOptions(merge: true));
-    _audit.log(
+    unawaited(_audit.log(
       action: 'save_event',
       entityType: 'race_event',
       entityId: event.id,
       category: 'crew',
       details: {'name': event.name, 'status': event.status.name},
-    );
+    ));
   }
 
   @override
   Future<void> deleteEvent(String eventId) async {
     await _eventsCol.doc(eventId).delete();
-    _audit.log(
+    unawaited(_audit.log(
       action: 'delete_event',
       entityType: 'race_event',
       entityId: eventId,
       category: 'crew',
-    );
+    ));
   }
 
   @override
@@ -374,13 +376,13 @@ class CrewAssignmentRepositoryImpl implements CrewAssignmentRepository {
   @override
   Future<void> saveSeries(SeriesDefinition series) async {
     await _seriesCol.doc(series.id).set(_seriesToMap(series), SetOptions(merge: true));
-    _audit.log(
+    unawaited(_audit.log(
       action: 'save_series',
       entityType: 'season_series',
       entityId: series.id,
       category: 'crew',
       details: {'name': series.name},
-    );
+    ));
   }
 
   @override

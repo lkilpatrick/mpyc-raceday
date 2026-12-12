@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:data_table_2/data_table_2.dart';
 import 'package:flutter/material.dart';
@@ -384,15 +386,15 @@ class _MemberManagementPageState extends State<MemberManagementPage> {
     await batch.commit();
     final audit = AuditService();
     for (final id in _selectedIds) {
-      audit.log(
+      unawaited(audit.log(
         action: add ? 'add_role' : 'remove_role',
         entityType: 'member',
         entityId: id,
         category: 'settings',
         details: {'role': selected},
-      );
+      ));
     }
-    setState(() => _selectedIds.clear());
+    setState(_selectedIds.clear);
   }
 
   Future<void> _bulkDeactivate() async {
@@ -422,14 +424,14 @@ class _MemberManagementPageState extends State<MemberManagementPage> {
     }
     await batch.commit();
     for (final id in _selectedIds) {
-      audit.log(
+      unawaited(audit.log(
         action: 'deactivate_member',
         entityType: 'member',
         entityId: id,
         category: 'settings',
-      );
+      ));
     }
-    setState(() => _selectedIds.clear());
+    setState(_selectedIds.clear);
   }
 
   void _showCreateMemberDialog() {
@@ -710,7 +712,7 @@ class _MemberManagementPageState extends State<MemberManagementPage> {
       batch.delete(FirebaseFirestore.instance.collection('members').doc(id));
     }
     await batch.commit();
-    setState(() => _selectedIds.clear());
+    setState(_selectedIds.clear);
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Members deleted')),

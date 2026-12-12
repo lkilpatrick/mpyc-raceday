@@ -1,13 +1,14 @@
+import 'dart:io';
+
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:firebase_storage/firebase_storage.dart';
-import 'dart:io';
 
-import '../../data/models/race_incident.dart';
-import '../incidents_providers.dart';
 import '../../../boat_checkin/data/models/boat_checkin.dart';
 import '../../../boat_checkin/presentation/boat_checkin_providers.dart';
+import '../../data/models/race_incident.dart';
+import '../incidents_providers.dart';
 
 class QuickIncidentScreen extends ConsumerStatefulWidget {
   const QuickIncidentScreen({
@@ -118,7 +119,7 @@ class _QuickIncidentScreenState extends ConsumerState<QuickIncidentScreen> {
           checkinsAsync.when(
             loading: () => const LinearProgressIndicator(),
             error: (e, _) => Text('Error loading boats: $e'),
-            data: (checkins) => _buildBoatSelector(checkins),
+            data: _buildBoatSelector,
           ),
           const SizedBox(height: 4),
 

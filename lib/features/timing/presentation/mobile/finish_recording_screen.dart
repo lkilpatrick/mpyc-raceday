@@ -348,7 +348,7 @@ class _FinishRecordingScreenState
   }
 
   Future<void> _finishBoat(BoatCheckin checkin) async {
-    HapticFeedback.heavyImpact();
+    unawaited(HapticFeedback.heavyImpact());
     final finishTime = DateTime.now();
     final elapsed = _startTime != null
         ? finishTime.difference(_startTime!).inSeconds.toDouble()

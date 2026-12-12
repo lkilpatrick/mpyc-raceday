@@ -3,23 +3,23 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mpyc_raceday/features/app_mode/data/app_mode.dart';
+import 'package:mpyc_raceday/features/app_mode/presentation/mobile/leaderboard_screen.dart';
 import 'package:mpyc_raceday/features/app_mode/presentation/mobile/mode_nav_config.dart';
 import 'package:mpyc_raceday/features/app_mode/presentation/mobile/rc_home_screen.dart';
 import 'package:mpyc_raceday/features/app_mode/presentation/mobile/rc_timing_screen.dart';
 // crew_dashboard and crew_safety not used as shell tabs anymore
 import 'package:mpyc_raceday/features/app_mode/presentation/mobile/spectator_screen.dart';
-import 'package:mpyc_raceday/features/app_mode/presentation/mobile/leaderboard_screen.dart';
+import 'package:mpyc_raceday/features/courses/presentation/mobile/course_tab_screen.dart';
+import 'package:mpyc_raceday/features/crew/presentation/mobile/crew_home_screen.dart';
 import 'package:mpyc_raceday/features/home/presentation/mobile/home_screen.dart';
 import 'package:mpyc_raceday/features/home/presentation/mobile/more_screen.dart';
-import 'package:mpyc_raceday/features/courses/presentation/mobile/course_tab_screen.dart';
 import 'package:mpyc_raceday/features/reporting/presentation/mobile/report_tab_screen.dart';
+import 'package:mpyc_raceday/features/skipper/presentation/mobile/racing_rules_reference_screen.dart';
 import 'package:mpyc_raceday/features/skipper/presentation/mobile/skipper_home_screen.dart';
 import 'package:mpyc_raceday/features/skipper/presentation/mobile/skipper_race_tab.dart';
 import 'package:mpyc_raceday/features/skipper/presentation/mobile/skipper_results_screen.dart';
-import 'package:mpyc_raceday/features/skipper/presentation/mobile/racing_rules_reference_screen.dart';
-import 'package:mpyc_raceday/features/crew/presentation/mobile/crew_home_screen.dart';
-import 'package:mpyc_raceday/mobile/layouts/mobile_scaffold.dart';
 import 'package:mpyc_raceday/features/weather/presentation/mobile/weather_dashboard_screen.dart';
+import 'package:mpyc_raceday/mobile/layouts/mobile_scaffold.dart';
 import 'package:mpyc_raceday/shared/widgets/placeholder_page.dart';
 
 class MobileShell extends ConsumerStatefulWidget {

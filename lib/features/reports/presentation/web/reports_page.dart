@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -136,7 +137,7 @@ class _ReportsPageState extends State<ReportsPage>
           buf.writeln('Volunteer Name,Duty Count');
           final countByMember = <String, int>{};
           for (final doc in docs.docs) {
-            final name = (doc.data())['memberName'] as String? ?? 'Unknown';
+            final name = doc.data()['memberName'] as String? ?? 'Unknown';
             countByMember[name] = (countByMember[name] ?? 0) + 1;
           }
           final sorted = countByMember.entries.toList()
@@ -192,7 +193,7 @@ class _ReportsPageState extends State<ReportsPage>
 
       final csv = buf.toString();
       final uri = Uri.dataFromString(csv, mimeType: 'text/csv', encoding: utf8);
-      launchUrl(uri);
+      unawaited(launchUrl(uri));
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -1173,7 +1174,7 @@ class _IncidentSummaryTab extends StatelessWidget {
                     final reporter = d['reportedBy'] as String? ?? '';
                     final boats = (d['involvedBoats'] as List?)
                             ?.map((b) =>
-                                '${(b as Map)['sailNumber'] ?? ''} ${(b)['boatName'] ?? ''}')
+                                '${(b as Map)['sailNumber'] ?? ''} ${b['boatName'] ?? ''}')
                             .join(', ') ??
                         '';
                     return Card(
