@@ -79,6 +79,11 @@ class SupabaseClubRepository extends SupabaseRepo implements ClubRepository {
   }
 
   @override
+  Future<String> joinAsViewer(String clubSlug) async =>
+      await db.rpc('join_club_as_viewer', params: {'p_slug': clubSlug})
+          as String;
+
+  @override
   Stream<List<ClubMembership>> watchMemberships(String clubId) =>
       streamWhere(
         'club_memberships',

@@ -236,11 +236,17 @@ class SupabaseTrackingRepository extends SupabaseRepo
 
   final Map<String, RealtimeChannel> _channels = {};
 
-  /// Publishing channel per event, subscribed once on first use.
-  RealtimeChannel _channel(String eventId) => _channels.putIfAbsent(
-    eventId,
-    () => db.channel('race:$eventId:positions')..subscribe(),
+  /// Private Broadcast channel per event. Realtime Authorization (RLS on
+  /// realtime.messages, migration viewer_mode) lets participants send and
+  /// only race committee receive.
+  RealtimeChannel _open(String eventId) => db.channel(
+    'race:$eventId:positions',
+    opts: const RealtimeChannelConfig(private: true),
   );
+
+  /// Publishing channel per event, subscribed once on first use.
+  RealtimeChannel _channel(String eventId) =>
+      _channels.putIfAbsent(eventId, () => _open(eventId)..subscribe());
 
   static LivePosition _p(Row r) => LivePosition(
     eventId: r['event_id'] as String,
@@ -313,7 +319,7 @@ class SupabaseTrackingRepository extends SupabaseRepo
               }
               emit();
             }, onError: out.addError);
-        ch = db.channel('race:$eventId:positions')
+        ch = _open(eventId)
           ..onBroadcast(
             event: 'pos',
             callback: (payload) {
@@ -330,6 +336,36 @@ class SupabaseTrackingRepository extends SupabaseRepo
       },
     );
     return out.stream;
+  }
+
+  @override
+  Stream<List<LivePosition>> watchDelayedPositions(
+    String eventId, {
+    Duration every = const Duration(seconds: 10),
+  }) async* {
+    while (true) {
+      final rows =
+          await db.rpc('delayed_positions', params: {'p_event': eventId})
+              as List;
+      yield rows
+          .cast<Row>()
+          .map(
+            (r) => LivePosition(
+              eventId: eventId,
+              boatKey: r['boat_key'] as String,
+              lat: dbl(r['lat'])!,
+              lon: dbl(r['lon'])!,
+              boatId: r['boat_id'] as String?,
+              sailNumber: r['sail_number'] as String? ?? '',
+              boatName: r['boat_name'] as String? ?? '',
+              speedKts: dbl(r['speed_kts']),
+              heading: dbl(r['heading']),
+              updatedAt: ts(r['recorded_at']),
+            ),
+          )
+          .toList();
+      await Future<void>.delayed(every);
+    }
   }
 
   @override

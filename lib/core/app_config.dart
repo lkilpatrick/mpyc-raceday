@@ -15,4 +15,24 @@ abstract final class AppConfig {
     'MANUAL_SYNC_URL',
     defaultValue: 'https://manualmembersync-kxa7ukqkaq-uc.a.run.app',
   );
+
+  /// Supabase project URL. The default is the MPYC project; another club's
+  /// build points this at its own project.
+  static const supabaseUrl = String.fromEnvironment(
+    'SUPABASE_URL',
+    defaultValue: 'https://gcwmbckpxspesswvxmeh.supabase.co',
+  );
+
+  /// Supabase publishable (client) key. Safe to ship: Row Level Security is
+  /// what protects the data. Never put the secret/service-role key here.
+  static const supabasePublishableKey = String.fromEnvironment(
+    'SUPABASE_PUBLISHABLE_KEY',
+    defaultValue: 'sb_publishable_Bq8PKw4FhQCHWLP4eW13QA_qu-JbzpK',
+  );
+
+  /// Which club this build serves by default (clubs.slug).
+  static const clubSlug = String.fromEnvironment(
+    'CLUB_SLUG',
+    defaultValue: 'mpyc',
+  );
 }

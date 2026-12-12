@@ -59,3 +59,20 @@ on conflict (club_id, user_id) do update set roles = excluded.roles;
 New schema changes: add a migration file here, apply it (Supabase CLI
 `supabase db push`, or the MCP connector), then rename the file to the
 version the project records.
+
+## Who sees what on race day (migration `viewer_mode`)
+
+| Person | Positions while the race runs (start_pending, running) | Writes |
+| --- | --- | --- |
+| Race committee: rc_chair, web_admin, or a non-declined RC duty slot on the event | Live (tables and the private Broadcast channel `race:<event>:positions`) | Starts, finishes, check-ins, event status for that event |
+| Skipper or crew racing in the event (checked-in boat, or crew assignment) | None, except their own rows (RRS 41, outside help) | Own track and check-in |
+| Everyone else in the club (race viewer, no roles needed) | `delayed_positions(event)`: each boat's latest point at least the viewer delay old | None (own profile and push token only) |
+
+Outside that window every member sees full tracks. The delay is per club:
+`club_settings` key `viewing` = `{"delay_seconds": 300, "open_join": true}`.
+Anyone signed in can join a club as a viewer with `join_club_as_viewer(slug)`
+unless `open_join` is false. Tests: `supabase/tests/viewer_mode_test.sql`.
+
+The Broadcast channel is private. Turn off "Allow public access" in the
+project's Realtime settings so nobody can open a public channel with the
+same name.

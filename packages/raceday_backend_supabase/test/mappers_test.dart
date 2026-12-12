@@ -126,4 +126,38 @@ void main() {
     expect(body.containsKey('id'), isFalse);
     await client.dispose();
   });
+
+  test('viewer feed reads the delayed_positions RPC', () async {
+    late http.Request seen;
+    final client = SupabaseClient(
+      'http://localhost:54321',
+      'anon',
+      httpClient: MockClient((req) async {
+        seen = req;
+        return http.Response(
+          jsonEncode([
+            {
+              'boat_key': '42',
+              'sail_number': '42',
+              'boat_name': 'Answer',
+              'lat': 36.6,
+              'lon': -121.9,
+              'recorded_at': '2026-06-03T18:40:00Z',
+            },
+          ]),
+          200,
+          headers: {'content-type': 'application/json'},
+          request: req,
+        );
+      }),
+    );
+    final first = await SupabaseTrackingRepository(
+      client,
+    ).watchDelayedPositions('e1').first;
+    expect(seen.url.path, '/rest/v1/rpc/delayed_positions');
+    expect(jsonDecode(seen.body), {'p_event': 'e1'});
+    expect(first.single.boatName, 'Answer');
+    expect(first.single.updatedAt, DateTime.utc(2026, 6, 3, 18, 40));
+    await client.dispose();
+  });
 }

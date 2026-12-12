@@ -8,6 +8,10 @@ abstract interface class ClubRepository {
   /// Clubs the signed-in user belongs to, with their roles.
   Future<List<ClubMembership>> myMemberships();
 
+  /// Joins the club with no roles, as a race viewer. No-op if already a
+  /// member. Returns the club id.
+  Future<String> joinAsViewer(String clubSlug);
+
   /// All memberships in a club (web admins only).
   Stream<List<ClubMembership>> watchMemberships(String clubId);
   Future<void> setRoles(String clubId, String userId, Set<AppRole> roles);

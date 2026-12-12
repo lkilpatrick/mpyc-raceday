@@ -28,6 +28,14 @@ extension RoleSet on Set<AppRole> {
   bool get isBoard => contains(AppRole.webAdmin) || contains(AppRole.clubBoard);
   bool get isRc => contains(AppRole.webAdmin) || contains(AppRole.rcChair);
   bool get isRcOrSkipper => isRc || contains(AppRole.skipper);
+
+  /// Has a racing or RC role. RC duty on today's event also counts on the
+  /// server (see private.is_participant) even with no role.
+  bool get isParticipant =>
+      isRc || contains(AppRole.skipper) || contains(AppRole.crew);
+
+  /// Read-only race viewer (no racing or RC role).
+  bool get isViewer => !isParticipant;
 }
 
 @immutable

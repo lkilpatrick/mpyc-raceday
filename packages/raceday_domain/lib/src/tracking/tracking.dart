@@ -101,7 +101,17 @@ class RaceTrackSummary {
 /// points for replay and a latest-position row per boat.
 abstract interface class TrackingRepository {
   /// Latest stored positions (for late joiners), then live updates.
+  /// Race committee only while the race runs; the server returns nothing
+  /// live to anyone else.
   Stream<List<LivePosition>> watchFleetPositions(String clubId, String eventId);
+
+  /// Race viewer feed: each boat's latest position at least the club's
+  /// viewer delay old (5 minutes by default), refreshed every [every]. The
+  /// server applies the delay; racers get an empty list during their race.
+  Stream<List<LivePosition>> watchDelayedPositions(
+    String eventId, {
+    Duration every = const Duration(seconds: 10),
+  });
 
   /// Low-latency broadcast of this phone's position (not stored).
   Future<void> publishLive(String clubId, LivePosition position);
