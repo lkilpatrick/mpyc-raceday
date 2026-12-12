@@ -6,17 +6,51 @@ import '../../domain/crew_assignment_repository.dart';
 import '../crew_assignment_formatters.dart';
 import '../crew_assignment_providers.dart';
 
-class CrewAvailabilityPage extends ConsumerWidget {
+class CrewAvailabilityPage extends ConsumerStatefulWidget {
   const CrewAvailabilityPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<CrewAvailabilityPage> createState() =>
+      _CrewAvailabilityPageState();
+}
+
+class _CrewAvailabilityPageState extends ConsumerState<CrewAvailabilityPage> {
+  bool _showPast = false;
+
+  @override
+  Widget build(BuildContext context) {
     final eventsAsync = ref.watch(upcomingEventsProvider);
 
     return eventsAsync.when(
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (e, _) => Center(child: Text('Error: $e')),
-      data: (events) {
+      data: (allEvents) {
+        // Columns start at today unless the user asks for past events.
+        final events = _showPast
+            ? allEvents
+            : allEvents.where((e) => !isPastEvent(e)).toList();
+        if (events.isEmpty && !_showPast) {
+          return Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.event_busy, size: 64, color: Colors.grey.shade300),
+                const SizedBox(height: 12),
+                const Text(
+                  'No upcoming events',
+                  style: TextStyle(fontSize: 16, color: Colors.grey),
+                ),
+                if (allEvents.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  OutlinedButton(
+                    onPressed: () => setState(() => _showPast = true),
+                    child: const Text('Show past events'),
+                  ),
+                ],
+              ],
+            ),
+          );
+        }
         if (events.isEmpty) {
           return Center(
             child: Column(
@@ -38,8 +72,9 @@ class CrewAvailabilityPage extends ConsumerWidget {
           );
         }
 
-        final members = _memberList(events);
-        final dutyCount = _dutyCount(events);
+        final members = _memberList(allEvents);
+        // Duty totals cover every event, not just the visible columns.
+        final dutyCount = _dutyCount(allEvents);
 
         if (members.isEmpty) {
           return Center(
@@ -75,6 +110,12 @@ class CrewAvailabilityPage extends ConsumerWidget {
                           .headlineSmall
                           ?.copyWith(fontWeight: FontWeight.bold)),
                   const Spacer(),
+                  FilterChip(
+                    label: const Text('Show past events'),
+                    selected: _showPast,
+                    onSelected: (v) => setState(() => _showPast = v),
+                  ),
+                  const SizedBox(width: 8),
                   FilledButton.icon(
                     onPressed: () => _exportReport(context, dutyCount),
                     icon: const Icon(Icons.download),

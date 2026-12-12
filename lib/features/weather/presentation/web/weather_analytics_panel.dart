@@ -24,12 +24,29 @@ class _WeatherAnalyticsPanelState
     _loadData();
   }
 
+  Object? _error;
+
+  void _retry() {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    _loadData();
+  }
+
   Future<void> _loadData() async {
-    final service = ref.read(weatherPollingServiceProvider);
-    final entries = await service.getAllEntries();
-    if (mounted) {
+    try {
+      final service = ref.read(weatherPollingServiceProvider);
+      final entries = await service.getAllEntries();
+      if (!mounted) return;
       setState(() {
         _allEntries = entries;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e;
         _loading = false;
       });
     }
@@ -39,6 +56,31 @@ class _WeatherAnalyticsPanelState
   Widget build(BuildContext context) {
     if (_loading) {
       return const Center(child: CircularProgressIndicator());
+    }
+
+    if (_error != null) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.error_outline, size: 40, color: Colors.red),
+            const SizedBox(height: 12),
+            const Text("Couldn't load weather history."),
+            const SizedBox(height: 4),
+            Text(
+              '$_error',
+              style: Theme.of(context).textTheme.bodySmall,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              onPressed: _retry,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Try again'),
+            ),
+          ],
+        ),
+      );
     }
 
     final entries = _allEntries ?? [];
