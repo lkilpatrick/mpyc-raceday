@@ -153,10 +153,10 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
           .collection('race_events')
           .doc(widget.eventId)
           .update({
-            'status': 'running',
-            'startTime': Timestamp.fromDate(startTime),
-            'startMethod': 'start_sequence',
-          });
+        'status': 'running',
+        'startTime': Timestamp.fromDate(startTime),
+        'startMethod': 'start_sequence',
+      });
     } catch (_) {
       // Non-fatal — race_starts is the source of truth
     }
@@ -249,8 +249,10 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
               started
                   ? 'RACING'
                   : (running
-                        ? 'SEQUENCE RUNNING'
-                        : (_listeningForHorn ? 'LISTENING FOR HORN' : 'READY')),
+                      ? 'SEQUENCE RUNNING'
+                      : (_listeningForHorn
+                          ? 'LISTENING FOR HORN'
+                          : 'READY')),
               style: TextStyle(
                 color: textColor.withValues(alpha: 0.7),
                 fontSize: 16,
@@ -284,8 +286,8 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
                           _currentDb >= _hornThresholdDb
                               ? Colors.red
                               : _currentDb >= 70
-                              ? Colors.orange
-                              : Colors.cyan,
+                                  ? Colors.orange
+                                  : Colors.cyan,
                         ),
                       ),
                     ),
@@ -293,31 +295,24 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
+                        Text('${_currentDb.toStringAsFixed(0)} dB',
+                            style: const TextStyle(
+                                fontFamily: 'monospace',
+                                fontSize: 14,
+                                color: Colors.white70)),
                         Text(
-                          '${_currentDb.toStringAsFixed(0)} dB',
-                          style: const TextStyle(
-                            fontFamily: 'monospace',
-                            fontSize: 14,
-                            color: Colors.white70,
-                          ),
-                        ),
-                        Text(
-                          'Peak: ${_peakDb.toStringAsFixed(0)} dB',
-                          style: const TextStyle(
-                            fontFamily: 'monospace',
-                            fontSize: 12,
-                            color: Colors.white38,
-                          ),
-                        ),
+                            'Peak: ${_peakDb.toStringAsFixed(0)} dB',
+                            style: const TextStyle(
+                                fontFamily: 'monospace',
+                                fontSize: 12,
+                                color: Colors.white38)),
                       ],
                     ),
                     const SizedBox(height: 4),
                     Text(
                       '${_listenSecondsLeft ~/ 60}:${(_listenSecondsLeft % 60).toString().padLeft(2, '0')} remaining',
                       style: const TextStyle(
-                        fontSize: 13,
-                        color: Colors.white54,
-                      ),
+                          fontSize: 13, color: Colors.white54),
                     ),
                   ],
                 ),
@@ -372,19 +367,14 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
                           ),
                           child: const Row(
                             children: [
-                              Icon(
-                                Icons.mic_off,
-                                color: Colors.orange,
-                                size: 20,
-                              ),
+                              Icon(Icons.mic_off,
+                                  color: Colors.orange, size: 20),
                               SizedBox(width: 8),
                               Expanded(
                                 child: Text(
                                   'Mic permission denied. Use Manual Start.',
                                   style: TextStyle(
-                                    color: Colors.orange,
-                                    fontSize: 12,
-                                  ),
+                                      color: Colors.orange, fontSize: 12),
                                 ),
                               ),
                             ],
@@ -420,11 +410,8 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
                       height: 52,
                       child: OutlinedButton.icon(
                         onPressed: _confirmManualStart,
-                        icon: const Icon(
-                          Icons.play_arrow,
-                          color: Colors.white70,
-                          size: 22,
-                        ),
+                        icon: const Icon(Icons.play_arrow,
+                            color: Colors.white70, size: 22),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: Colors.white70,
                           side: const BorderSide(color: Colors.white30),
@@ -450,11 +437,8 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
                       height: 56,
                       child: OutlinedButton.icon(
                         onPressed: _stopHornListening,
-                        icon: const Icon(
-                          Icons.stop,
-                          color: Colors.white70,
-                          size: 22,
-                        ),
+                        icon: const Icon(Icons.stop,
+                            color: Colors.white70, size: 22),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: Colors.white70,
                           side: const BorderSide(color: Colors.white30),
@@ -580,19 +564,12 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
                             child: FilledButton.icon(
                               onPressed: started ? _shortenCourse : null,
                               icon: const Icon(Icons.content_cut, size: 18),
-                              label: const Text(
-                                'SHORTEN\nCOURSE',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
+                              label: const Text('SHORTEN\nCOURSE',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
                               style: FilledButton.styleFrom(
                                 backgroundColor: Colors.teal,
-                                disabledBackgroundColor: Colors.teal.withValues(
-                                  alpha: 0.3,
-                                ),
+                                disabledBackgroundColor: Colors.teal.withValues(alpha: 0.3),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(10),
                                 ),
@@ -607,14 +584,9 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
                             child: FilledButton.icon(
                               onPressed: _abandonRace,
                               icon: const Icon(Icons.cancel, size: 18),
-                              label: const Text(
-                                'ABANDON\nRACE',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
+                              label: const Text('ABANDON\nRACE',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
                               style: FilledButton.styleFrom(
                                 backgroundColor: Colors.red,
                                 shape: RoundedRectangleBorder(
@@ -662,13 +634,11 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
         content: const Text('This will reset the start sequence.'),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
-          ),
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel')),
           FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Recall'),
-          ),
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Recall')),
         ],
       ),
     );
@@ -685,7 +655,9 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
 
     final selected = await showDialog<List<BoatCheckin>>(
       context: context,
-      builder: (dialogContext) => _RecallBoatPickerDialog(checkins: checkins),
+      builder: (dialogContext) => _RecallBoatPickerDialog(
+        checkins: checkins,
+      ),
     );
     if (selected == null || selected.isEmpty) return;
 
@@ -694,17 +666,14 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
     // Send recall notification to selected boats via Firestore
     final batch = FirebaseFirestore.instance.batch();
     for (final boat in selected) {
-      final notifRef = FirebaseFirestore.instance
-          .collection('fleet_notifications')
-          .doc();
+      final notifRef = FirebaseFirestore.instance.collection('fleet_notifications').doc();
       batch.set(notifRef, {
         'eventId': widget.eventId,
         'type': 'individual_recall',
         'sailNumber': boat.sailNumber,
         'boatName': boat.boatName,
         'memberId': boat.boatId,
-        'message':
-            'INDIVIDUAL RECALL: ${boat.sailNumber} — You were over the line at the start. Return and restart.',
+        'message': 'INDIVIDUAL RECALL: ${boat.sailNumber} — You were over the line at the start. Return and restart.',
         'createdAt': FieldValue.serverTimestamp(),
         'read': false,
       });
@@ -714,9 +683,7 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            'Recall sent to ${selected.length} boat(s): ${selected.map((b) => b.sailNumber).join(", ")}',
-          ),
+          content: Text('Recall sent to ${selected.length} boat(s): ${selected.map((b) => b.sailNumber).join(", ")}'),
           backgroundColor: Colors.orange,
         ),
       );
@@ -735,13 +702,11 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
-          ),
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel')),
           FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Shorten Course'),
-          ),
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Shorten Course')),
         ],
       ),
     );
@@ -750,15 +715,12 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
     ref.read(startSequenceEffectsProvider).horn(count: 2);
 
     // Broadcast to fleet
-    await ref
-        .read(coursesRepositoryProvider)
-        .sendBroadcast(
+    await ref.read(coursesRepositoryProvider).sendBroadcast(
           FleetBroadcast(
             id: '',
             eventId: widget.eventId,
             sentBy: 'RC',
-            message:
-                'SHORTENED COURSE — S Flag displayed. Finish at the nearest mark.',
+            message: 'SHORTENED COURSE — S Flag displayed. Finish at the nearest mark.',
             type: BroadcastType.shortenCourse,
             sentAt: DateTime.now(),
             deliveryCount: 0,
@@ -846,15 +808,12 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
     };
 
     // Broadcast to fleet
-    await ref
-        .read(coursesRepositoryProvider)
-        .sendBroadcast(
+    await ref.read(coursesRepositoryProvider).sendBroadcast(
           FleetBroadcast(
             id: '',
             eventId: widget.eventId,
             sentBy: 'RC',
-            message:
-                'RACE ABANDONED — N Flag displayed. Reason: $reason. All boats return to harbor.',
+            message: 'RACE ABANDONED — N Flag displayed. Reason: $reason. All boats return to harbor.',
             type: broadcastType,
             sentAt: DateTime.now(),
             deliveryCount: 0,
@@ -879,18 +838,14 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Postpone Race?'),
-        content: const Text(
-          'AP Flag will be displayed with two sound signals.',
-        ),
+        content: const Text('AP Flag will be displayed with two sound signals.'),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
-          ),
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel')),
           FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Postpone'),
-          ),
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Postpone')),
         ],
       ),
     );
@@ -900,15 +855,12 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
     await _sequence.postpone();
 
     // Broadcast to fleet
-    await ref
-        .read(coursesRepositoryProvider)
-        .sendBroadcast(
+    await ref.read(coursesRepositoryProvider).sendBroadcast(
           FleetBroadcast(
             id: '',
             eventId: widget.eventId,
             sentBy: 'RC',
-            message:
-                'RACE POSTPONED — AP Flag displayed. Stand by for further instructions.',
+            message: 'RACE POSTPONED — AP Flag displayed. Stand by for further instructions.',
             type: BroadcastType.postponement,
             sentAt: DateTime.now(),
             deliveryCount: 0,
@@ -991,15 +943,12 @@ class _RecallBoatPickerDialogState extends State<_RecallBoatPickerDialog> {
                         }
                       });
                     },
-                    title: Text(
-                      '${c.sailNumber} — ${c.boatName}',
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                    ),
+                    title: Text('${c.sailNumber} — ${c.boatName}',
+                        style: const TextStyle(fontWeight: FontWeight.bold)),
                     subtitle: Text(c.skipperName),
                     secondary: CircleAvatar(
-                      backgroundColor: isSelected
-                          ? Colors.orange
-                          : Colors.grey.shade300,
+                      backgroundColor:
+                          isSelected ? Colors.orange : Colors.grey.shade300,
                       child: Text(
                         c.sailNumber.length > 3
                             ? c.sailNumber.substring(c.sailNumber.length - 3)

@@ -15,7 +15,8 @@ class TimingDashboardScreen extends ConsumerStatefulWidget {
       _TimingDashboardScreenState();
 }
 
-class _TimingDashboardScreenState extends ConsumerState<TimingDashboardScreen> {
+class _TimingDashboardScreenState
+    extends ConsumerState<TimingDashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final startsAsync = ref.watch(raceStartsProvider(widget.eventId));
@@ -90,34 +91,30 @@ class _TimingDashboardScreenState extends ConsumerState<TimingDashboardScreen> {
 
                 // Quick stats
                 if (activeStart != null) ...[
-                  Consumer(
-                    builder: (context, ref, _) {
-                      final finishesAsync = ref.watch(
-                        finishRecordsProvider(activeStart.id),
-                      );
-                      return finishesAsync.when(
-                        loading: () => const SizedBox.shrink(),
-                        error: (error, stackTrace) => const SizedBox.shrink(),
-                        data: (finishes) {
-                          final finished = finishes
-                              .where(
-                                (f) => f.letterScore == LetterScore.finished,
-                              )
-                              .length;
-                          return Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                            children: [
-                              _StatChip(label: 'Finished', value: '$finished'),
-                              _StatChip(
+                  Consumer(builder: (context, ref, _) {
+                    final finishesAsync =
+                        ref.watch(finishRecordsProvider(activeStart.id));
+                    return finishesAsync.when(
+                      loading: () => const SizedBox.shrink(),
+                      error: (error, stackTrace) => const SizedBox.shrink(),
+                      data: (finishes) {
+                        final finished = finishes
+                            .where(
+                                (f) => f.letterScore == LetterScore.finished)
+                            .length;
+                        return Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                          children: [
+                            _StatChip(
+                                label: 'Finished', value: '$finished'),
+                            _StatChip(
                                 label: 'Total Recorded',
-                                value: '${finishes.length}',
-                              ),
-                            ],
-                          );
-                        },
-                      );
-                    },
-                  ),
+                                value: '${finishes.length}'),
+                          ],
+                        );
+                      },
+                    );
+                  }),
                 ],
 
                 const Spacer(),
@@ -127,8 +124,8 @@ class _TimingDashboardScreenState extends ConsumerState<TimingDashboardScreen> {
                   children: [
                     Expanded(
                       child: FilledButton.icon(
-                        onPressed: () =>
-                            context.go('/timing/start/${widget.eventId}'),
+                        onPressed: () => context.go(
+                            '/timing/start/${widget.eventId}'),
                         icon: const Icon(Icons.play_arrow),
                         label: const Text('Start Sequence'),
                         style: FilledButton.styleFrom(
@@ -146,8 +143,7 @@ class _TimingDashboardScreenState extends ConsumerState<TimingDashboardScreen> {
                       child: OutlinedButton.icon(
                         onPressed: activeStart?.startTime != null
                             ? () => context.go(
-                                '/timing/finish/${activeStart!.id}',
-                              )
+                                '/timing/finish/${activeStart!.id}')
                             : null,
                         icon: const Icon(Icons.flag),
                         label: const Text('Record Finishes'),
@@ -165,8 +161,7 @@ class _TimingDashboardScreenState extends ConsumerState<TimingDashboardScreen> {
                       child: OutlinedButton.icon(
                         onPressed: activeStart != null
                             ? () => context.go(
-                                '/timing/results/${activeStart.id}',
-                              )
+                                '/timing/results/${activeStart.id}')
                             : null,
                         icon: const Icon(Icons.leaderboard),
                         label: const Text('View Results'),
@@ -236,12 +231,11 @@ class _StatChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        Text(
-          value,
-          style: Theme.of(
-            context,
-          ).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold),
-        ),
+        Text(value,
+            style: Theme.of(context)
+                .textTheme
+                .headlineMedium
+                ?.copyWith(fontWeight: FontWeight.bold)),
         Text(label, style: Theme.of(context).textTheme.bodySmall),
       ],
     );

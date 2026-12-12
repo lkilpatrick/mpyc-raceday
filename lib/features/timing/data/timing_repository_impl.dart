@@ -5,7 +5,7 @@ import 'models/timing_models.dart';
 
 class TimingRepositoryImpl implements TimingRepository {
   TimingRepositoryImpl({FirebaseFirestore? firestore})
-    : _firestore = firestore ?? FirebaseFirestore.instance;
+      : _firestore = firestore ?? FirebaseFirestore.instance;
 
   final FirebaseFirestore _firestore;
 
@@ -53,20 +53,21 @@ class TimingRepositoryImpl implements TimingRepository {
   }
 
   Map<String, dynamic> _startToMap(RaceStart s) => {
-    'eventId': s.eventId,
-    'raceNumber': s.raceNumber,
-    'className': s.className,
-    'warningSignalTime': s.warningSignalTime != null
-        ? Timestamp.fromDate(s.warningSignalTime!)
-        : null,
-    'prepSignalTime': s.prepSignalTime != null
-        ? Timestamp.fromDate(s.prepSignalTime!)
-        : null,
-    'startTime': s.startTime != null ? Timestamp.fromDate(s.startTime!) : null,
-    'isGeneralRecall': s.isGeneralRecall,
-    'isPostponed': s.isPostponed,
-    'notes': s.notes,
-  };
+        'eventId': s.eventId,
+        'raceNumber': s.raceNumber,
+        'className': s.className,
+        'warningSignalTime': s.warningSignalTime != null
+            ? Timestamp.fromDate(s.warningSignalTime!)
+            : null,
+        'prepSignalTime': s.prepSignalTime != null
+            ? Timestamp.fromDate(s.prepSignalTime!)
+            : null,
+        'startTime':
+            s.startTime != null ? Timestamp.fromDate(s.startTime!) : null,
+        'isGeneralRecall': s.isGeneralRecall,
+        'isPostponed': s.isPostponed,
+        'notes': s.notes,
+      };
 
   FinishRecord _finishFromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
     final d = doc.data()!;
@@ -87,25 +88,26 @@ class TimingRepositoryImpl implements TimingRepository {
   }
 
   Map<String, dynamic> _finishToMap(FinishRecord r) => {
-    'raceStartId': r.raceStartId,
-    'boatCheckinId': r.boatCheckinId,
-    'sailNumber': r.sailNumber,
-    'boatName': r.boatName,
-    'finishTimestamp': Timestamp.fromDate(r.finishTimestamp),
-    'elapsedSeconds': r.elapsedSeconds,
-    'correctedSeconds': r.correctedSeconds,
-    'letterScore': _letterToStr(r.letterScore),
-    'position': r.position,
-    'adjustmentNote': r.adjustmentNote,
-  };
+        'raceStartId': r.raceStartId,
+        'boatCheckinId': r.boatCheckinId,
+        'sailNumber': r.sailNumber,
+        'boatName': r.boatName,
+        'finishTimestamp': Timestamp.fromDate(r.finishTimestamp),
+        'elapsedSeconds': r.elapsedSeconds,
+        'correctedSeconds': r.correctedSeconds,
+        'letterScore': _letterToStr(r.letterScore),
+        'position': r.position,
+        'adjustmentNote': r.adjustmentNote,
+      };
 
   // ── Race Starts ──
 
   @override
   Stream<List<RaceStart>> watchRaceStarts(String eventId) {
-    return _startsCol.where('eventId', isEqualTo: eventId).snapshots().map((
-      snap,
-    ) {
+    return _startsCol
+        .where('eventId', isEqualTo: eventId)
+        .snapshots()
+        .map((snap) {
       final list = snap.docs.map(_startFromDoc).toList();
       list.sort((a, b) => a.raceNumber.compareTo(b.raceNumber));
       return list;
@@ -128,9 +130,7 @@ class TimingRepositoryImpl implements TimingRepository {
 
   @override
   Future<void> updateRaceStart(RaceStart start) async {
-    await _startsCol
-        .doc(start.id)
-        .set(_startToMap(start), SetOptions(merge: true));
+    await _startsCol.doc(start.id).set(_startToMap(start), SetOptions(merge: true));
   }
 
   // ── Finish Records ──
@@ -141,10 +141,10 @@ class TimingRepositoryImpl implements TimingRepository {
         .where('raceStartId', isEqualTo: raceStartId)
         .snapshots()
         .map((snap) {
-          final list = snap.docs.map(_finishFromDoc).toList();
-          list.sort((a, b) => a.position.compareTo(b.position));
-          return list;
-        });
+      final list = snap.docs.map(_finishFromDoc).toList();
+      list.sort((a, b) => a.position.compareTo(b.position));
+      return list;
+    });
   }
 
   @override
@@ -184,9 +184,7 @@ class TimingRepositoryImpl implements TimingRepository {
 
   @override
   Future<void> publishResults(
-    String raceStartId,
-    List<FinishRecord> results,
-  ) async {
+      String raceStartId, List<FinishRecord> results) async {
     final batch = _firestore.batch();
     for (final r in results) {
       batch.set(
