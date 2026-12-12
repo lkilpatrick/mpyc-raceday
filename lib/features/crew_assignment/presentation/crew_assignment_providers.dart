@@ -1,17 +1,41 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/backend_providers.dart';
 import '../../../core/current_user.dart';
-import '../data/crew_assignment_repository_impl.dart';
+import '../data/crew_assignment_repository_domain.dart';
 import '../domain/crew_assignment_repository.dart';
 
 final crewAssignmentRepositoryProvider = Provider<CrewAssignmentRepository>((
   ref,
 ) {
-  return CrewAssignmentRepositoryImpl();
+  final club = ref.watch(currentClubProvider).value;
+  if (club == null) throw StateError('Sign in to a club to see the calendar');
+  return DomainCrewAssignmentRepository(
+    clubId: club.id,
+    events: ref.watch(raceEventRepositoryProvider),
+    members: ref.watch(memberRepositoryProvider),
+    incidents: ref.watch(incidentRepositoryProvider),
+    checklists: ref.watch(checklistRepositoryProvider),
+    weather: ref.watch(weatherRepositoryProvider),
+    functions: ref.watch(functionsClientProvider),
+  );
 });
 
 final currentUserIdProvider = Provider<String>((ref) {
   return currentUserId();
+});
+
+/// The signed-in user's roster (members) id; RC duty slots point at it.
+final myMemberIdProvider = StreamProvider<String?>((ref) async* {
+  final club = await ref.watch(currentClubProvider.future);
+  if (club == null) {
+    yield null;
+    return;
+  }
+  yield* ref
+      .watch(memberRepositoryProvider)
+      .watchMyMember(club.id)
+      .map((m) => m?.id);
 });
 
 final upcomingEventsProvider = StreamProvider<List<RaceEvent>>((ref) {

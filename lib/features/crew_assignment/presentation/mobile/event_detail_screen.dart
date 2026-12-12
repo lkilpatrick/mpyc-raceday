@@ -26,7 +26,7 @@ class _EventDetailScreenState extends ConsumerState<EventDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final detailAsync = ref.watch(eventDetailProvider(widget.eventId));
-    final userId = ref.watch(currentUserIdProvider);
+    final userId = ref.watch(myMemberIdProvider).value;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Event Detail')),
@@ -36,7 +36,7 @@ class _EventDetailScreenState extends ConsumerState<EventDetailScreen> {
         data: (detail) {
           final event = detail.event;
           final mySlot = event.crewSlots
-              .where((s) => s.memberId == userId)
+              .where((s) => userId != null && s.memberId == userId)
               .firstOrNull;
           final isAssigned = mySlot != null;
 

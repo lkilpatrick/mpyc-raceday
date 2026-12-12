@@ -154,6 +154,14 @@ class SupabaseRaceEventRepository extends SupabaseRepo
     orderBy: 'sort_order',
   ).map((rows) => rows.map(crewSlotFromRow).toList());
 
+  @override
+  Stream<List<CrewSlot>> watchClubCrewSlots(String clubId) => streamWhere(
+    'event_crew_slots',
+    'club_id',
+    clubId,
+    orderBy: 'sort_order',
+  ).map((rows) => rows.map(crewSlotFromRow).toList());
+
   /// Replaces the event's roster with [slots] (in order).
   @override
   Future<void> saveCrewSlots(

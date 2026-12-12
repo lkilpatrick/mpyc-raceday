@@ -52,6 +52,9 @@ abstract interface class RaceEventRepository {
 
   // RC duty roster
   Stream<List<CrewSlot>> watchCrewSlots(String eventId);
+
+  /// Every RC duty slot in the club, for the season calendar.
+  Stream<List<CrewSlot>> watchClubCrewSlots(String clubId);
   Future<void> saveCrewSlots(
     String clubId,
     String eventId,
