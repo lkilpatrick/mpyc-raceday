@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:intl/intl.dart';
+import 'package:raceday_domain/data.dart' show RaceSessionStatus;
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../../../core/backend_providers.dart';
@@ -236,7 +237,11 @@ class _RaceModeScreenState extends ConsumerState<RaceModeScreen> {
     );
 
     if (confirmed != true) return;
+    _stopTracking();
+  }
 
+  /// Ends tracking: on Finish, or when the RC abandons the race.
+  void _stopTracking() {
     unawaited(_positionSub?.cancel());
     _elapsedTimer?.cancel();
     unawaited(WakelockPlus.disable());
@@ -583,6 +588,21 @@ class _RaceModeScreenState extends ConsumerState<RaceModeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_eventId.isNotEmpty) {
+      // The RC abandoned the race: tracking stops, as it does on Finish.
+      ref.listen(raceEventProvider(_eventId), (_, next) {
+        if (next.value?.sessionStatus == RaceSessionStatus.abandoned &&
+            _state == _RaceState.racing) {
+          _stopTracking();
+          ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+            const SnackBar(
+              content: Text('Race abandoned by RC. Tracking stopped.'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+      });
+    }
     final isRacing = _state == _RaceState.racing;
     final bgColor = isRacing ? const Color(0xFF0D1B2A) : null;
     final body = _buildBody(isRacing);

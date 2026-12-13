@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../application/race_control.dart';
 import '../../data/models/race_session.dart';
+import '../cancel_and_reset.dart';
 import '../rc_race_providers.dart';
 import 'steps/rc_checkin_step.dart';
 import 'steps/rc_review_step.dart';
@@ -149,8 +151,16 @@ class _RcRaceFlowScreenState extends ConsumerState<RcRaceFlowScreen> {
 
     final repo = ref.read(rcRaceRepositoryProvider);
     if (session.status == RaceSessionStatus.abandoned) {
-      await repo.unAbandonRace(widget.eventId, restoreTo: targetStatus);
+      await ref
+          .read(raceControlProvider)
+          .undoAbandon(session, restoreTo: targetStatus);
     } else {
+      // Going back before Racing takes the start back too, so race clocks
+      // stop for every mode and the demo fleet stops.
+      if (session.status == RaceSessionStatus.running &&
+          targetStatus.stepIndex < RaceSessionStatus.running.stepIndex) {
+        await ref.read(raceControlProvider).undoStart(widget.eventId);
+      }
       await repo.updateStatus(widget.eventId, targetStatus);
     }
   }
@@ -170,13 +180,13 @@ class _RcRaceFlowScreenState extends ConsumerState<RcRaceFlowScreen> {
   }
 }
 
-class _StatusBanner extends StatelessWidget {
+class _StatusBanner extends ConsumerWidget {
   const _StatusBanner({required this.session});
 
   final RaceSession session;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final (color, icon) = switch (session.status) {
       RaceSessionStatus.setup => (Colors.orange, Icons.settings),
       RaceSessionStatus.checkinOpen => (Colors.teal, Icons.how_to_reg),
@@ -230,6 +240,25 @@ class _StatusBanner extends StatelessWidget {
                   fontSize: 11,
                   fontWeight: FontWeight.bold),
             ),
+          ),
+          PopupMenuButton<String>(
+            key: const Key('rc_race_menu'),
+            tooltip: 'Race actions',
+            onSelected: (action) {
+              if (action == 'cancel_reset') {
+                confirmCancelAndReset(context, ref, session);
+              }
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(
+                value: 'cancel_reset',
+                child: ListTile(
+                  leading: Icon(Icons.restart_alt, color: Colors.red),
+                  title: Text('Cancel & reset race'),
+                  subtitle: Text('Stop everything, back to Setup'),
+                ),
+              ),
+            ],
           ),
         ],
       ),

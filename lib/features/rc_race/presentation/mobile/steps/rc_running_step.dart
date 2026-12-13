@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:mpyc_raceday/shared/widgets/race_map_view.dart';
 
+import '../../../application/race_control.dart';
 import '../../../data/models/race_session.dart';
 import '../../rc_live_providers.dart';
 import '../../rc_race_providers.dart';
@@ -272,9 +273,15 @@ class _RcRunningStepState extends ConsumerState<RcRunningStep> {
       },
     );
     if (reason != null) {
+      // Cancels the race for every mode: no finishes, demo fleet stopped,
+      // race start marked abandoned and the fleet told (push included).
       await ref
-          .read(rcRaceRepositoryProvider)
-          .abandonRace(widget.session.id, reason);
+          .read(raceControlProvider)
+          .abandon(
+            widget.session.id,
+            reason: reason,
+            raceStartId: widget.session.raceStartId,
+          );
     }
   }
 

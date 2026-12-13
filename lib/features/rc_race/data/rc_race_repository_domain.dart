@@ -129,14 +129,18 @@ class DomainRcRaceRepository implements RcRaceRepository {
   @override
   Future<void> markStarted(
     String eventId, {
+    required String raceStartId,
     required DateTime startTime,
     String method = 'manual', // race_events.start_method allows horn | manual
-  }) => events.updateSession(
+  }) => events.recordStart(
     eventId,
-    status: d.RaceSessionStatus.running,
+    raceStartId: raceStartId,
     startedAt: startTime,
-    startMethod: method,
+    method: method,
   );
+
+  @override
+  Future<void> clearStart(String eventId) => events.clearStart(eventId);
 
   @override
   Future<void> sendIndividualRecall(
@@ -182,7 +186,8 @@ class DomainRcRaceRepository implements RcRaceRepository {
   }) => events.unAbandonSession(eventId, restoreTo: statusTo(restoreTo));
 
   @override
-  Future<void> resetRace(String eventId) => events.resetSession(eventId);
+  Future<void> resetRace(String eventId, {bool clearCheckins = false}) =>
+      events.resetSession(eventId, clearCheckins: clearCheckins);
 
   @override
   Future<void> finalizeResults(String eventId, {String? notes}) =>

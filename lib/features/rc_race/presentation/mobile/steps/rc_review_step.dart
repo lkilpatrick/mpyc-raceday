@@ -4,11 +4,11 @@ import 'package:intl/intl.dart';
 
 import '../../../../boat_checkin/presentation/boat_checkin_providers.dart';
 import '../../../../courses/data/models/course_config.dart' show courseLabel;
-import '../../../../demo/demo_gps_service.dart';
-import '../../../../demo/demo_mode_service.dart';
 import '../../../../timing/data/models/timing_models.dart';
 import '../../../../timing/presentation/timing_providers.dart';
+import '../../../application/race_control.dart';
 import '../../../data/models/race_session.dart';
+import '../../cancel_and_reset.dart';
 import '../../rc_race_providers.dart';
 
 /// Step 6: Review results, finalize, and mark ready for Clubspot export.
@@ -403,7 +403,7 @@ class _RcReviewStepState extends ConsumerState<RcReviewStep> {
               onPressed: _resetRaceToSetup,
               icon: const Icon(Icons.restart_alt, color: Colors.grey),
               label: const Text(
-                'Reset Race to Setup',
+                'Cancel & Reset Race',
                 style: TextStyle(color: Colors.grey),
               ),
               style: OutlinedButton.styleFrom(
@@ -444,45 +444,12 @@ class _RcReviewStepState extends ConsumerState<RcReviewStep> {
     );
   }
 
-  Future<void> _resetDemo() async {
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Reset Demo Race?'),
-        content: const Text(
-          'This will clear all race data (check-ins, starts, finishes, broadcasts) '
-          'and reset the demo race back to the setup step with fresh sample boats.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            style: FilledButton.styleFrom(backgroundColor: Colors.orange),
-            child: const Text('Reset'),
-          ),
-        ],
-      ),
-    );
-    if (confirm != true) return;
+  Future<void> _resetDemo() => _cancelAndReset();
 
-    try {
-      DemoGpsService.shared.stopStreaming();
-      await DemoModeService.resetDemoRace(widget.session.id);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Demo race reset! Starting fresh.')),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Reset failed: $e')));
-      }
-    }
+  /// Cancel & reset: abandons a race still in progress, then wipes the run
+  /// and returns it to Setup (demo races get fresh sample boats).
+  Future<void> _cancelAndReset() async {
+    await confirmCancelAndReset(context, ref, widget.session);
   }
 
   Future<void> _undoAbandon() async {
@@ -490,9 +457,13 @@ class _RcReviewStepState extends ConsumerState<RcReviewStep> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Resume Race?'),
-        content: const Text(
-          'This will undo the abandon and return the race to scoring.\n\n'
-          'All existing finish records are preserved.',
+        content: Text(
+          RaceControl.resumeStatusFor(widget.session) ==
+                  RaceSessionStatus.startPending
+              ? 'This will undo the abandon and return the race to the start, '
+                    'ready for a new start sequence.'
+              : 'This will undo the abandon and return the race to scoring.\n\n'
+                    'All existing finish records are preserved.',
         ),
         actions: [
           TextButton(
@@ -509,39 +480,10 @@ class _RcReviewStepState extends ConsumerState<RcReviewStep> {
     );
     if (confirm != true) return;
 
-    await ref.read(rcRaceRepositoryProvider).unAbandonRace(widget.session.id);
+    await ref.read(raceControlProvider).undoAbandon(widget.session);
   }
 
-  Future<void> _resetRaceToSetup() async {
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Reset Race to Setup?'),
-        content: const Text(
-          'This clears the start time, race start record, and abandon status, '
-          'returning the race to the Setup step so it can be re-run.\n\n'
-          'Finish records and check-ins are preserved but will no longer be linked '
-          'to an active race.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            style: FilledButton.styleFrom(
-              backgroundColor: Colors.grey.shade700,
-            ),
-            child: const Text('RESET'),
-          ),
-        ],
-      ),
-    );
-    if (confirm != true) return;
-
-    await ref.read(rcRaceRepositoryProvider).resetRace(widget.session.id);
-  }
+  Future<void> _resetRaceToSetup() => _cancelAndReset();
 
   Future<void> _backToScoring() async {
     await ref

@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mpyc_raceday/core/clock.dart';
 import 'package:raceday_domain/raceday_domain.dart';
 
+import '../../rc_race/application/race_control.dart';
+import '../../rc_race/data/models/race_session.dart';
 import '../data/models/timing_models.dart';
 import '../domain/signal_controller.dart';
 import '../domain/timing_repository.dart';
@@ -102,6 +104,8 @@ class StartSequenceController extends Notifier<StartSequenceState> {
   _RaceStartRecord? _record;
   DateTime? _lastTick;
   Future<void> _writes = Future.value();
+  bool _beginning = false;
+  String _method = 'manual';
 
   Clock get _clock => ref.read(clockProvider);
   SignalController get _signals => ref.read(signalControllerProvider);
@@ -110,13 +114,42 @@ class StartSequenceController extends Notifier<StartSequenceState> {
   @override
   StartSequenceState build() {
     ref.onDispose(() => _ticker?.cancel());
+    // The race was abandoned, finalized or reset (maybe from another
+    // phone): the sequence stops at once, with no more signals.
+    ref.listen(raceSessionStatusProvider(eventId), (previous, status) {
+      final reset =
+          status == RaceSessionStatus.setup &&
+          previous != null &&
+          previous != RaceSessionStatus.setup;
+      if (reset ||
+          status == RaceSessionStatus.abandoned ||
+          status == RaceSessionStatus.finalized) {
+        halt();
+      }
+    });
     return StartSequenceState(now: _clock());
   }
 
-  /// Makes the warning signal now and starts the countdown.
-  Future<void> begin({int raceNumber = 1, String className = 'Fleet'}) async {
-    if (!state.isIdle) return;
-    final warningAt = await _signals.fireWarningSignal();
+  /// Makes the warning signal now and starts the countdown. [method] is how
+  /// the sequence was started: 'horn' (detected) or 'manual'. A race that
+  /// is abandoned or finalized cannot be started; undo that first.
+  Future<void> begin({
+    int raceNumber = 1,
+    String className = 'Fleet',
+    String method = 'manual',
+  }) async {
+    if (!state.isIdle || _beginning) return;
+    final status = ref.read(raceSessionStatusProvider(eventId));
+    if (status != null && !startableStatuses.contains(status)) return;
+    _beginning = true;
+    final DateTime warningAt;
+    try {
+      warningAt = await _signals.fireWarningSignal();
+    } finally {
+      _beginning = false;
+    }
+    if (!ref.mounted || !state.isIdle) return;
+    _method = method;
     final sequence = StartSequence(
       warningTime: warningAt,
       config: state.config,
@@ -183,26 +216,61 @@ class StartSequenceController extends Notifier<StartSequenceState> {
     tick();
   }
 
-  /// General recall: one recall signal, sequence back to idle.
+  /// General recall: one recall signal, sequence back to idle. The start is
+  /// void; if the gun had gone, the race is back to start pending so no
+  /// race clock keeps running. The fleet is told.
   Future<void> generalRecall() async {
+    final record = _record;
+    if (state.isIdle || record == null) return;
+    final afterStart = state.isStarted;
+    _reset();
     await _signals.fireRecallSignal();
-    _persistFlag((s) => s.copyWith(isGeneralRecall: true));
-    _reset();
+    _persistRecord(record, (s) => s.copyWith(isGeneralRecall: true));
+    _enqueueControl(
+      (c) => c.generalRecall(eventId, afterStart: afterStart),
+    );
   }
 
-  /// Postponement (AP): sequence back to idle.
+  /// Postponement (AP, two sounds): sequence back to idle, start void. If
+  /// the gun had gone, the race is back to start pending. The fleet is told.
   Future<void> postpone() async {
-    await _signals.firePostponeSignal();
-    _effects.horn(count: 2);
-    _persistFlag((s) => s.copyWith(isPostponed: true));
+    final record = _record;
+    if (state.isIdle || record == null) return;
+    final afterStart = state.isStarted;
     _reset();
+    _effects.horn(count: 2);
+    await _signals.firePostponeSignal();
+    _persistRecord(record, (s) => s.copyWith(isPostponed: true));
+    _enqueueControl((c) => c.postponed(eventId, afterStart: afterStart));
   }
 
-  /// Abandonment (N): sequence back to idle. Recorded as postponed until the
-  /// data model has an abandoned flag.
-  void abandon() {
+  /// Abandonment (N, three sounds): the sequence stops for good and the race
+  /// is cancelled for everyone (see [RaceControl.abandon]): no more signals,
+  /// no finishes, demo fleet stopped, other modes updated, fleet told.
+  /// Works with no sequence running too (after a postponement).
+  void abandon({String reason = ''}) {
+    final record = _record;
+    _reset();
     _effects.horn(count: 3);
-    _persistFlag((s) => s.copyWith(isPostponed: true));
+    if (record != null) {
+      _persistRecord(record, (s) => s.copyWith(isAbandoned: true));
+    }
+    // Read the id when the write runs: the start may still be saving.
+    _enqueueControl(
+      (c) => c.abandon(
+        eventId,
+        reason: reason,
+        raceStartId: record == null || record.value.id.isEmpty
+            ? null
+            : record.value.id,
+      ),
+    );
+  }
+
+  /// Stops the sequence with no signal and nothing written: the race was
+  /// abandoned or finalized elsewhere.
+  void halt() {
+    if (!ref.mounted || state.isIdle) return;
     _reset();
   }
 
@@ -233,8 +301,20 @@ class StartSequenceController extends Notifier<StartSequenceState> {
       case StartSignal.oneMinute:
         await _signals.removePreparatorySignal();
       case StartSignal.start:
+        final record = _record;
         final at = await _signals.fireStartSignal();
+        // Recalled, postponed or abandoned while the gun was being made.
+        if (record == null || !identical(record, _record)) return;
         _persistFlag((s) => s.copyWith(startTime: at));
+        final method = _method;
+        _enqueueControl(
+          (c) => c.started(
+            eventId,
+            raceStartId: record.value.id,
+            startTime: at,
+            method: method,
+          ),
+        );
     }
   }
 
@@ -242,11 +322,36 @@ class StartSequenceController extends Notifier<StartSequenceState> {
     if (!ref.mounted) return;
     final record = _record;
     if (record == null) return;
+    _persistRecord(record, change);
+  }
+
+  /// Changes [record] (which may belong to a sequence already reset) and
+  /// queues the save.
+  void _persistRecord(
+    _RaceStartRecord record,
+    RaceStart Function(RaceStart) change,
+  ) {
     record.value = change(record.value);
     _publish(record);
+    if (!ref.mounted) return;
     _enqueue((repo) async {
       if (record.saved) await repo.updateRaceStart(record.value);
     });
+  }
+
+  /// Queues a race-session change after the race start writes, so it always
+  /// lands in the order the RC made the signals.
+  void _enqueueControl(Future<void> Function(RaceControl control) change) {
+    if (!ref.mounted) return;
+    final RaceControl control;
+    try {
+      control = ref.read(raceControlProvider);
+    } catch (e, st) {
+      // Signed out or no club: the sequence keeps running on this phone.
+      _report(e, st);
+      return;
+    }
+    _enqueue((_) => change(control));
   }
 
   /// Shows [record] in the state if it belongs to the running sequence.
@@ -260,20 +365,17 @@ class StartSequenceController extends Notifier<StartSequenceState> {
   /// A failed write is reported but never stops the sequence.
   void _enqueue(Future<void> Function(TimingRepository repo) write) {
     final repo = ref.read(timingRepositoryProvider);
-    _writes = _writes.then((_) => write(repo)).catchError((
-      Object e,
-      StackTrace st,
-    ) {
-      FlutterError.reportError(
-        FlutterErrorDetails(
-          exception: e,
-          stack: st,
-          library: 'start sequence',
-          context: ErrorDescription('saving the race start'),
-        ),
-      );
-    });
+    _writes = _writes.then((_) => write(repo)).catchError(_report);
   }
+
+  void _report(Object e, StackTrace st) => FlutterError.reportError(
+    FlutterErrorDetails(
+      exception: e,
+      stack: st,
+      library: 'start sequence',
+      context: ErrorDescription('saving the race start'),
+    ),
+  );
 
   /// Completes when all queued writes have finished (for tests).
   @visibleForTesting
@@ -299,6 +401,7 @@ class StartSequenceController extends Notifier<StartSequenceState> {
         startTime: local.startTime,
         isGeneralRecall: local.isGeneralRecall,
         isPostponed: local.isPostponed,
+        isAbandoned: local.isAbandoned,
       );
 }
 

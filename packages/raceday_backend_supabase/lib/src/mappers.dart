@@ -436,6 +436,7 @@ RaceStart raceStartFromRow(Row r) => RaceStart(
   startAt: ts(r['start_at']),
   isGeneralRecall: r['is_general_recall'] as bool? ?? false,
   isPostponed: r['is_postponed'] as bool? ?? false,
+  isAbandoned: r['is_abandoned'] as bool? ?? false,
   notes: r['notes'] as String? ?? '',
   isDemo: r['is_demo'] as bool? ?? false,
 );
@@ -452,6 +453,7 @@ Row raceStartToRow(RaceStart s) => withoutEmptyId({
   'start_at': iso(s.startAt),
   'is_general_recall': s.isGeneralRecall,
   'is_postponed': s.isPostponed,
+  'is_abandoned': s.isAbandoned,
   'notes': s.notes,
   'is_demo': s.isDemo,
 });

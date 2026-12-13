@@ -53,17 +53,55 @@ void main() {
       courses: _Unused(),
       broadcasts: _Unused(),
     );
-    await repo.markStarted('e1', startTime: DateTime(2026, 6, 3, 18, 30));
+    await repo.markStarted(
+      'e1',
+      raceStartId: 'rs1',
+      startTime: DateTime(2026, 6, 3, 18, 30),
+    );
     expect(events.startMethod, anyOf('horn', 'manual'));
-    expect(events.status, d.RaceSessionStatus.running);
-    await repo.markStarted('e1', startTime: DateTime(2026), method: 'horn');
+    expect(events.raceStartId, 'rs1');
+    await repo.markStarted(
+      'e1',
+      raceStartId: 'rs2',
+      startTime: DateTime(2026),
+      method: 'horn',
+    );
     expect(events.startMethod, 'horn');
+    expect(events.raceStartId, 'rs2');
+  });
+
+  test('clearing a start goes to the event repository', () async {
+    final events = _Events();
+    final repo = DomainRcRaceRepository(
+      clubId: 'club',
+      events: events,
+      courses: _Unused(),
+      broadcasts: _Unused(),
+    );
+    await repo.clearStart('e1');
+    expect(events.cleared, ['e1']);
   });
 }
 
 class _Events extends Fake implements d.RaceEventRepository {
   String? startMethod;
+  String? raceStartId;
   d.RaceSessionStatus? status;
+  final cleared = <String>[];
+
+  @override
+  Future<void> recordStart(
+    String eventId, {
+    required String raceStartId,
+    required DateTime startedAt,
+    required String method,
+  }) async {
+    this.raceStartId = raceStartId;
+    startMethod = method;
+  }
+
+  @override
+  Future<void> clearStart(String eventId) async => cleared.add(eventId);
 
   @override
   Future<void> updateSession(

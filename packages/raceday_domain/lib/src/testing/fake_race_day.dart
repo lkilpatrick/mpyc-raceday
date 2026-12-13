@@ -71,6 +71,7 @@ class FakeRaceStartRepository implements RaceStartRepository {
         startAt: start.startAt,
         isGeneralRecall: start.isGeneralRecall,
         isPostponed: start.isPostponed,
+        isAbandoned: start.isAbandoned,
         notes: start.notes,
         isDemo: start.isDemo,
       ),

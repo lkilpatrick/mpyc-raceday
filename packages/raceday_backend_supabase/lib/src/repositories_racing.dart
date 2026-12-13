@@ -108,12 +108,40 @@ class SupabaseRaceEventRepository extends SupabaseRepo
     required String raceStartId,
     required DateTime startedAt,
     required String method,
-  }) => _patch(eventId, {
-    'session_status': RaceSessionStatus.running.wire,
-    'race_start_id': raceStartId,
-    'started_at': iso(startedAt),
-    'start_method': method,
-  });
+  }) => db
+      .from('race_events')
+      .update({
+        'session_status': RaceSessionStatus.running.wire,
+        'race_start_id': raceStartId,
+        'started_at': iso(startedAt),
+        'start_method': method,
+      })
+      .eq('id', eventId)
+      // A start never reopens a race that was scored, finalized or abandoned.
+      .inFilter('session_status', startableStatuses);
+
+  /// Statuses a race can be started (or restarted) from.
+  static final startableStatuses = [
+    RaceSessionStatus.setup.wire,
+    RaceSessionStatus.checkinOpen.wire,
+    RaceSessionStatus.startPending.wire,
+    RaceSessionStatus.running.wire,
+  ];
+
+  @override
+  Future<void> clearStart(String eventId) => db
+      .from('race_events')
+      .update({
+        'session_status': RaceSessionStatus.startPending.wire,
+        'started_at': null,
+        'start_method': null,
+        'race_start_id': null,
+      })
+      .eq('id', eventId)
+      .inFilter('session_status', [
+        RaceSessionStatus.startPending.wire,
+        RaceSessionStatus.running.wire,
+      ]);
 
   @override
   Future<void> finalizeSession(String eventId, {String? notes}) =>
@@ -134,17 +162,14 @@ class SupabaseRaceEventRepository extends SupabaseRepo
     'abandoned_reason': null,
   });
 
+  /// One transaction on the server (reset_race_event), so a reset never
+  /// leaves half a race behind.
   @override
-  Future<void> resetSession(String eventId) => _patch(eventId, {
-    'session_status': RaceSessionStatus.setup.wire,
-    'started_at': null,
-    'race_start_id': null,
-    'start_method': null,
-    'abandoned_at': null,
-    'abandoned_reason': null,
-    'finalized_at': null,
-    'clubspot_ready': false,
-  });
+  Future<void> resetSession(String eventId, {bool clearCheckins = false}) =>
+      db.rpc(
+        'reset_race_event',
+        params: {'p_event': eventId, 'p_clear_checkins': clearCheckins},
+      );
 
   @override
   Stream<List<CrewSlot>> watchCrewSlots(String eventId) => streamWhere(

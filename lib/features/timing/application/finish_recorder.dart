@@ -16,6 +16,22 @@ class DuplicateFinishException implements Exception {
   String toString() => '$sailNumber is already on the finish sheet';
 }
 
+/// Thrown when a finish is recorded for a start that was recalled,
+/// postponed or abandoned.
+class RaceClosedException implements Exception {
+  RaceClosedException(this.start);
+  final RaceStart start;
+
+  String get reason => start.isAbandoned
+      ? 'abandoned'
+      : start.isPostponed
+      ? 'postponed'
+      : 'recalled';
+
+  @override
+  String toString() => 'This race was $reason: finishes are closed';
+}
+
 /// Records finishes and letter scores for one race start.
 ///
 /// Positions come from the finish records already saved for the start (plus
@@ -26,9 +42,17 @@ class FinishRecorder extends Notifier<List<FinishRecord>> {
 
   final String raceStartId;
   final _pending = <FinishRecord>[];
+  RaceStart? _start;
+
+  /// The start as last seen: once it is recalled, postponed or abandoned
+  /// no finish is taken (the database refuses them too).
+  bool get isClosed => _start?.isVoid ?? false;
 
   @override
   List<FinishRecord> build() {
+    if (raceStartId.isNotEmpty) {
+      _start = ref.watch(raceStartByIdProvider(raceStartId)).value;
+    }
     final saved = ref.watch(finishRecordsProvider(raceStartId)).value ?? [];
     _pending.removeWhere((p) => saved.any((s) => s.sailNumber == p.sailNumber));
     return [...saved, ..._pending];
@@ -105,6 +129,8 @@ class FinishRecorder extends Notifier<List<FinishRecord>> {
   }
 
   Future<FinishRecord> _save(FinishRecord record) async {
+    final start = _start;
+    if (start != null && start.isVoid) throw RaceClosedException(start);
     if (contains(record.sailNumber)) {
       throw DuplicateFinishException(record.sailNumber);
     }

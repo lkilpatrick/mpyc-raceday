@@ -367,8 +367,13 @@ class _SkipperRaceScreenState extends ConsumerState<SkipperRaceScreen> {
 
                 WidgetsBinding.instance.addPostFrameCallback((_) {
                   if (mounted) {
-                    if (st != null && _raceStartTime != st) {
-                      setState(() => _raceStartTime = st);
+                    // A general recall or postponement after the gun clears
+                    // the start: the race clock stops until the next gun.
+                    if (_raceStartTime != st) {
+                      setState(() {
+                        _raceStartTime = st;
+                        if (st == null) _elapsed = Duration.zero;
+                      });
                     }
                     if (status != _raceStatus) {
                       setState(() => _raceStatus = status);
