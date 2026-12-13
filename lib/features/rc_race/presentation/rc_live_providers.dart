@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:raceday_domain/data.dart' show TrackPoint;
 
 import '../../../core/backend_providers.dart';
+import '../../../core/race_day_providers.dart';
 
 /// A boat on the RC live map.
 class RcBoatPosition {
@@ -38,6 +39,7 @@ class RcMapMark {
 /// private Broadcast channel plus stored positions (RC only by RLS).
 final rcLivePositionsProvider = StreamProvider.autoDispose
     .family<List<RcBoatPosition>, String>((ref, eventId) {
+      refreshOnRaceStatus(ref, eventId);
       final club = ref.watch(currentClubProvider).value;
       if (club == null) return Stream.value(const []);
       return ref

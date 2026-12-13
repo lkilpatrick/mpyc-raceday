@@ -50,6 +50,16 @@ final raceEventProvider = StreamProvider.autoDispose.family<RaceEvent?, String>(
   (ref, eventId) => ref.watch(raceEventRepositoryProvider).watchEvent(eventId),
 );
 
+/// Makes [ref] start its stream over whenever the race moves to another
+/// status. Supabase realtime does not deliver deletes to a filtered stream,
+/// so after a reset (or a cancel on another phone) lists of check-ins,
+/// starts or boat positions would otherwise keep rows that are gone.
+void refreshOnRaceStatus(Ref ref, String eventId) {
+  ref.watch(
+    raceEventProvider(eventId).select((e) => e.value?.sessionStatus),
+  );
+}
+
 /// Events from the last [days] days (default 60), newest first.
 final recentEventsProvider = StreamProvider.autoDispose<List<RaceEvent>>((ref) {
   final now = DateTime.now();

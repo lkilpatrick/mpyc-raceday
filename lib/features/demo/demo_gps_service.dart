@@ -26,6 +26,11 @@ class DemoGpsService {
   Timer? _streamTimer;
   bool _running = false;
 
+  /// Bumped by every start and stop, so a start that is still loading the
+  /// course when the race is abandoned (or restarted) never sets off a
+  /// second fleet.
+  int _generation = 0;
+
   /// The 6 checked-in demo boats (first 6 from DemoModeService._sampleBoats).
   static const _demoBoats = [
     _DemoBoat('DEMO-101', 'Salty Dog', 'DEMO_101'),
@@ -159,12 +164,12 @@ class DemoGpsService {
     _running = true;
     _eventId = eventId;
     _finishes = false;
-    unawaited(_initAndStart(eventId));
+    unawaited(_initAndStart(eventId, ++_generation));
   }
 
-  Future<void> _initAndStart(String eventId) async {
+  Future<void> _initAndStart(String eventId, int generation) async {
     await _loadRealCourseWaypoints(eventId);
-    if (!_running) return;
+    if (!_running || generation != _generation) return;
     final start = _courseWaypoints.isNotEmpty
         ? _courseWaypoints.first
         : (_baseLat, _baseLon);
@@ -182,13 +187,16 @@ class DemoGpsService {
 
     await _emitTick(eventId, storePoints: false);
 
+    _streamTimer?.cancel();
     _streamTimer = Timer.periodic(_tick, (_) {
+      if (generation != _generation) return;
       unawaited(_advanceAllBoats(eventId));
     });
   }
 
   /// Stop streaming.
   void stopStreaming() {
+    _generation++;
     _running = false;
     _eventId = null;
     _streamTimer?.cancel();

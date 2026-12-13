@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/backend_providers.dart';
+import '../../../core/race_day_providers.dart';
 import '../../courses/data/models/fleet.dart';
 import '../data/boat_checkin_repository_domain.dart';
 import '../data/models/boat.dart';
@@ -20,6 +21,7 @@ final boatCheckinRepositoryProvider = Provider<BoatCheckinRepository>((ref) {
 
 final eventCheckinsProvider =
     StreamProvider.family<List<BoatCheckin>, String>((ref, eventId) {
+  refreshOnRaceStatus(ref, eventId);
   return ref.watch(boatCheckinRepositoryProvider).watchCheckins(eventId);
 });
 

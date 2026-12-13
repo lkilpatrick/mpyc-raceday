@@ -33,6 +33,7 @@ class DomainTimingRepository extends TimingRepository {
     startTime: s.startAt,
     isGeneralRecall: s.isGeneralRecall,
     isPostponed: s.isPostponed,
+    isAbandoned: s.isAbandoned,
     notes: s.notes,
   );
 
@@ -47,6 +48,7 @@ class DomainTimingRepository extends TimingRepository {
     startAt: s.startTime,
     isGeneralRecall: s.isGeneralRecall,
     isPostponed: s.isPostponed,
+    isAbandoned: s.isAbandoned,
     notes: s.notes,
   );
 

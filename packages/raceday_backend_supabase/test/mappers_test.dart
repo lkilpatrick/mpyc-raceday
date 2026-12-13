@@ -69,6 +69,29 @@ void main() {
     expect(points.last.recordedAt.difference(first).inSeconds, 10000);
   });
 
+  test('live positions are read from a realtime broadcast message', () {
+    final row = {
+      'event_id': 'e1',
+      'boat_key': 'DEMO_101',
+      'lat': 36.6,
+      'lon': -121.9,
+      'sail_number': 'DEMO-101',
+    };
+    // What realtime_client hands the onBroadcast callback.
+    final p = SupabaseTrackingRepository.positionFromBroadcast({
+      'event': 'pos',
+      'type': 'broadcast',
+      'payload': row,
+    });
+    expect(p!.boatKey, 'DEMO_101');
+    expect(p.lat, 36.6);
+    expect(SupabaseTrackingRepository.positionFromBroadcast(row)!.eventId, 'e1');
+    expect(
+      SupabaseTrackingRepository.positionFromBroadcast({'event': 'pos'}),
+      isNull,
+    );
+  });
+
   test('course legs survive a row round trip', () {
     const course = Course(
       id: 'c1',

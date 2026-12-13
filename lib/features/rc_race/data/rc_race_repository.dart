@@ -27,13 +27,20 @@ abstract class RcRaceRepository {
     required DateTime startTime,
     required String method,
   });
-  /// Start sequence reached the gun: running, with the start time, so all
-  /// modes see the live race clock. (race_starts stays the source of truth.)
+  /// Start sequence reached the gun: running, with the start time and race
+  /// start record, so all modes see the live race clock and the RC scores
+  /// the right start. A race that was scored, finalized or abandoned is
+  /// left alone.
   Future<void> markStarted(
     String eventId, {
+    required String raceStartId,
     required DateTime startTime,
     String method = 'manual', // race_events.start_method allows horn | manual
   });
+
+  /// The start was undone (general recall or postponement after the gun):
+  /// back to start pending with no start time, so race clocks stop.
+  Future<void> clearStart(String eventId);
 
   /// Individual recall (RRS 29.1) notifications to the listed boats.
   Future<void> sendIndividualRecall(
@@ -47,7 +54,9 @@ abstract class RcRaceRepository {
     String eventId, {
     RaceSessionStatus restoreTo = RaceSessionStatus.scoring,
   });
-  Future<void> resetRace(String eventId);
+  /// Back to setup with every start, finish, broadcast and track of the run
+  /// deleted. Check-ins stay unless [clearCheckins].
+  Future<void> resetRace(String eventId, {bool clearCheckins = false});
   Future<void> finalizeResults(String eventId, {String? notes});
   Future<List<RaceSession>> getFinalizedSessions();
 }

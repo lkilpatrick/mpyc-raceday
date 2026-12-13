@@ -248,6 +248,17 @@ class SupabaseTrackingRepository extends SupabaseRepo
   RealtimeChannel _channel(String eventId) =>
       _channels.putIfAbsent(eventId, () => _open(eventId)..subscribe());
 
+  /// A position sent on the race channel. Realtime hands the callback the
+  /// whole message ({event, type, payload}), with the row under 'payload'.
+  /// Returns null for a message that is not a position.
+  static LivePosition? positionFromBroadcast(Map<String, dynamic> message) {
+    final inner = message['payload'];
+    final row = inner is Map ? Map<String, dynamic>.from(inner) : message;
+    if (row['event_id'] is! String || row['boat_key'] is! String) return null;
+    if (row['lat'] == null || row['lon'] == null) return null;
+    return _p(row);
+  }
+
   static LivePosition _p(Row r) => LivePosition(
     eventId: r['event_id'] as String,
     boatKey: r['boat_key'] as String,
@@ -322,8 +333,9 @@ class SupabaseTrackingRepository extends SupabaseRepo
         ch = _open(eventId)
           ..onBroadcast(
             event: 'pos',
-            callback: (payload) {
-              final p = _p(Map<String, dynamic>.from(payload));
+            callback: (message) {
+              final p = positionFromBroadcast(message);
+              if (p == null) return;
               latest[p.boatKey] = p;
               emit();
             },

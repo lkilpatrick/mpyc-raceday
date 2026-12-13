@@ -2,11 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpyc_raceday/core/clock.dart';
+import 'package:mpyc_raceday/features/courses/data/models/fleet_broadcast.dart';
+import 'package:mpyc_raceday/features/rc_race/data/models/race_session.dart';
 import 'package:mpyc_raceday/features/timing/application/start_sequence_controller.dart';
 import 'package:mpyc_raceday/features/timing/data/models/timing_models.dart';
 import 'package:mpyc_raceday/features/timing/presentation/mobile/start_sequence_screen.dart';
 import 'package:mpyc_raceday/features/timing/presentation/timing_providers.dart';
 
+import '../helpers/race_control_fakes.dart';
 import '../helpers/timing_fakes.dart';
 
 void main() {
@@ -15,6 +18,9 @@ void main() {
     late FakeTimingRepository repo;
     late FakeSignals signals;
     late RecordingEffects effects;
+    late FakeRcRaceRepository sessions;
+    late FakeBroadcasts broadcasts;
+    late FakeDemoFleet demo;
     final t0 = DateTime.utc(2026, 6, 1, 18);
 
     Future<void> pumpScreen(WidgetTester tester) async {
@@ -27,6 +33,11 @@ void main() {
             timingRepositoryProvider.overrideWithValue(repo),
             signalControllerProvider.overrideWithValue(signals),
             startSequenceEffectsProvider.overrideWithValue(effects),
+            ...raceControlOverrides(
+              sessions: sessions,
+              broadcasts: broadcasts,
+              demo: demo,
+            ),
           ],
           child: const MaterialApp(home: StartSequenceScreen(eventId: 'e1')),
         ),
@@ -43,6 +54,104 @@ void main() {
       repo = FakeTimingRepository();
       signals = FakeSignals(() => now);
       effects = RecordingEffects();
+      sessions = FakeRcRaceRepository(testSession(id: 'e1'));
+      broadcasts = FakeBroadcasts();
+      demo = FakeDemoFleet();
+    });
+
+    Future<void> manualStart(WidgetTester tester) async {
+      await tester.tap(find.text('MANUAL START (Override)'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('START NOW'));
+      await tester.pump();
+    }
+
+    Future<void> abandonWith(WidgetTester tester, Finder button, String reason) async {
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(reason));
+      await tester.pump();
+      await tester.pump();
+    }
+
+    testWidgets('abandon mid-countdown stops the clock and blocks a restart', (
+      tester,
+    ) async {
+      await pumpScreen(tester);
+      await manualStart(tester);
+      await advance(tester, const Duration(seconds: 61));
+      expect(signals.fired, ['warning', 'prep']);
+
+      await abandonWith(tester, find.text('ABANDON\nRACE'), 'Too Little Wind');
+      await advance(tester, const Duration(minutes: 5));
+
+      expect(signals.fired, ['warning', 'prep'], reason: 'no more signals');
+      expect(find.textContaining('Race abandoned. No start'), findsOneWidget);
+      expect(find.text('MANUAL START (Override)'), findsNothing);
+      expect(find.text('LISTEN FOR HORN'), findsNothing);
+      expect(find.text('05:00'), findsOneWidget);
+      expect(sessions.session.status, RaceSessionStatus.abandoned);
+      expect(broadcasts.sent.single.type, BroadcastType.abandonTooLittleWind);
+      expect(effects.horns, [3]);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('abandon after the gun stops the race clock', (tester) async {
+      await pumpScreen(tester);
+      await manualStart(tester);
+      await advance(tester, const Duration(minutes: 5, seconds: 20));
+      await tester.pump();
+      expect(find.text('RACING'), findsWidgets);
+      expect(sessions.session.status, RaceSessionStatus.running);
+
+      await abandonWith(tester, find.text('ABANDON\nRACE'), 'Safety Concern');
+      await advance(tester, const Duration(seconds: 30));
+
+      expect(find.text('05:00'), findsOneWidget, reason: 'race clock stopped');
+      expect(find.textContaining('Race abandoned. No start'), findsOneWidget);
+      expect(sessions.session.status, RaceSessionStatus.abandoned);
+      expect(sessions.session.abandonedReason, 'Safety concern');
+      expect(repo.starts['rs-1']!.isAbandoned, isTrue);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('postpone, then abandon with no sequence running', (
+      tester,
+    ) async {
+      await pumpScreen(tester);
+      await manualStart(tester);
+      await advance(tester, const Duration(seconds: 30));
+      await tester.tap(find.text('POSTPONE'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Postpone'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('MANUAL START (Override)'), findsOneWidget);
+      expect(broadcasts.sent.single.type, BroadcastType.postponement);
+
+      await abandonWith(tester, find.byKey(const Key('idle_abandon')), 'Other');
+      expect(find.textContaining('Race abandoned. No start'), findsOneWidget);
+      expect(sessions.session.status, RaceSessionStatus.abandoned);
+      expect(broadcasts.sent.last.type, BroadcastType.abandonment);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('abandoned on another phone stops this sequence', (
+      tester,
+    ) async {
+      await pumpScreen(tester);
+      await manualStart(tester);
+      await advance(tester, const Duration(seconds: 70));
+      sessions.setRemotely(
+        testSession(id: 'e1', status: RaceSessionStatus.abandoned),
+      );
+      await tester.pump();
+      await advance(tester, const Duration(minutes: 5));
+      expect(signals.fired, ['warning', 'prep']);
+      expect(find.textContaining('Race abandoned. No start'), findsOneWidget);
+      expect(effects.horns, isEmpty);
+      await tester.pumpWidget(const SizedBox());
     });
 
     testWidgets('shows a full sequence and READY before starting', (

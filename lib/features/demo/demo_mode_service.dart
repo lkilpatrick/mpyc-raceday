@@ -163,40 +163,35 @@ class DemoModeService {
     }
   }
 
-  /// Reset a demo race back to setup state (keeps event + boats, clears runtime data).
+  /// Reset a demo race back to setup state (keeps event + boats, clears
+  /// runtime data) with fresh sample check-ins.
   static Future<void> resetDemoRace(String eventId) async {
     final clubId = await _clubId();
-    final uid = _nullableUserId();
+    // Starts, finishes, broadcasts, tracks and check-ins in one server
+    // transaction (reset_race_event), then a clean demo course and fleet.
+    await _db.rpc(
+      'reset_race_event',
+      params: {'p_event': eventId, 'p_clear_checkins': true},
+    );
+    await reseedDemoRace(eventId, clubId: clubId);
+  }
 
+  /// After a reset: no course and fresh sample check-ins for the demo boats.
+  static Future<void> reseedDemoRace(String eventId, {String? clubId}) async {
+    final club = clubId ?? await _clubId();
+    final uid = _nullableUserId();
     await _db
         .from('race_events')
         .update({
-          'session_status': 'setup',
           'course_id': null,
           'course_selected_at': null,
-          'race_start_id': null, // race_events has no current_start_id
-          'started_at': null,
-          'start_method': null,
-          'abandoned_at': null,
-          'abandoned_reason': null,
-          'finalized_at': null,
-          'clubspot_ready': false,
-          'checkins_closed': false,
           'notes': 'Demo race reset at ${DateTime.now()}',
         })
         .eq('id', eventId)
-        .eq('club_id', clubId);
-
-    await _db.from('finish_records').delete().eq('event_id', eventId);
-    await _db.from('race_starts').delete().eq('event_id', eventId);
+        .eq('club_id', club);
     await _db.from('boat_checkins').delete().eq('event_id', eventId);
-    await _db.from('fleet_broadcasts').delete().eq('event_id', eventId);
-    // The last run's simulated tracks, so the next run starts clean.
-    await _db.from('live_positions').delete().eq('event_id', eventId);
-    await _db.from('track_points').delete().eq('event_id', eventId);
-
-    final boatIds = await _ensureDemoBoats(clubId);
-    await _insertSampleCheckins(clubId, eventId, boatIds, uid);
+    final boatIds = await _ensureDemoBoats(club);
+    await _insertSampleCheckins(club, eventId, boatIds, uid);
   }
 
   /// Clean up all demo data for this club.

@@ -3,12 +3,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mpyc_raceday/shared/utils/sail_badge.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../../../boat_checkin/presentation/boat_checkin_providers.dart';
 import '../../../../timing/application/finish_recorder.dart';
 import '../../../../timing/data/models/timing_models.dart';
 import '../../../../timing/presentation/timing_providers.dart';
+import '../../../application/race_control.dart';
 import '../../../data/models/race_session.dart';
 import '../../rc_race_providers.dart';
 
@@ -300,7 +302,17 @@ class _RcScoringStepState extends ConsumerState<RcScoringStep> {
       });
     } on DuplicateFinishException catch (e) {
       _showDuplicate(e);
+    } on RaceClosedException catch (e) {
+      _showClosed(e);
     }
+  }
+
+  void _showClosed(RaceClosedException e) {
+    if (!mounted) return;
+    setState(() => _pendingFinishTime = null);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('$e'), backgroundColor: Colors.red),
+    );
   }
 
   void _showDuplicate(DuplicateFinishException e) {
@@ -332,6 +344,8 @@ class _RcScoringStepState extends ConsumerState<RcScoringStep> {
       );
     } on DuplicateFinishException catch (e) {
       _showDuplicate(e);
+    } on RaceClosedException catch (e) {
+      _showClosed(e);
     }
   }
 
@@ -404,9 +418,15 @@ class _RcScoringStepState extends ConsumerState<RcScoringStep> {
       },
     );
     if (reason != null) {
+      // Cancels the race for every mode: no finishes, demo fleet stopped,
+      // race start marked abandoned and the fleet told (push included).
       await ref
-          .read(rcRaceRepositoryProvider)
-          .abandonRace(widget.session.id, reason);
+          .read(raceControlProvider)
+          .abandon(
+            widget.session.id,
+            reason: reason,
+            raceStartId: widget.session.raceStartId,
+          );
     }
   }
 
@@ -624,9 +644,7 @@ class _BoatPickerDialog extends StatelessWidget {
             return ListTile(
               leading: CircleAvatar(
                 child: Text(
-                  c.sailNumber.length > 3
-                      ? c.sailNumber.substring(c.sailNumber.length - 3)
-                      : c.sailNumber,
+                  sailBadge(c.sailNumber),
                   style: const TextStyle(fontSize: 11),
                 ),
               ),

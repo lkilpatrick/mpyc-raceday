@@ -44,6 +44,8 @@ class _FinishRecordingScreenState
   Widget build(BuildContext context) {
     final finishesAsync =
         ref.watch(finishRecordsProvider(widget.raceStartId));
+    final start = ref.watch(raceStartByIdProvider(widget.raceStartId)).value;
+    final closed = start?.isVoid ?? false;
 
     return Scaffold(
       backgroundColor: const Color(0xFF0D1B2A),
@@ -71,15 +73,20 @@ class _FinishRecordingScreenState
                 width: double.infinity,
                 height: 80,
                 child: FilledButton(
-                  onPressed: _onFinishTap,
+                  key: const Key('finish_button'),
+                  onPressed: closed ? null : _onFinishTap,
                   style: FilledButton.styleFrom(
                     backgroundColor: Colors.green,
+                    disabledBackgroundColor: Colors.red.shade900,
+                    disabledForegroundColor: Colors.white70,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),
                     ),
                   ),
-                  child: const Text(
-                    'FINISH',
+                  child: Text(
+                    closed
+                        ? 'RACE ${RaceClosedException(start!).reason.toUpperCase()}'
+                        : 'FINISH',
                     style: TextStyle(
                       fontSize: 36,
                       fontWeight: FontWeight.w900,
@@ -360,6 +367,14 @@ class _FinishRecordingScreenState
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('$e'), backgroundColor: Colors.orange),
+        );
+      }
+      return false;
+    } on RaceClosedException catch (e) {
+      if (mounted) {
+        setState(() => _pendingFinishTime = null);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('$e'), backgroundColor: Colors.red),
         );
       }
       return false;
