@@ -1,5 +1,17 @@
 # RaceDay handoff · 2026-12-13
 
+## Codex | Razer PC | December demo and race replay
+
+WIP on feature/december-demo. The [local demo runbook](DECEMBER_DEMO.md)
+covers the separate Docker Supabase project and December fixtures.
+The seed ran twice with three completed races, four December-only
+future dates and 436 track points per completed race. The backend
+confirmed a 20-second interval for each boat. The calendar and event
+detail panel link to replay, and the shared web/mobile viewer can
+step 20 seconds in either direction. The mobile course preview already
+existed at c6f20f0. The expanded chart now draws the leg to the configured
+finish mark, with a Course 29 regression test. Browser checks in progress.
+
 **Antigravity · Razer PC · `integration/raceday` · 2026-12-12 20:11 PST · Active-race background GPS tracking (20s DB flush)**
 
 - Added `lib/features/race_mode/application/race_location_settings.dart` (`buildRaceLocationSettings`) so active race tracking in both `SkipperRaceScreen` and `RaceModeScreen` continues in the background while a race is running and stops on finish/DNF/dispose:

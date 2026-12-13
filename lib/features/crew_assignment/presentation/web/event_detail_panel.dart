@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../boat_checkin/presentation/boat_checkin_providers.dart';
@@ -89,6 +90,19 @@ class _EventDetailPanelState extends ConsumerState<EventDetailPanel>
                       Wrap(
                         spacing: 8,
                         children: [
+                          if (event.status == EventStatus.completed)
+                            OutlinedButton.icon(
+                              onPressed: () {
+                                final router = GoRouter.of(context);
+                                Navigator.of(context).pop();
+                                router.push(Uri(
+                                  path: '/race-replay/${event.id}',
+                                  queryParameters: {'name': event.name},
+                                ).toString());
+                              },
+                              icon: const Icon(Icons.replay, size: 16),
+                              label: const Text('Race Replay'),
+                            ),
                           BroadcastButton(eventId: widget.eventId),
                           Chip(label: Text(event.seriesName)),
                           Chip(label: Text(eventStatusLabel(event.status))),
