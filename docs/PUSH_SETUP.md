@@ -15,7 +15,7 @@ secrets are set, the cron returns `configured: false` and outbox rows wait as
 
 | Piece | Where |
 | --- | --- |
-| Schema, triggers, Worker RPCs | `supabase/migrations/20261213040000_push_notifications.sql` |
+| Schema, triggers, Worker RPCs | `supabase/migrations/20261213033740_push_notifications.sql` |
 | SQL tests | `supabase/tests/push_test.sql` (expect `PUSH TESTS: 21 passed, 0 failed`) |
 | Sender, `/api/push/dispatch`, cron | `cloudflare/src/push.js`, `cloudflare/test/push.test.js` |
 | App client | `lib/core/push/`, `lib/shared/widgets/push_listener.dart` |
