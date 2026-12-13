@@ -5,6 +5,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:mpyc_raceday/core/backend_providers.dart';
+import 'package:mpyc_raceday/core/club_branding_provider.dart';
 import 'package:mpyc_raceday/shared/widgets/race_map_view.dart';
 import 'package:raceday_domain/data.dart' as d;
 
@@ -61,8 +62,6 @@ class _RaceReplayViewerState extends ConsumerState<RaceReplayViewer> {
 
   // Delayed live mode
   Timer? _delayedPollTimer;
-
-  static const _defaultCenter = LatLng(36.6022, -121.8899);
 
   static const _boatColors = [
     Colors.blue,
@@ -448,7 +447,7 @@ class _RaceReplayViewerState extends ConsumerState<RaceReplayViewer> {
     }
 
     // Determine center from data
-    LatLng center = _defaultCenter;
+    LatLng center = ref.watch(clubMapConfigProvider).center;
     if (_boats.isNotEmpty && _boats.first.points.isNotEmpty) {
       final p = _boats.first.points.first;
       center = LatLng(p.lat, p.lon);

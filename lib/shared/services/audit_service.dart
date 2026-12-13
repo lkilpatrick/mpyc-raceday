@@ -11,9 +11,23 @@ import '../../core/app_config.dart';
 /// Callers construct it without a ref (`AuditService().log(...)`), so it
 /// resolves the Supabase client and the current club itself.
 class AuditService {
-  AuditService({SupabaseClient? client}) : _client = client;
+  AuditService({
+    SupabaseClient? client,
+    AuditRepository? repository,
+    String? clubId,
+    String? defaultUserId,
+    String? defaultUserName,
+  }) : _client = client,
+       _repository = repository,
+       _overrideClubId = clubId,
+       _defaultUserId = defaultUserId,
+       _defaultUserName = defaultUserName;
 
   final SupabaseClient? _client;
+  final AuditRepository? _repository;
+  final String? _overrideClubId;
+  final String? _defaultUserId;
+  final String? _defaultUserName;
   static String? _clubId;
 
   /// Log an action. [category] is used for filtering in the UI
@@ -30,13 +44,34 @@ class AuditService {
     String source = 'web',
   }) async {
     try {
+      final repo = _repository;
+      if (repo != null) {
+        final clubId = _overrideClubId;
+        if (clubId == null) return;
+        await repo.log(
+          AuditEntry(
+            clubId: clubId,
+            action: action,
+            userId: userId ?? _defaultUserId,
+            userName: _defaultUserName ?? userId ?? _defaultUserId ?? '',
+            category: category,
+            entityType: entityType,
+            entityId: entityId,
+            details: details,
+            source: source,
+          ),
+        );
+        return;
+      }
+
       final client = _client ?? Supabase.instance.client;
       final user = client.auth.currentUser;
       if (user == null) return;
-      _clubId ??= (await SupabaseClubRepository(
-        client,
-      ).getClubBySlug(AppConfig.clubSlug))?.id;
-      final clubId = _clubId;
+      final clubId =
+          _overrideClubId ??
+          (_clubId ??= (await SupabaseClubRepository(
+            client,
+          ).getClubBySlug(AppConfig.clubSlug))?.id);
       if (clubId == null) return;
       final name =
           user.userMetadata?['display_name'] as String? ??

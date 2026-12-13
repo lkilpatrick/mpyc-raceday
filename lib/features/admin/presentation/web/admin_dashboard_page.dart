@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 
 import '../../../../core/app_config.dart';
+import '../../../../core/club_branding_provider.dart';
 import '../../../../routing/route_access.dart';
 import '../../../../shared/utils/web_utils.dart';
 import '../../../auth/data/auth_providers.dart' show currentRolesProvider;
@@ -154,7 +155,7 @@ class AdminDashboardPage extends ConsumerWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            'Welcome to MPYC Race Day',
+            'Welcome to ${ref.watch(clubBrandingProvider).appTitle}',
             style: TextStyle(fontSize: 14, color: Colors.grey.shade600),
           ),
           const SizedBox(height: 24),
@@ -562,7 +563,7 @@ class _WindyForecastCardState extends State<_WindyForecastCard> {
                 Icon(Icons.air, color: Colors.blue.shade400, size: 18),
                 const SizedBox(width: 8),
                 Text(
-                  'WIND FORECAST — MPYC',
+                  'WIND FORECAST',
                   style: TextStyle(
                     color: Colors.grey.shade600,
                     fontSize: 11,

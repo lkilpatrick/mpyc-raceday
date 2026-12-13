@@ -6,6 +6,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:mpyc_raceday/core/club_branding_provider.dart';
 import 'package:mpyc_raceday/core/map_config.dart';
 
 import '../../data/models/live_weather.dart';
@@ -64,7 +65,7 @@ class _WeatherLogPageState extends ConsumerState<WeatherLogPage> {
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 4, 24, 16),
               child: Text(
-                'Live data from MPYC AmbientWeather, NOAA NWS, CO-OPS, and Weather Underground stations near Monterey Harbor',
+                'Live data from Club AmbientWeather, NOAA NWS, CO-OPS, and Weather Underground stations',
                 style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
               ),
             ),
@@ -227,12 +228,16 @@ class _WeatherLogPageState extends ConsumerState<WeatherLogPage> {
     List<LiveWeather> stations,
     WindSpeedUnit unit,
   ) {
-    // Center on Monterey Harbor
-    const center = LatLng(36.600, -121.890);
+    final mapCfg = ref.watch(clubMapConfigProvider);
+    final center =
+        ClubMapConfig.centroid(
+          stations.map((w) => (lat: w.station.lat, lon: w.station.lon)),
+        ) ??
+        mapCfg.center;
     final unitLabel = unit == WindSpeedUnit.kts ? 'kts' : 'mph';
 
     return FlutterMap(
-      options: const MapOptions(
+      options: MapOptions(
         initialCenter: center,
         initialZoom: 12.0,
         minZoom: 10,
@@ -467,13 +472,13 @@ class _WeatherLogPageState extends ConsumerState<WeatherLogPage> {
         ),
         const SizedBox(height: 4),
         Text(
-          'Live data from MPYC AmbientWeather, NOAA NWS, CO-OPS, and Weather Underground stations within ~10 miles of Monterey Harbor',
+          'Live data from Club AmbientWeather, NOAA NWS, CO-OPS, and Weather Underground stations',
           style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
         ),
         const SizedBox(height: 20),
 
         // MPYC AmbientWeather station
-        if (ambient.isNotEmpty) ...[          _groupHeader(context, 'MPYC Weather Station', Icons.location_on, Colors.green.shade700,
+        if (ambient.isNotEmpty) ...[          _groupHeader(context, 'Club Weather Station', Icons.location_on, Colors.green.shade700,
               'Club\'s own AmbientWeather station'),
           const SizedBox(height: 8),
           _stationGrid(context, ambient, unit),
@@ -741,7 +746,7 @@ class _WeatherLogPageState extends ConsumerState<WeatherLogPage> {
   static String _typeLabel(String? type) {
     switch (type) {
       case 'ambient':
-        return 'MPYC';
+        return 'CLUB';
       case 'nws':
         return 'NWS';
       case 'coops':
@@ -827,7 +832,7 @@ class _WeatherLogPageState extends ConsumerState<WeatherLogPage> {
         ),
         const SizedBox(height: 12),
 
-        if (ambient.isNotEmpty) ...[          _groupHeader(context, 'MPYC Weather Station', Icons.location_on, Colors.green.shade700, ''),
+        if (ambient.isNotEmpty) ...[          _groupHeader(context, 'Club Weather Station', Icons.location_on, Colors.green.shade700, ''),
           const SizedBox(height: 4),
           ...ambient.map((w) => _compactStationTile(context, w, unit)),
           const SizedBox(height: 12),

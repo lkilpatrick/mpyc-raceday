@@ -14,7 +14,7 @@ class NoaaWeatherService {
   static const _lat = 36.6002;
   static const _lon = -121.8947;
   static const _baseUrl = 'https://api.weather.gov';
-  static const _userAgent = 'MPYCRaceDay/1.0 (contact@mpyc.org)';
+  static const _userAgent = 'RaceDay/1.0';
 
   Map<String, String> get _headers => {
         'User-Agent': _userAgent,

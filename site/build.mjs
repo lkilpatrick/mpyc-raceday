@@ -196,15 +196,15 @@ export function build() {
   if (existsSync(join(src, 'site.js'))) cpSync(join(src, 'site.js'), join(out, 'site.js'));
 
   const pages = {
-    'index.html': ['home', 'MPYC Race Day', 'Run club racing from one app: courses, starts, check-in, finishes, live tracking and results.'],
-    'features.html': ['features', 'Features', 'Everything MPYC Race Day does for the race committee, racers, members ashore and club officers.'],
-    'app.html': ['app', 'See the app', 'The MPYC Race Day desktop views, the live demo and the splash screen.'],
-    'privacy.html': ['privacy', 'Privacy Policy', 'Privacy policy and account deletion instructions for MPYC Race Day.'],
-    'support.html': ['support', 'Support', 'Help, user guides and contact information for MPYC Race Day.'],
+    'index.html': ['home', 'RaceDay', 'Run club racing from one app: courses, starts, check-in, finishes, live tracking and results.'],
+    'features.html': ['features', 'Features', 'Everything RaceDay does for the race committee, racers, members ashore and club officers.'],
+    'app.html': ['app', 'See the app', 'The RaceDay desktop views, the live demo and the splash screen.'],
+    'privacy.html': ['privacy', 'Privacy Policy', 'Privacy policy and account deletion instructions for RaceDay.'],
+    'support.html': ['support', 'Support', 'Help, user guides and contact information for RaceDay.'],
   };
   for (const [file, [active, title, description]] of Object.entries(pages)) {
     const body = readFileSync(join(src, 'pages', file), 'utf8');
-    write(join(out, file), page({ title: title === 'MPYC Race Day' ? title : `${title} | MPYC Race Day`, description, body, active }));
+    write(join(out, file), page({ title: title === 'RaceDay' ? title : `${title} | RaceDay`, description, body, active }));
   }
 
   const guideFiles = new Set(readdirSync(guidesDir).filter((name) => name.endsWith('.md')));
@@ -230,7 +230,7 @@ export function build() {
     const body = `<div class="container guide-layout">${side}<article class="prose">${html}</article></div>`;
     write(
       join(out, 'guides', `${slug}.html`),
-      page({ title: `${title} | MPYC Race Day`, description: `${title} for MPYC Race Day.`, body, active: 'guides', depth: 1 }),
+      page({ title: `${title} | RaceDay`, description: `${title} for RaceDay.`, body, active: 'guides', depth: 1 }),
     );
   }
 

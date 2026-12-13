@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mpyc_raceday/core/club_branding_provider.dart';
 import 'package:mpyc_raceday/core/theme.dart';
 import 'package:mpyc_raceday/features/auth/data/auth_providers.dart';
 
@@ -142,10 +143,10 @@ class _WebLoginPageState extends ConsumerState<WebLoginPage> {
                           color: AppColors.primary,
                           borderRadius: BorderRadius.circular(16),
                         ),
-                        child: const Center(
+                        child: Center(
                           child: Text(
-                            'MPYC',
-                            style: TextStyle(
+                            ref.watch(clubBrandingProvider).shortName,
+                            style: const TextStyle(
                               color: Colors.white,
                               fontSize: 20,
                               fontWeight: FontWeight.bold,
@@ -156,7 +157,7 @@ class _WebLoginPageState extends ConsumerState<WebLoginPage> {
                       ),
                       const SizedBox(height: 24),
                       Text(
-                        'MPYC Admin',
+                        ref.watch(clubBrandingProvider).adminTitle,
                         style: Theme.of(context)
                             .textTheme
                             .headlineSmall

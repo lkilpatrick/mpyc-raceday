@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mpyc_raceday/core/club_branding_provider.dart';
 import 'package:mpyc_raceday/core/theme.dart';
 
 import '../../../weather/data/models/live_weather.dart';
@@ -29,9 +30,14 @@ class _CourseSheetPageState extends ConsumerState<CourseSheetPage> {
 
   @override
   Widget build(BuildContext context) {
+    final brand = ref.watch(clubBrandingProvider);
     final weatherAsync = ref.watch(liveWeatherProvider);
     final coursesGrouped = ref.watch(coursesGroupedByWindProvider);
     final allCourses = ref.watch(allCoursesProvider);
+    // Preload marks and mark distances so the course detail map and diagram
+    // render immediately on the first click.
+    ref.watch(marksProvider);
+    ref.watch(markDistancesProvider);
 
     final liveWeather = weatherAsync.value;
     final liveWindDir = liveWeather?.dirDeg.toDouble() ?? 0;
@@ -53,12 +59,12 @@ class _CourseSheetPageState extends ConsumerState<CourseSheetPage> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('MPYC Courses',
+                  Text('${brand.shortName} Courses',
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
                             fontWeight: FontWeight.w900,
                             letterSpacing: 1.5,
                           )),
-                  Text('Monterey Peninsula Yacht Club',
+                  Text(brand.clubName,
                       style: TextStyle(
                           fontSize: 12, color: Colors.grey.shade500)),
                 ],
@@ -604,16 +610,10 @@ class _CompactCourseRow extends ConsumerWidget {
   }
 
   void _showCourseDetail(BuildContext context, WidgetRef ref) {
-    final marks = ref.read(marksProvider).value ?? const <Mark>[];
-    final distances =
-        ref.read(markDistancesProvider).value ?? const <MarkDistance>[];
-
     showDialog(
       context: context,
       builder: (dialogContext) => _CourseDetailDialog(
         course: course,
-        marks: marks,
-        distances: distances,
         windDir: windDir,
       ),
     );
@@ -627,14 +627,10 @@ class _CompactCourseRow extends ConsumerWidget {
 class _CourseDetailDialog extends ConsumerWidget {
   const _CourseDetailDialog({
     required this.course,
-    required this.marks,
-    required this.distances,
     required this.windDir,
   });
 
   final CourseConfig course;
-  final List<Mark> marks;
-  final List<MarkDistance> distances;
   final double windDir;
 
   Future<void> _editCourse(BuildContext context, WidgetRef ref) async {
@@ -674,6 +670,9 @@ class _CourseDetailDialog extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final marks = ref.watch(marksProvider).value ?? const <Mark>[];
+    final distances =
+        ref.watch(markDistancesProvider).value ?? const <MarkDistance>[];
     final groupColor = _parseHex(course.windGroup?.color);
     final theme = Theme.of(context);
     final screenWidth = MediaQuery.of(context).size.width;
@@ -857,17 +856,17 @@ class _CourseDetailDialog extends ConsumerWidget {
                           return Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Expanded(child: _mapSection(theme)),
+                              Expanded(child: _mapSection(theme, marks)),
                               const SizedBox(width: 16),
-                              Expanded(child: _diagramSection(theme)),
+                              Expanded(child: _diagramSection(theme, distances)),
                             ],
                           );
                         }
                         return Column(
                           children: [
-                            _mapSection(theme),
+                            _mapSection(theme, marks),
                             const SizedBox(height: 16),
-                            _diagramSection(theme),
+                            _diagramSection(theme, distances),
                           ],
                         );
                       },
@@ -893,7 +892,7 @@ class _CourseDetailDialog extends ConsumerWidget {
     );
   }
 
-  Widget _mapSection(ThemeData theme) {
+  Widget _mapSection(ThemeData theme, List<Mark> marks) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -910,7 +909,7 @@ class _CourseDetailDialog extends ConsumerWidget {
     );
   }
 
-  Widget _diagramSection(ThemeData theme) {
+  Widget _diagramSection(ThemeData theme, List<MarkDistance> distances) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
