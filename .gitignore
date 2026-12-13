@@ -105,22 +105,13 @@ service-account-key.json
 
 
 
-# Firebase
-
-firebase-debug.log
-
-firebase-debug.*.log
-
-.firebase/
-
-functions/node_modules/
-
-
-# Firestore rules / functions tests
-firestore-tests/node_modules/
+# Cloudflare Worker & Supabase
+cloudflare/node_modules/
+cloudflare/dist/
+cloudflare/.wrangler/
+/supabase/.temp/
 
 # Android release signing (never commit)
 android/key.properties
 *.jks
 *.keystore
-/supabase/.temp/

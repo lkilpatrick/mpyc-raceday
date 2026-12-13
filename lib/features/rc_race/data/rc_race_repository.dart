@@ -1,8 +1,8 @@
 
 import 'models/race_session.dart';
 
-/// RC race session operations. Implemented on Firestore (below) and on the
-/// backend-neutral domain repositories (`DomainRcRaceRepository`, Supabase).
+/// RC race session operations backed by Supabase domain repositories
+/// (`DomainRcRaceRepository`).
 abstract class RcRaceRepository {
   Stream<RaceSession?> watchTodaysSession();
   Stream<RaceSession?> watchSession(String eventId);
@@ -55,5 +55,3 @@ abstract class RcRaceRepository {
 String individualRecallMessage(String sailNumber) =>
     'INDIVIDUAL RECALL: $sailNumber — You were over the line at the start. '
     'Return and restart.';
-
-/// Firestore implementation on the `race_events` collection.
