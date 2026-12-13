@@ -5,9 +5,11 @@ contains only `firebase_core` + `firebase_messaging`; nothing else from
 Firebase. Each club's Cloudflare Worker sends; Supabase holds tokens and the
 outbox. Design: [PUSH_NOTIFICATIONS_PLAN](PUSH_NOTIFICATIONS_PLAN.md).
 
-Until every step below is done for a club, push is simply off: the app skips
-Firebase when its dart-defines are missing, the Worker cron returns
-`configured: false`, and outbox rows wait as `pending`.
+MPYC builds default to the existing `mpyc-raceday` Firebase project (Android
+and iOS apps for `org.sailsc.raceday`, APNs already configured), so they need
+no Firebase dart-defines. Other clubs pass their own (step 4). Until the Worker
+secrets are set, the cron returns `configured: false` and outbox rows wait as
+`pending`.
 
 ## Pieces in the repo
 

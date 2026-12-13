@@ -6,18 +6,18 @@
 - Owner chose FCM for iOS + Android ([plan](PUSH_NOTIFICATIONS_PLAN.md), [setup runbook](PUSH_SETUP.md)).
 - Supabase migration `20261213040000_push_notifications.sql` (NOT applied to live): `push_tokens` app_version/last_seen_at, `register_push_token` RPC, `notification_preferences`, `push_outbox`, audience helpers, triggers on fleet_broadcasts / fleet_notifications / race_events.course_id / boat_crew_assignments / event_crew_slots / incidents / maintenance_requests.assigned_to / weather_alerts, `enqueue_race_reminders`, service-role-only `claim_push_batch` / `complete_push`, board `push_outbox_summary`, pg_net ping to the Worker via Vault secrets.
 - Worker `cloudflare/src/push.js`: WebCrypto RS256 service-account JWT, FCM HTTP v1 fan-out, dead-token pruning, `POST /api/push/dispatch` (bearer secret), `scheduled` handler; cron `* * * * *` in wrangler.jsonc and club builds. No-op until secrets are set.
-- Flutter: `firebase_core` 5.1 + `firebase_messaging` 17.0 (push only); `lib/core/push/` (config from dart-defines, safe route parsing, PushService), `PushListener` in `main_mobile.dart` (register on sign-in, deleteToken on sign-out, tap → go_router, foreground snack bar). Push is off when FIREBASE_* defines are absent.
+- Flutter: `firebase_core` 5.1 + `firebase_messaging` 17.0 (push only); `lib/core/push/` (config from dart-defines, safe route parsing, PushService), `PushListener` in `main_mobile.dart` (register on sign-in, deleteToken on sign-out, tap → go_router, foreground snack bar). MPYC builds default to the existing `mpyc-raceday` Firebase project (owner confirmed it is set up for notifications, 2026-12-12 19:22 PST); other clubs pass FIREBASE_* defines.
 - Native: Android POST_NOTIFICATIONS + default channel; iOS `Runner.entitlements` (aps-environment development, CODE_SIGN_ENTITLEMENTS in all 3 configs), UIBackgroundModes remote-notification.
 
 ### Checks (cloud container · Flutter 3.38.5 · Node 22)
-- `flutter analyze`: no issues. `flutter test`: 377 passed (5 new). Packages: domain 32, ui 5, backend_supabase 8.
+- `flutter analyze`: no issues. `flutter test`: 378 passed (6 new). Packages: domain 32, ui 5, backend_supabase 8.
 - Worker `npm test`: 24 passed (6 new). Edge tests: 5 passed.
 - `flutter build web --release -t lib/main_web.dart`: passed.
 - SQL in PGlite with Supabase stubs (auth, vault, pg_net, storage): push_test 21/21, rls_test 31/31, viewer_mode_test 10/10.
 - Mac at 3b66432: Android debug APK passed; `pod install` passed (needs LANG=en_US.UTF-8 with CocoaPods 1.17); xcodebuild for a booted iPhone 18 Pro passed (generic `flutter build ios --simulator` hits the known Xcode 27 arch issue); app opens to sign-in on the API 36 emulator with push off. Since then FirebaseInitProvider is removed from the manifest (Dart init only) to drop the "no default options" warning; re-check the APK.
 
 ### Next steps
-1. Owner: Firebase project + apps, APNs .p8 key, FCM service account (PUSH_SETUP.md "One-time").
+1. Owner: FCM service account key in project `mpyc-raceday` (role Firebase Cloud Messaging API Admin) for the Worker secret; confirm APNs key is uploaded.
 2. Verify Android debug build and iOS simulator build on Mac/Razer; then end-to-end on the Play-image emulator and iOS Simulator.
 3. Apply the migration to live Supabase and set Worker secrets only with owner approval.
 4. Follow-ups: FID migration (getToken deprecated in firebase_messaging 17), preferences screen, overdue water check-in alert rule.

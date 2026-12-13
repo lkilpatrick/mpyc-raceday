@@ -42,9 +42,25 @@ void main() {
   });
 
   group('PushConfig.optionsFor', () {
+    test('MPYC builds default to the mpyc-raceday Firebase project', () {
+      final android = PushConfig.optionsFor(
+        TargetPlatform.android,
+        isWeb: false,
+      )!;
+      expect(android.projectId, 'mpyc-raceday');
+      expect(android.appId, '1:856196031997:android:34c6622025196fd2dee594');
+      final ios = PushConfig.optionsFor(TargetPlatform.iOS, isWeb: false)!;
+      expect(ios.iosBundleId, 'org.sailsc.raceday');
+    });
+
     test('is off without settings, on web and on desktop', () {
       expect(
-        PushConfig.optionsFor(TargetPlatform.android, isWeb: false),
+        PushConfig.optionsFor(
+          TargetPlatform.android,
+          isWeb: false,
+          projectId: '',
+          senderId: '',
+        ),
         isNull,
       );
       expect(
@@ -96,6 +112,7 @@ void main() {
           isWeb: false,
           projectId: 'raceday-push',
           senderId: '123',
+          iosAppId: '',
         ),
         isNull,
       );
@@ -107,7 +124,7 @@ void main() {
     () async {
       var saves = 0;
       final push = PushService(
-        platform: TargetPlatform.android,
+        platform: TargetPlatform.linux,
         saveToken:
             ({required token, required platform, required clubId}) async =>
                 saves++,

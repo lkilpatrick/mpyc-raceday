@@ -3,17 +3,37 @@ import 'package:flutter/foundation.dart';
 
 /// Firebase Cloud Messaging settings, supplied per club with `--dart-define`
 /// (see docs/PUSH_SETUP.md). These are client identifiers, not secrets.
-/// When they are missing for the current platform, push stays off and the
-/// app runs exactly as before.
+/// When they are missing for the current platform, push stays off.
 abstract final class PushConfig {
-  static const projectId = String.fromEnvironment('FIREBASE_PROJECT_ID');
-  static const senderId = String.fromEnvironment('FIREBASE_SENDER_ID');
-  static const androidAppId = String.fromEnvironment('FIREBASE_ANDROID_APP_ID');
+  // MPYC builds default to the existing `mpyc-raceday` Firebase project
+  // (the same client values were in the old google-services.json and
+  // GoogleService-Info.plist). Other clubs must pass their own.
+  static const _mpyc =
+      String.fromEnvironment('CLUB_SLUG', defaultValue: 'mpyc') == 'mpyc';
+  static const projectId = String.fromEnvironment(
+    'FIREBASE_PROJECT_ID',
+    defaultValue: _mpyc ? 'mpyc-raceday' : '',
+  );
+  static const senderId = String.fromEnvironment(
+    'FIREBASE_SENDER_ID',
+    defaultValue: _mpyc ? '856196031997' : '',
+  );
+  static const androidAppId = String.fromEnvironment(
+    'FIREBASE_ANDROID_APP_ID',
+    defaultValue: _mpyc ? '1:856196031997:android:34c6622025196fd2dee594' : '',
+  );
   static const androidApiKey = String.fromEnvironment(
     'FIREBASE_ANDROID_API_KEY',
+    defaultValue: _mpyc ? 'AIzaSyBoUsNPkETrElHPra20C4rkvvuBfCFKDww' : '',
   );
-  static const iosAppId = String.fromEnvironment('FIREBASE_IOS_APP_ID');
-  static const iosApiKey = String.fromEnvironment('FIREBASE_IOS_API_KEY');
+  static const iosAppId = String.fromEnvironment(
+    'FIREBASE_IOS_APP_ID',
+    defaultValue: _mpyc ? '1:856196031997:ios:9c0eea4886beaac9dee594' : '',
+  );
+  static const iosApiKey = String.fromEnvironment(
+    'FIREBASE_IOS_API_KEY',
+    defaultValue: _mpyc ? 'AIzaSyDaeV3UQDDyu4b3EvYcaP4QqLc47ClPHJo' : '',
+  );
   static const iosBundleId = String.fromEnvironment(
     'FIREBASE_IOS_BUNDLE_ID',
     defaultValue: 'org.sailsc.raceday',
