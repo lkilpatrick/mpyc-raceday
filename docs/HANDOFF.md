@@ -64,8 +64,12 @@ with this section, this section wins.
   score push that the code does not send yet; the user guides mark those Coming soon.
   Also adds the docs site in `site/` (home, full feature list, screenshots, splash,
   guides), served at `/docs/` on mpyc-raceday.app: `cloudflare/stage-assets.js` now
-  builds `site/` and copies it into `.wrangler/site/docs/`. Ships with the next
-  production deploy; check with `node --test site/test/*.test.mjs`. Draft PR #31.
+  builds `site/` and copies it into `.wrangler/site/docs/`. Check with
+  `node --test site/test/*.test.mjs`. PR #31 merged to main (`36d7437`) and is live
+  at https://mpyc-raceday.app/docs/.
+- `claude/signin-docs-button`: web sign-in page gets a "Learn more" heading and a
+  Docs button (MPYC builds only) under Forgot password, opening `/docs/`. Waiting
+  for Luke's yes to merge.
 - [PR #29](https://github.com/lkilpatrick/mpyc-raceday/pull/29) `claude/ios-device-signing`:
   docs only (IOS_DEVICE_TESTING.md), ready to merge.
 
