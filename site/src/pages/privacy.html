@@ -1,0 +1,44 @@
+<section class="hero">
+  <div class="container">
+    <p class="eyebrow">Privacy</p>
+    <h1>MPYC Race Day Privacy Policy</h1>
+    <p class="lede">How Monterey Peninsula Yacht Club collects, uses, protects and deletes your data in the MPYC Race Day mobile apps and web dashboard.</p>
+    <p class="muted">Effective December 13, 2026</p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container prose">
+    <h2 id="who-we-are">Who operates MPYC Race Day</h2>
+    <p>MPYC Race Day is operated for the Monterey Peninsula Yacht Club (MPYC), Monterey, California, to coordinate club sailboat racing, on-water safety, race committee timing and public delayed race viewing.</p>
+
+    <h2 id="what-we-collect">Data we collect and why</h2>
+    <ul>
+      <li><strong>Account and membership information:</strong> your email address, display name, club roles, boat details and optional emergency contact so club administrators can approve access and coordinate race day duties.</li>
+      <li><strong>Location and background GPS:</strong> when you check in as a skipper or record a race track, the app collects GPS coordinates, speed and heading. Background location runs only while a race is active so tracking continues if your phone is locked, and stops automatically when you finish, withdraw or the race committee abandons the race. Live race maps are limited to approved club members; any public broadcast or published replay is anonymized and delayed by at least five minutes.</li>
+      <li><strong>Microphone (optional):</strong> Race Committee mode can listen for the starting horn to start or sync the countdown. Audio levels are measured on your device only; no audio is recorded, stored or uploaded. Manual start always works without microphone permission.</li>
+      <li><strong>Camera and photo library (optional):</strong> used only when you choose to attach a photo to an incident report, pre-race checklist or maintenance request.</li>
+      <li><strong>Push notification tokens:</strong> device tokens issued by Apple Push Notification service (APNs) or Firebase Cloud Messaging (FCM) are stored so we can deliver course postings, fleet broadcasts, duty notices and weather alerts. You can turn push notifications off at any time in <strong>More &gt; Profile</strong>.</li>
+    </ul>
+
+    <h2 id="how-we-share">Sharing, tracking and infrastructure</h2>
+    <p>MPYC Race Day does not sell your data, show third-party advertisements or track you across other apps or websites.</p>
+    <p>Data is stored and processed using Supabase (authentication, Postgres database with row-level security and file storage), Cloudflare Workers (web hosting, weather feed and push dispatch) and Firebase Cloud Messaging / Apple Push Notification service (notification delivery).</p>
+
+    <h2 id="delete-account">Account and data deletion</h2>
+    <p>You can permanently delete your MPYC Race Day account at any time directly inside the iOS or Android app:</p>
+    <ol>
+      <li>Sign in to MPYC Race Day.</li>
+      <li>Open <strong>More &gt; Profile</strong> (or use the <strong>Delete account</strong> button on the pending-approval screen if your membership has not been approved yet).</li>
+      <li>Tap <strong>Delete Account</strong>, type <code>DELETE</code> and confirm.</li>
+    </ol>
+    <p><strong>What is deleted immediately:</strong> your login credentials, user profile, club role assignments, water check-in records and push notification tokens are permanently removed.</p>
+    <p><strong>Deletion cannot be undone.</strong> Nobody, including the club, can restore a deleted account. To use the app again, a club admin has to set up your account again and reassign your roles.</p>
+    <p><strong>What the club keeps:</strong> the club's own membership roster entry (from club records) stays with the club but is no longer linked to a login.</p>
+    <p><strong>What is retained anonymized:</strong> historical club race records (finishes, course logs, maintenance and incident logs needed for club governance) remain intact with your personal user ID removed.</p>
+    <p>If you no longer have the app installed and want your account deleted, contact the MPYC Race Committee or club office through <a href="https://www.mpyc.org" rel="noopener">mpyc.org</a> from your registered email address and we will remove your account promptly.</p>
+
+    <h2 id="contact">Contact</h2>
+    <p>Questions about privacy or your club data? See our <a href="{{root}}support.html">Support page</a> or contact the Monterey Peninsula Yacht Club at <a href="https://www.mpyc.org" rel="noopener">mpyc.org</a>.</p>
+  </div>
+</section>

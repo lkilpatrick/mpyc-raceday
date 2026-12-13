@@ -4,6 +4,7 @@ import { entryResponse } from "./entry.js";
 
 import { fetchAllStations, pickPrimary } from "./weather.js";
 import { handleDispatch, scheduledPush } from "./push.js";
+import { handleDeleteAccount } from "./account.js";
 
 const WEATHER_CACHE_SECONDS = 60;
 
@@ -74,7 +75,7 @@ export default {
       return new Response(null, {
         headers: {
           "access-control-allow-origin": "*",
-          "access-control-allow-methods": "GET, OPTIONS",
+          "access-control-allow-methods": "GET, POST, OPTIONS",
           "access-control-allow-headers": "content-type, authorization",
         },
       });
@@ -122,6 +123,8 @@ export default {
         }
         return json(null, {status: 503, headers});
       }
+      case "/api/account/delete":
+        return handleDeleteAccount(request, env);
       case "/api/health":
         return json({
           ok: true,

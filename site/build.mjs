@@ -199,6 +199,8 @@ export function build() {
     'index.html': ['home', 'RaceDay', 'Run club racing from one app: courses, starts, check-in, finishes, live tracking and results.'],
     'features.html': ['features', 'Features', 'Everything RaceDay does for the race committee, racers, members ashore and club officers.'],
     'app.html': ['app', 'See the app', 'The RaceDay desktop views, the live demo and the splash screen.'],
+    'privacy.html': ['privacy', 'Privacy Policy', 'Privacy policy and account deletion instructions for RaceDay.'],
+    'support.html': ['support', 'Support', 'Help, user guides and contact information for RaceDay.'],
   };
   for (const [file, [active, title, description]] of Object.entries(pages)) {
     const body = readFileSync(join(src, 'pages', file), 'utf8');

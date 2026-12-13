@@ -1,3 +1,4 @@
+import 'package:http/http.dart' as http;
 import 'package:mpyc_raceday/core/app_config.dart';
 import 'package:mpyc_raceday/features/auth/data/models/member.dart';
 import 'package:mpyc_raceday/features/auth/domain/auth_repository.dart';
@@ -127,6 +128,44 @@ class ClubAuthRepository implements AuthRepository {
 
   @override
   Future<void> signOut() => auth.signOut();
+
+  @override
+  Future<void> deleteAccount() async {
+    var session = db.auth.currentSession;
+    if (session == null) {
+      throw StateError('Sign in again to delete your account.');
+    }
+    if (session.isExpired) {
+      final refreshed = await db.auth.refreshSession();
+      session = refreshed.session;
+    }
+    final token = session?.accessToken;
+    if (token == null || token.isEmpty) {
+      throw StateError('Sign in again to delete your account.');
+    }
+
+    final uri = Uri.parse(AppConfig.authOrigin).resolve('/api/account/delete');
+    final response = await http
+        .post(
+          uri,
+          headers: {
+            'Authorization': 'Bearer $token',
+            'Content-Type': 'application/json',
+          },
+        )
+        .timeout(const Duration(seconds: 20));
+    if (response.statusCode != 200) {
+      throw StateError(
+        'Nothing was deleted (error ${response.statusCode}). '
+        'Try again or contact your club.',
+      );
+    }
+    try {
+      await auth.signOut();
+    } catch (_) {
+      // The account is already deleted server-side; clear local session best-effort.
+    }
+  }
 
   Future<void> _save(d.MemberProfileUpdate update) async {
     final rows = await db.rpc('my_memberships') as List;

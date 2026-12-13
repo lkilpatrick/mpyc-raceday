@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mpyc_raceday/core/app_config.dart';
+import 'package:mpyc_raceday/core/club_settings_store.dart';
 import 'package:mpyc_raceday/core/theme.dart';
 import 'package:mpyc_raceday/features/app_mode/application/mode_access.dart';
 import 'package:mpyc_raceday/features/app_mode/data/app_mode.dart';
 import 'package:mpyc_raceday/features/auth/data/auth_providers.dart';
 import 'package:mpyc_raceday/features/auth/data/models/member.dart';
+import 'package:mpyc_raceday/features/auth/presentation/delete_account_dialog.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
@@ -16,13 +20,64 @@ class ProfileScreen extends ConsumerStatefulWidget {
 
 class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   bool _notificationsEnabled = true;
+  bool _deletingAccount = false;
+  Uri? _clubspotPortalUri;
 
-  Future<void> _openMemberPortal() async {
-    // This would call the createMemberPortalSession Cloud Function
-    // For now, show a placeholder
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Opening member portal...')),
-    );
+  @override
+  void initState() {
+    super.initState();
+    _loadClubspotPortal();
+  }
+
+  Future<void> _loadClubspotPortal() async {
+    try {
+      final config = await ClubSettingsStore().get('clubspot');
+      final enabled = config['enabled'] == true;
+      final rawUrl = (config['portalUrl'] as String? ?? '').trim();
+      final uri = Uri.tryParse(rawUrl);
+      if (enabled && uri != null && uri.scheme == 'https' && mounted) {
+        setState(() => _clubspotPortalUri = uri);
+      }
+    } catch (_) {
+      // Keep the Member Portal hidden when Clubspot is not configured.
+    }
+  }
+
+  Future<void> _openExternal(Uri uri, String fallbackMessage) async {
+    if (!await launchUrl(uri, mode: LaunchMode.externalApplication) &&
+        mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(fallbackMessage)),
+      );
+    }
+  }
+
+  Future<void> _handleDeleteAccount() async {
+    final confirmed = await confirmAccountDeletion(context);
+    if (!confirmed || !mounted) return;
+    setState(() => _deletingAccount = true);
+    try {
+      await ref.read(authRepositoryProvider).deleteAccount();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Your account has been deleted.')),
+        );
+        context.go('/login');
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Could not delete account. '
+              '${e is StateError ? e.message : 'Please try again.'}',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _deletingAccount = false);
+    }
   }
 
   Future<void> _handleSignOut() async {
@@ -226,18 +281,26 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             _AppModeCard(),
             const SizedBox(height: 12),
 
-            // Member Portal
-            Card(
-              child: ListTile(
-                leading:
-                    Icon(Icons.open_in_browser, color: AppColors.primary),
-                title: const Text('Open Member Portal'),
-                subtitle: const Text('View your Clubspot member profile'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: _openMemberPortal,
+            // Member Portal (hidden until Clubspot integration is enabled)
+            if (_clubspotPortalUri != null &&
+                member.clubspotId.trim().isNotEmpty) ...[
+              Card(
+                child: ListTile(
+                  leading: Icon(
+                    Icons.open_in_browser,
+                    color: AppColors.primary,
+                  ),
+                  title: const Text('Open Member Portal'),
+                  subtitle: const Text('View your Clubspot member profile'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => _openExternal(
+                    _clubspotPortalUri!,
+                    'Could not open Member Portal.',
+                  ),
+                ),
               ),
-            ),
-            const SizedBox(height: 12),
+              const SizedBox(height: 12),
+            ],
 
             // Notification preferences
             Card(
@@ -268,19 +331,76 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 onTap: () => _editEmergencyContact(member),
               ),
             ),
+            // Privacy & Support
+            Card(
+              child: Column(
+                children: [
+                  ListTile(
+                    leading: Icon(
+                      Icons.privacy_tip_outlined,
+                      color: AppColors.primary,
+                    ),
+                    title: const Text('Privacy Policy'),
+                    subtitle: const Text('Data usage and deletion'),
+                    trailing: const Icon(Icons.open_in_new, size: 18),
+                    onTap: () => _openExternal(
+                      Uri.parse('${AppConfig.siteUrl}/docs/privacy.html'),
+                      'Could not open Privacy Policy.',
+                    ),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: Icon(
+                      Icons.support_agent_outlined,
+                      color: AppColors.primary,
+                    ),
+                    title: const Text('Help & Support'),
+                    subtitle: const Text('Guides and club contact'),
+                    trailing: const Icon(Icons.open_in_new, size: 18),
+                    onTap: () => _openExternal(
+                      Uri.parse('${AppConfig.siteUrl}/docs/support.html'),
+                      'Could not open Support page.',
+                    ),
+                  ),
+                ],
+              ),
+            ),
             const SizedBox(height: 24),
 
             // Sign out
             SizedBox(
               width: double.infinity,
               child: OutlinedButton.icon(
-                onPressed: _handleSignOut,
+                onPressed: _deletingAccount ? null : _handleSignOut,
                 icon: const Icon(Icons.logout),
                 label: const Text('Sign Out'),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppColors.secondary,
                   side: BorderSide(color: AppColors.secondary),
                   padding: const EdgeInsets.symmetric(vertical: 14),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            // Permanent account deletion (App Store & Google Play compliance)
+            SizedBox(
+              width: double.infinity,
+              child: TextButton.icon(
+                onPressed: _deletingAccount ? null : _handleDeleteAccount,
+                icon: _deletingAccount
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.delete_forever_outlined),
+                label: Text(
+                  _deletingAccount ? 'Deleting Account...' : 'Delete Account',
+                ),
+                style: TextButton.styleFrom(
+                  foregroundColor: Colors.red.shade700,
+                  padding: const EdgeInsets.symmetric(vertical: 12),
                 ),
               ),
             ),

@@ -83,12 +83,42 @@ with this section, this section wins.
   `~/Developer/personal/mpyc-raceday-builds/`.
 - Mac Android emulator: AVD `RaceDay_Pixel_API36` (Play image, FCM works).
 
-### Work in progress (not yet on `main`)
-- None. All feature branches and PRs through `fix/ios-map-drawn-markers` (custom drawn boats and course marks on iOS/Android maps) are merged into `main`.
+### Store submission readiness (PR from `claude/store-submission-readiness`, 2026-12-13)
+- Merges Antigravity's `feat/store-submission-readiness` with `main`: self-service
+  account deletion (`POST /api/account/delete` in the Worker, Delete Account in
+  Profile and on the pending-approval gate), `/docs/privacy.html` (`#delete-account`)
+  and `/docs/support.html`, iOS `PrivacyInfo.xcprivacy` +
+  `ITSAppUsesNonExemptEncryption=false`, Android `allowBackup=false`, Member Portal
+  hidden until Clubspot is enabled with a portal URL.
+- Delete Account uses one shared dialog (`lib/features/auth/presentation/delete_account_dialog.dart`):
+  red warning that deletion is permanent and that a club admin must recreate the
+  account and roles, and the button stays disabled until the user types DELETE.
+- Endpoint review: token verified server side via `/auth/v1/user`, only that user
+  id is deleted (body ignored), service role key stays in the Worker secret.
+- Bug found and fixed: deleting a login linked to a `members` roster row failed,
+  because the FK's `on delete set null` ran through `members_guard_self_update`
+  with no JWT. Migration `20261213203000_account_deletion_unlink.sql` lets that
+  unlink through only when the login no longer exists; test
+  `supabase/tests/account_deletion_test.sql`. **Until this migration is applied to
+  live Supabase, deletion fails safely (nothing deleted, error shown) for linked members.**
 
 ### Open items (owner = who must act)
-1. **Release signing and stores** (Luke): iOS distribution signing and TestFlight;
-   Android release signing and Play. App ID `org.sailsc.raceday`, Apple team `S3KNRH23V4`.
+1. **Store upload** (Luke unless noted). App ID `org.sailsc.raceday`, Apple team `S3KNRH23V4`.
+   - Apply migration `20261213203000_account_deletion_unlink` to live (needs Luke's OK; agent runs it).
+   - iOS: Apple Distribution certificate + App Store provisioning profile, App Store
+     Connect app record, archive and upload, TestFlight internal testers, then review.
+   - Android: create an upload keystore (keep it out of git), `key.properties` +
+     release `signingConfig` in `android/app/build.gradle(.kts)` (agent can wire it),
+     Play Console app, Play App Signing, internal testing track with an AAB.
+   - Listings: name, description, keywords, category, support URL
+     `https://mpyc-raceday.app/docs/support.html`, privacy URL
+     `https://mpyc-raceday.app/docs/privacy.html`, App Privacy answers and Play Data
+     safety form (match `PrivacyInfo.xcprivacy`), account deletion URL
+     `https://mpyc-raceday.app/docs/privacy.html#delete-account`, content rating.
+   - Screenshots: iPhone 6.9" and 6.5" (plus iPad if iPad stays enabled), Play phone
+     screenshots and a 1024x500 feature graphic (agent can capture from simulators).
+   - Review access: a demo login for Apple and Google reviewers (the app needs an
+     approved account), with notes on how to reach RC and racer screens.
 2. **Clubspot** (Luke): supply the live API key and club ID in System Settings, then
    run the first real roster preview ([CLUBSPOT](CLUBSPOT.md)).
 3. **Weather** (Luke): Worker lacks `AMBIENT_APP_KEY` / `AMBIENT_API_KEY`, so the MPYC
@@ -139,6 +169,15 @@ with this section, this section wins.
 ---
 
 ## History
+
+**Antigravity · Mac · `feat/store-submission-readiness` · 2026-12-13 · App Store & Google Play compliance (account deletion, privacy/support docs, iOS privacy manifest)**
+
+- Added `POST /api/account/delete` in `cloudflare/src/account.js` (+ 4 unit tests in `cloudflare/test/account.test.js`) verifying the caller's Supabase bearer token before calling Supabase Auth Admin delete with `SUPABASE_SERVICE_ROLE_KEY`.
+- Added `AuthRepository.deleteAccount()` + in-app **Delete Account** confirmation flow in `ProfileScreen` (requiring `DELETE`) and on the pending-approval gate in `ClubAccess`.
+- Hid **Open Member Portal** in `ProfileScreen` unless Clubspot is enabled with a real `https://` `portalUrl` in `club_settings`, and added **Privacy Policy** and **Help & Support** links on `ProfileScreen` and the sign-in screen.
+- Added `site/src/pages/privacy.html` (with `#delete-account` anchor) and `site/src/pages/support.html` to the Cloudflare docs site (`/docs/privacy.html` and `/docs/support.html`) and footer.
+- Added `ITSAppUsesNonExemptEncryption = false` to `ios/Runner/Info.plist`, created & registered `ios/Runner/PrivacyInfo.xcprivacy` in Xcode Resources, and set `android:allowBackup="false"` in `AndroidManifest.xml`.
+- Verified: `flutter analyze` clean, `flutter test` 481/481 (including `profile_store_compliance_test.dart`), Worker 31/31, Functions 5/5, docs site 5/5, `plutil -lint` + `xcodebuild -list` clean, release web build, Android debug APK.
 
 **Antigravity · Mac · `fix/ios-map-drawn-markers` · 2026-12-13 · Custom drawn boats and course marks on iOS Apple Maps & Android Google Maps**
 

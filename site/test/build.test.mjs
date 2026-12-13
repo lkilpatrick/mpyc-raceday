@@ -52,7 +52,7 @@ test('every local link in the built site resolves', () => {
 });
 
 test('no em dashes in the site copy', () => {
-  for (const file of ['index.html', 'features.html', 'app.html']) {
+  for (const file of ['index.html', 'features.html', 'app.html', 'privacy.html', 'support.html']) {
     assert.ok(!readFileSync(join(dist, file), 'utf8').includes('—'), file);
   }
 });

@@ -87,6 +87,9 @@ class _FakeAuthRepository extends AuthRepository {
   Future<void> signOut() => Future.error(UnimplementedError());
 
   @override
+  Future<void> deleteAccount() => Future.error(UnimplementedError());
+
+  @override
   Future<void> updateEmergencyContact(EmergencyContact contact) =>
       Future.error(UnimplementedError());
 

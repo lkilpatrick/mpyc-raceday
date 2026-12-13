@@ -33,6 +33,10 @@ abstract class AuthRepository {
   /// Sign out.
   Future<void> signOut();
 
+  /// Permanently delete the currently authenticated user's account and personal
+  /// profile data, then sign out.
+  Future<void> deleteAccount();
+
   /// Update emergency contact for the current member.
   Future<void> updateEmergencyContact(EmergencyContact contact);
 
