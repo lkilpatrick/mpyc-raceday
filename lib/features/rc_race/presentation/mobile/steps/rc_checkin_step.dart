@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mpyc_raceday/shared/utils/sail_badge.dart';
 
 import '../../../../boat_checkin/presentation/boat_checkin_providers.dart';
 import '../../../../boat_checkin/presentation/mobile/boat_checkin_screen.dart';
@@ -86,10 +87,7 @@ class RcCheckinStep extends ConsumerWidget {
                             leading: CircleAvatar(
                               backgroundColor: Colors.teal,
                               child: Text(
-                                c.sailNumber.length > 3
-                                    ? c.sailNumber.substring(
-                                        c.sailNumber.length - 3)
-                                    : c.sailNumber,
+                                sailBadge(c.sailNumber),
                                 style: const TextStyle(
                                     color: Colors.white,
                                     fontSize: 12,

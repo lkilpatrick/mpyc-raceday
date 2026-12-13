@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mpyc_raceday/shared/utils/sail_badge.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../../../boat_checkin/presentation/boat_checkin_providers.dart';
@@ -643,9 +644,7 @@ class _BoatPickerDialog extends StatelessWidget {
             return ListTile(
               leading: CircleAvatar(
                 child: Text(
-                  c.sailNumber.length > 3
-                      ? c.sailNumber.substring(c.sailNumber.length - 3)
-                      : c.sailNumber,
+                  sailBadge(c.sailNumber),
                   style: const TextStyle(fontSize: 11),
                 ),
               ),

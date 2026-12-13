@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mpyc_raceday/shared/utils/sail_badge.dart';
 import 'package:noise_meter/noise_meter.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:raceday_domain/raceday_domain.dart';
@@ -894,9 +895,7 @@ class _RecallBoatPickerDialogState extends State<_RecallBoatPickerDialog> {
                       backgroundColor:
                           isSelected ? Colors.orange : Colors.grey.shade300,
                       child: Text(
-                        c.sailNumber.length > 3
-                            ? c.sailNumber.substring(c.sailNumber.length - 3)
-                            : c.sailNumber,
+                        sailBadge(c.sailNumber),
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
