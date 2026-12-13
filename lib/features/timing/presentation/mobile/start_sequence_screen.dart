@@ -15,6 +15,7 @@ import '../../../courses/presentation/courses_providers.dart';
 import '../../../demo/demo_gps_service.dart';
 import '../../../rc_race/presentation/rc_race_providers.dart';
 import '../../application/start_sequence_controller.dart';
+import '../../domain/horn_detector.dart';
 
 class StartSequenceScreen extends ConsumerStatefulWidget {
   const StartSequenceScreen({super.key, required this.eventId});
@@ -33,9 +34,6 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
   StartSequenceController get _sequence =>
       ref.read(startSequenceControllerProvider(widget.eventId).notifier);
 
-  // Demo GPS streaming
-  DemoGpsService? _demoGps;
-
   // Horn listening state
   bool _listeningForHorn = false;
   bool _hornDetected = false;
@@ -46,14 +44,14 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
   Timer? _listenCountdown;
   StreamSubscription<NoiseReading>? _noiseSub;
   NoiseMeter? _noiseMeter;
-  static const _hornThresholdDb = 100.0;
+  static const _hornThresholdDb = HornDetector.defaultThresholdDb;
+  final _detector = HornDetector();
 
   @override
   void dispose() {
     // Cancel directly: setState is not allowed during dispose.
     unawaited(_noiseSub?.cancel());
     _listenCountdown?.cancel();
-    _demoGps?.stopStreaming();
     super.dispose();
   }
 
@@ -72,6 +70,7 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
     setState(() {
       _listeningForHorn = true;
       _hornDetected = false;
+      _detector.reset();
       _listenSecondsLeft = 120;
       _currentDb = 0;
       _peakDb = 0;
@@ -91,13 +90,13 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
     try {
       _noiseSub = _noiseMeter!.noise.listen((reading) {
         if (!mounted) return;
-        final db = reading.meanDecibel;
+        final db = HornDetector.sanitize(reading.meanDecibel);
         setState(() {
           _currentDb = db;
           if (db > _peakDb) _peakDb = db;
         });
 
-        if (db >= _hornThresholdDb && !_hornDetected) {
+        if (_detector.add(db, DateTime.now()) && !_hornDetected) {
           setState(() => _hornDetected = true);
           HapticFeedback.heavyImpact();
           _stopHornListening();
@@ -137,8 +136,7 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
           .watchSession(widget.eventId)
           .first;
       if (session?.isDemo == true) {
-        _demoGps = DemoGpsService();
-        _demoGps!.startStreaming(widget.eventId);
+        DemoGpsService.shared.startStreaming(widget.eventId);
       }
     } catch (_) {
       // Non-fatal
@@ -274,7 +272,7 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
                     ClipRRect(
                       borderRadius: BorderRadius.circular(8),
                       child: LinearProgressIndicator(
-                        value: (_currentDb / 120).clamp(0, 1),
+                        value: HornDetector.meterFraction(_currentDb),
                         minHeight: 16,
                         backgroundColor: Colors.white12,
                         valueColor: AlwaysStoppedAnimation(
@@ -328,14 +326,23 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
                           fontWeight: FontWeight.bold,
                         ),
                       ),
-                    Text(
-                      clock,
-                      style: TextStyle(
-                        color: textColor,
-                        fontSize: 120,
-                        fontWeight: FontWeight.w900,
-                        fontFamily: 'monospace',
-                        letterSpacing: 4,
+                    // Shrink to the screen width so the clock never wraps.
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          clock,
+                          maxLines: 1,
+                          style: TextStyle(
+                            color: textColor,
+                            fontSize: 120,
+                            fontWeight: FontWeight.w900,
+                            fontFamily: 'monospace',
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                            letterSpacing: 4,
+                          ),
+                        ),
                       ),
                     ),
                   ],

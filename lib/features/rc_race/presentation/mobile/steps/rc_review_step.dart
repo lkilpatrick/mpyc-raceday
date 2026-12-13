@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../boat_checkin/presentation/boat_checkin_providers.dart';
+import '../../../../demo/demo_gps_service.dart';
 import '../../../../demo/demo_mode_service.dart';
 import '../../../../timing/data/models/timing_models.dart';
 import '../../../../timing/presentation/timing_providers.dart';
@@ -467,6 +468,7 @@ class _RcReviewStepState extends ConsumerState<RcReviewStep> {
     if (confirm != true) return;
 
     try {
+      DemoGpsService.shared.stopStreaming();
       await DemoModeService.resetDemoRace(widget.session.id);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
