@@ -2,7 +2,13 @@
 
 ## Codex | Razer PC | Course 29 release
 
-Owner authorized merge into integration/raceday and deployment. Supabase
+Merged 29b4501 into integration/raceday and deployed mpyc-raceday-trial
+version 6845eaec-ce62-4922-9453-0c946712d87a after owner approval.
+https://mpyc-raceday.app/watch/?demo=1 loops at 10x, no login. Chrome verified
+six boats, fullscreen playback, both mobile landing buttons, second spectator,
+test device 11 login and the separate /watch/ idle state. No real race enabled.
+Keep controls local. Next test with actual GPS uploads in staging.
+Supabase
 migrations 20261213010000 and 20261213010100 applied. All 14 test accounts
 created with unique passwords and verified via the Auth API, each with zero
 club memberships. No credentials in Git. See cloudflare/README.md.
@@ -10,7 +16,7 @@ Flutter analyze clean, 369 Flutter tests, 45 package tests and 18 Node
 tests passed. Release web and Android debug builds passed, isolated PGlite
 signup and public race tests passed. iOS build requires the Mac.
 
-## Codex | Razer PC | feature/public-race-display | Local only
+## Previous local checkpoint (superseded by the release above)
 
 Based on c010a9a (Mac). Owner requested local build and testing only.
 No production migration, Worker deployment, real race publication or native
