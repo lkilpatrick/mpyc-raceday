@@ -372,6 +372,13 @@ class _RaceReplayViewerState extends ConsumerState<RaceReplayViewer> {
       // Current position marker
       if (visiblePoints.isNotEmpty) {
         final last = visiblePoints.last;
+        double? heading = last.heading;
+        if (heading == null && visiblePoints.length >= 2) {
+          final prev = visiblePoints[visiblePoints.length - 2];
+          if (prev.lat != last.lat || prev.lon != last.lon) {
+            heading = bearingDegrees(prev.lat, prev.lon, last.lat, last.lon);
+          }
+        }
         final label = boat.sailNumber.isNotEmpty
             ? boat.sailNumber
             : boat.boatName;
@@ -381,8 +388,11 @@ class _RaceReplayViewerState extends ConsumerState<RaceReplayViewer> {
             id: 'replay_pin_$boatId',
             position: pos,
             label: label.isEmpty ? 'Boat' : label,
+            shortLabel: label.isEmpty ? 'Boat' : label,
             subtitle: '${(last.speedKnots ?? 0).toStringAsFixed(1)} kn',
             color: boat.color,
+            kind: RaceMapPinKind.boat,
+            heading: heading,
             webMarker: Marker(
               point: pos,
               width: 80,

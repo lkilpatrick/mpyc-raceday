@@ -134,8 +134,12 @@ class _RcRunningStepState extends ConsumerState<RcRunningStep> {
           id: 'run_boat_${boatIndex++}_$label',
           position: pos,
           label: label.isEmpty ? 'Boat' : label,
+          shortLabel: label.isEmpty ? 'Boat' : label,
           subtitle: '${speed.toStringAsFixed(1)} kn',
           color: color,
+          kind: source == 'rc' ? RaceMapPinKind.rcBoat : RaceMapPinKind.boat,
+          heading: p.heading,
+          isStale: isStale,
           webMarker: Marker(
             point: pos,
             width: 80,
@@ -202,7 +206,9 @@ class _RcRunningStepState extends ConsumerState<RcRunningStep> {
           id: 'run_mark_${markIndex++}_$name',
           position: pos,
           label: 'Mark $name',
+          shortLabel: name,
           color: Colors.orange,
+          kind: RaceMapPinKind.mark,
           webMarker: Marker(
             point: pos,
             width: 40,

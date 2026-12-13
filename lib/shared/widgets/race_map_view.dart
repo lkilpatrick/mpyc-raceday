@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:apple_maps_flutter/apple_maps_flutter.dart' as amaps;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
@@ -6,6 +8,10 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart' as gmaps;
 import 'package:latlong2/latlong.dart';
 import 'package:mpyc_raceday/core/map_config.dart';
+import 'package:mpyc_raceday/shared/widgets/race_map_markers.dart';
+
+export 'package:mpyc_raceday/shared/widgets/race_map_markers.dart'
+    show RaceMapPinKind, bearingDegrees;
 
 /// A platform-neutral map pin for [RaceMapView].
 class RaceMapPin {
@@ -15,6 +21,11 @@ class RaceMapPin {
     required this.label,
     this.subtitle,
     this.color = Colors.orange,
+    this.kind = RaceMapPinKind.mark,
+    this.shortLabel,
+    this.heading,
+    this.isStale = false,
+    this.isSelected = false,
     this.webMarker,
     this.onTap,
   });
@@ -25,9 +36,36 @@ class RaceMapPin {
   final String? subtitle;
   final Color color;
 
+  /// Visual symbol drawn on native iOS/Android maps (and fallback web markers).
+  final RaceMapPinKind kind;
+
+  /// Compact badge code rendered inside a mark buoy (e.g. `1`, `X`) or below a
+  /// drawn boat hull (e.g. `101`, `DEMO-1`). Defaults to [label].
+  final String? shortLabel;
+
+  /// Boat heading in degrees clockwise from North (0..360) for rotated hulls.
+  final double? heading;
+
+  /// Whether a boat's GPS signal is stale (>60s old).
+  final bool isStale;
+
+  /// Whether a course mark is currently highlighted/selected.
+  final bool isSelected;
+
   /// Optional custom Flutter marker rendered on web/desktop [FlutterMap].
   final Marker? webMarker;
   final VoidCallback? onTap;
+
+  /// Builds the visual spec used to rasterize and cache this pin's bitmap.
+  RaceMapMarkerSpec markerSpec(double devicePixelRatio) => RaceMapMarkerSpec(
+    kind: kind,
+    shortLabel: shortLabel ?? label,
+    color: color,
+    headingDeg: heading,
+    isStale: isStale,
+    isSelected: isSelected,
+    devicePixelRatio: devicePixelRatio,
+  );
 }
 
 /// A platform-neutral polyline for [RaceMapView].
@@ -112,11 +150,88 @@ class _RaceMapViewState extends State<RaceMapView> {
   late final RaceMapController _controller =
       widget.controller ?? RaceMapController();
 
+  final Map<String, amaps.BitmapDescriptor> _appleIcons = {};
+  final Map<String, gmaps.BitmapDescriptor> _googleIcons = {};
+  double _lastDpr = 2.0;
+
   bool get _useGoogleMaps =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   bool get _useAppleMaps =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _lastDpr = MediaQuery.devicePixelRatioOf(context);
+    _prepareNativeIcons();
+  }
+
+  @override
+  void didUpdateWidget(covariant RaceMapView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _prepareNativeIcons();
+  }
+
+  void _prepareNativeIcons() {
+    if (!_useAppleMaps && !_useGoogleMaps) return;
+
+    final missing = <RaceMapMarkerSpec>[];
+    for (final p in widget.pins) {
+      final spec = p.markerSpec(_lastDpr);
+      final key = spec.cacheKey;
+      final alreadyHave = _useAppleMaps
+          ? _appleIcons.containsKey(key)
+          : _googleIcons.containsKey(key);
+      if (alreadyHave) continue;
+
+      final cachedBytes = RaceMapMarkerRenderer.getCached(spec);
+      if (cachedBytes != null) {
+        _storeDescriptor(spec, cachedBytes);
+      } else {
+        missing.add(spec);
+      }
+    }
+
+    if (missing.isEmpty) return;
+
+    // Deduplicate specs within this batch before rasterizing.
+    final unique = <String, RaceMapMarkerSpec>{
+      for (final s in missing) s.cacheKey: s,
+    };
+    unawaited(
+      Future.wait(
+        unique.values.map((spec) async {
+          final bytes = await RaceMapMarkerRenderer.render(spec);
+          return (spec, bytes);
+        }),
+      ).then((results) {
+        if (!mounted) return;
+        setState(() {
+          for (final (spec, bytes) in results) {
+            _storeDescriptor(spec, bytes);
+          }
+        });
+      }),
+    );
+  }
+
+  void _storeDescriptor(RaceMapMarkerSpec spec, Uint8List bytes) {
+    if (_useAppleMaps) {
+      _appleIcons[spec.cacheKey] = amaps.BitmapDescriptor.fromBytes(bytes);
+    } else if (_useGoogleMaps) {
+      _googleIcons[spec.cacheKey] = gmaps.BitmapDescriptor.bytes(
+        bytes,
+        imagePixelRatio: spec.pixelRatio,
+      );
+    }
+  }
+
+  double _zIndexFor(RaceMapPinKind kind) => switch (kind) {
+    RaceMapPinKind.mark => 1.0,
+    RaceMapPinKind.boat => 2.0,
+    RaceMapPinKind.rcBoat => 3.0,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -126,18 +241,23 @@ class _RaceMapViewState extends State<RaceMapView> {
   }
 
   Widget _buildGoogleMap() {
-    final markers = <gmaps.Marker>{
-      for (final p in widget.pins)
+    final markers = <gmaps.Marker>{};
+    for (final p in widget.pins) {
+      final spec = p.markerSpec(_lastDpr);
+      final customIcon = _googleIcons[spec.cacheKey];
+      if (customIcon == null) continue;
+      markers.add(
         gmaps.Marker(
           markerId: gmaps.MarkerId(p.id),
           position: gmaps.LatLng(p.position.latitude, p.position.longitude),
-          icon: gmaps.BitmapDescriptor.defaultMarkerWithHue(
-            HSVColor.fromColor(p.color).hue,
-          ),
+          icon: customIcon,
+          anchor: spec.anchor,
+          zIndexInt: _zIndexFor(p.kind).round(),
           infoWindow: gmaps.InfoWindow(title: p.label, snippet: p.subtitle),
           onTap: p.onTap,
         ),
-    };
+      );
+    }
 
     final polylines = <gmaps.Polyline>{
       for (final l in widget.lines)
@@ -179,15 +299,29 @@ class _RaceMapViewState extends State<RaceMapView> {
   }
 
   Widget _buildAppleMap() {
-    final annotations = <amaps.Annotation>{
-      for (final p in widget.pins)
+    final annotations = <amaps.Annotation>{};
+    for (final p in widget.pins) {
+      final spec = p.markerSpec(_lastDpr);
+      final customIcon = _appleIcons[spec.cacheKey];
+      // Wait for custom bitmap bytes rather than flashing a default red pin
+      // (apple_maps_flutter reuses MKPinAnnotationView if an ID starts as PIN).
+      if (customIcon == null) continue;
+
+      // Include the visual spec key in the annotation ID so turning >=15 deg,
+      // going stale, or selecting a mark cleanly refreshes the UIImage, while
+      // steady-heading GPS movement keeps the same ID for smooth animation.
+      annotations.add(
         amaps.Annotation(
-          annotationId: amaps.AnnotationId(p.id),
+          annotationId: amaps.AnnotationId('${p.id}#${spec.cacheKey}'),
           position: amaps.LatLng(p.position.latitude, p.position.longitude),
+          icon: customIcon,
+          anchor: spec.anchor,
+          zIndex: _zIndexFor(p.kind),
           infoWindow: amaps.InfoWindow(title: p.label, snippet: p.subtitle),
           onTap: p.onTap,
         ),
-    };
+      );
+    }
 
     final polylines = <amaps.Polyline>{
       for (final l in widget.lines)
@@ -232,16 +366,22 @@ class _RaceMapViewState extends State<RaceMapView> {
         p.webMarker ??
             Marker(
               point: p.position,
-              width: 44,
+              width: 56,
               height: 44,
               child: GestureDetector(
                 onTap: p.onTap,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.location_on, color: p.color, size: 24),
+                    Icon(
+                      p.kind == RaceMapPinKind.mark
+                          ? Icons.circle
+                          : Icons.sailing,
+                      color: p.isStale ? Colors.grey : p.color,
+                      size: 20,
+                    ),
                     Text(
-                      p.label,
+                      p.shortLabel ?? p.label,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontSize: 9,

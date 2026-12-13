@@ -15,6 +15,7 @@ class RcBoatPosition {
     this.sailNumber = '',
     this.boatName = '',
     this.speedKts = 0,
+    this.heading,
     this.updatedAt,
     this.source = 'skipper',
   });
@@ -23,6 +24,7 @@ class RcBoatPosition {
   final String sailNumber;
   final String boatName;
   final double speedKts;
+  final double? heading;
   final DateTime? updatedAt;
   final String source;
 }
@@ -54,6 +56,7 @@ final rcLivePositionsProvider = StreamProvider.autoDispose
                   sailNumber: p.sailNumber,
                   boatName: p.boatName,
                   speedKts: p.speedKts ?? 0,
+                  heading: p.heading,
                   updatedAt: p.updatedAt,
                   source: p.source,
                 ),

@@ -96,8 +96,11 @@ class _CourseMapWidgetState extends State<CourseMapWidget> {
           id: 'course_mark_${m.id}',
           position: pos,
           label: 'Mark ${m.name}',
+          shortLabel: m.name,
           subtitle: isStart ? 'START/FINISH' : null,
           color: color,
+          kind: RaceMapPinKind.mark,
+          isSelected: isSelected,
           onTap: widget.onMarkTap != null ? () => widget.onMarkTap!(m) : null,
           webMarker: Marker(
             point: pos,

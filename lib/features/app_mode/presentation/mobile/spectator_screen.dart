@@ -931,8 +931,12 @@ class _LiveMapCard extends ConsumerWidget {
           id: 'boat_${boatIndex++}_${d.sailNumber}_${d.boatName}',
           position: pos,
           label: label.isEmpty ? 'Boat' : label,
+          shortLabel: label.isEmpty ? 'Boat' : label,
           subtitle: '${speed.toStringAsFixed(1)} kn',
           color: color,
+          kind: d.source == 'rc' ? RaceMapPinKind.rcBoat : RaceMapPinKind.boat,
+          heading: d.heading,
+          isStale: isStale,
           webMarker: Marker(
             point: pos,
             width: 80,
@@ -1016,7 +1020,9 @@ class _LiveMapCard extends ConsumerWidget {
           id: 'mark_${markIndex++}_${m.name}',
           position: pos,
           label: 'Mark ${m.name}',
+          shortLabel: m.name,
           color: Colors.orange,
+          kind: RaceMapPinKind.mark,
           webMarker: Marker(
             point: pos,
             width: 40,

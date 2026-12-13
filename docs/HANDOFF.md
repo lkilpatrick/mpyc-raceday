@@ -54,7 +54,7 @@ with this section, this section wins.
 - Mac Android emulator: AVD `RaceDay_Pixel_API36` (Play image, FCM works).
 
 ### Work in progress (not yet on `main`)
-- None — PRs #29, #30, #31, #32, #33, #34 and Codex branches (`codex/mobile-cancel-qa`, `codex/web-demo-review`, `codex/docs-feature-qa`) are merged into `main`.
+- `fix/ios-map-drawn-markers` (Mac, 2026-12-13): replaces default Apple Maps red pins (and Android Google Maps pins) with Retina canvas-drawn directional sailboat hulls (rotated by heading with sail badges, RC signal boat styling, stale state) and circular course mark buoys across all five map screens. Ready to merge to `main` once Luke approves.
 
 ### Open items (owner = who must act)
 1. **Release signing and stores** (Luke): iOS distribution signing and TestFlight;
@@ -79,8 +79,8 @@ with this section, this section wins.
 10. **Other clubs** (agent, when Luke asks): non-MPYC builds stop at the accounts
     and approvals page; `club_access.dart` only opens the full app for `mpyc`.
 11. **QA follow-ups** from PR #28: `connectivity_plus` offline after hot restart in the
-    simulator; "Race 1 of 3" counts postponed starts; boats and marks share red pins
-    on Apple Maps.
+    simulator; "Race 1 of 3" counts postponed starts. (Apple Maps red pins fixed on
+    `fix/ios-map-drawn-markers`.)
 
 ### Branches and PRs (2026-12-13)
 - Zero open PRs on GitHub. All merged remote feature/claude/codex branches and
@@ -109,6 +109,13 @@ with this section, this section wins.
 ---
 
 ## History
+
+**Antigravity · Mac · `fix/ios-map-drawn-markers` · 2026-12-13 · Custom drawn boats and course marks on iOS Apple Maps & Android Google Maps**
+
+- Replaced generic red Apple Maps pins (and default Google Maps teardrop pins) in `lib/shared/widgets/race_map_view.dart` with Retina canvas-rendered PNG bitmaps (`lib/shared/widgets/race_map_markers.dart`): directional sailboat hulls rotated to heading (15° buckets with sail-number badges, distinct RC signal boat hull, greyed stale state) and circular course buoys with centered mark codes and selected highlight rings.
+- Forwarded boat `heading` in `rc_live_providers.dart` (and inferred replay heading from consecutive track points when absent) and updated all five map callers (`rc_home_screen.dart`, `rc_running_step.dart`, `spectator_screen.dart`, `race_replay_viewer.dart`, `course_map_widget.dart`).
+- Handled `apple_maps_flutter` 1.4.0's annotation-view caching by awaiting custom bitmap bytes before adding annotations and keying `AnnotationId` with the visual spec key so steady-heading movement animates smoothly while turns/stale/selection changes cleanly swap images.
+- Verified: `flutter analyze` clean, `flutter test` 480/480 (including `test/widget/race_map_markers_test.dart`), `integration_test/race_map_markers_test.dart` passed and visually verified on iOS 27.2 Simulator (`iPhone 18 Pro Max`), `iPhone 18 Pro` updated in place, Android debug APK + 15/15 Android emulator integration tests passed, release web build, Worker 27/27, Functions 5/5, docs 5/5.
 
 **Antigravity · Mac · `main` · 2026-12-13 · Codex handoff merge, mobile QA fixes & simulator pass, repo cleanup**
 
