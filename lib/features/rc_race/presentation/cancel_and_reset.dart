@@ -21,6 +21,7 @@ Future<bool> confirmCancelAndReset(
     context: context,
     builder: (dialogContext) => StatefulBuilder(
       builder: (dialogContext, setState) => AlertDialog(
+        scrollable: true,
         title: const Text('Cancel & reset race?'),
         content: Column(
           mainAxisSize: MainAxisSize.min,

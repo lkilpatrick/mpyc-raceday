@@ -12,7 +12,7 @@ import 'package:mpyc_raceday/features/timing/presentation/timing_providers.dart'
 import '../helpers/race_control_fakes.dart';
 import '../helpers/timing_fakes.dart';
 
-void main() {
+void registerSequenceTests() {
   group('StartSequenceScreen', () {
     late DateTime now;
     late FakeTimingRepository repo;
@@ -24,8 +24,6 @@ void main() {
     final t0 = DateTime.utc(2026, 6, 1, 18);
 
     Future<void> pumpScreen(WidgetTester tester) async {
-      await tester.binding.setSurfaceSize(const Size(430, 1400));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
@@ -60,13 +58,18 @@ void main() {
     });
 
     Future<void> manualStart(WidgetTester tester) async {
+      await tester.ensureVisible(find.text('MANUAL START (Override)'));
       await tester.tap(find.text('MANUAL START (Override)'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('START NOW'));
       await tester.pump();
     }
 
-    Future<void> abandonWith(WidgetTester tester, Finder button, String reason) async {
+    Future<void> abandonWith(
+      WidgetTester tester,
+      Finder button,
+      String reason,
+    ) async {
       await tester.ensureVisible(button);
       await tester.tap(button);
       await tester.pumpAndSettle();
@@ -116,12 +119,45 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
 
+    for (final recall in [true, false]) {
+      final action = recall ? 'Recall' : 'Postpone';
+      testWidgets('$action after the gun clears the start and allows restart', (
+        tester,
+      ) async {
+        await pumpScreen(tester);
+        await manualStart(tester);
+        await advance(tester, const Duration(minutes: 5, seconds: 20));
+        await tester.pump();
+        expect(sessions.session.startTime, isNotNull);
+
+        final button = find.text(recall ? 'GENERAL\nRECALL' : 'POSTPONE');
+        await tester.ensureVisible(button);
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(action));
+        await tester.pumpAndSettle();
+
+        expect(sessions.session.status, RaceSessionStatus.startPending);
+        expect(sessions.session.startTime, isNull);
+        final start = repo.starts['rs-1']!;
+        expect(recall ? start.isGeneralRecall : start.isPostponed, isTrue);
+        expect(
+          broadcasts.sent.single.type,
+          recall ? BroadcastType.generalRecall : BroadcastType.postponement,
+        );
+        await manualStart(tester);
+        expect(find.text('SEQUENCE RUNNING'), findsOneWidget);
+        await tester.pumpWidget(const SizedBox());
+      });
+    }
+
     testWidgets('postpone, then abandon with no sequence running', (
       tester,
     ) async {
       await pumpScreen(tester);
       await manualStart(tester);
       await advance(tester, const Duration(seconds: 30));
+      await tester.ensureVisible(find.text('POSTPONE'));
       await tester.tap(find.text('POSTPONE'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Postpone'));
@@ -167,6 +203,7 @@ void main() {
       tester,
     ) async {
       await pumpScreen(tester);
+      await tester.ensureVisible(find.text('MANUAL START (Override)'));
       await tester.tap(find.text('MANUAL START (Override)'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('START NOW'));
@@ -191,12 +228,14 @@ void main() {
 
     testWidgets('advance skips to the preparatory signal', (tester) async {
       await pumpScreen(tester);
+      await tester.ensureVisible(find.text('MANUAL START (Override)'));
       await tester.tap(find.text('MANUAL START (Override)'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('START NOW'));
       await tester.pump();
       await advance(tester, const Duration(seconds: 5));
 
+      await tester.ensureVisible(find.text('ADVANCE TO PREP (4:00)'));
       await tester.tap(find.text('ADVANCE TO PREP (4:00)'));
       await tester.pump();
       expect(find.text('04:00'), findsOneWidget);
@@ -206,7 +245,10 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
   });
+}
 
+void main() {
+  registerSequenceTests();
   group('RaceStart model', () {
     test('copyWith updates fields', () {
       const start = RaceStart(

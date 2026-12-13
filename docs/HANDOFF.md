@@ -1,5 +1,11 @@
 # RaceDay handoff · 2026-12-13
 
+**Codex · Mac · `codex/mobile-cancel-qa` · 2026-12-13 · WIP mobile QA on PR #30 at 2c4bef3**
+
+- Replaced the commented-out integration test with actual Flutter screens using fake repositories, signals and time. Run `flutter test integration_test/race_day_flow_test.dart -d <virtual-device-id>` with Flutter 3.38.5. Use disposable devices or temporary app ID suffixes to preserve installed sessions.
+- Fixed the timer's 25 px short-screen overflow and made the reset dialog scrollable. Android API 36 passed 10 cases. iOS 27.2 passed all nine sequence cases. Centered the reset test trigger after the iOS status bar intercepted the tap. Rerun pending.
+- Analyze clean, 464 Flutter tests passed. Domain/UI/Supabase packages 32/5/10 passed, Worker 27 and Functions 5 passed. Web release and Android debug builds passed. No live writes or physical phone install. Real cross-device delivery remains untested here.
+
 **Claude · Mac · `claude/race-abandon-fixes` (PR #30 → `main`) · 2026-12-13 10:30 PST · WIP: race cancel/postpone/abandon, Cancel & reset, check-in contrast**
 
 ### Done
