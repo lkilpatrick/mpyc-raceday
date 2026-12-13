@@ -62,3 +62,15 @@ String eventDisplayStatus(RaceEvent event, {DateTime? now}) {
   }
   return eventStatusLabel(event.status);
 }
+
+/// Export the same totals as the matrix. Treat roster names as plain text
+/// even when a spreadsheet would interpret the first character as a formula.
+String rotationReportCsv(Map<String, int> duties) {
+  final rows = ['member,duties'];
+  for (final name in duties.keys.toList()..sort()) {
+    final escaped = name.replaceAll('"', '""');
+    final safe = RegExp(r'^\s*[=+@-]').hasMatch(name) ? "'$escaped" : escaped;
+    rows.add('"$safe",${duties[name]}');
+  }
+  return rows.join('\r\n');
+}

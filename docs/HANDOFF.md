@@ -50,35 +50,7 @@ with this section, this section wins.
 - Mac Android emulator: AVD `RaceDay_Pixel_API36` (Play image, FCM works).
 
 ### Work in progress (not yet on `main`)
-- `codex/mobile-cancel-qa` (Mac, 2026-12-13) adds mobile regression tests and short-screen fixes on top of PR #30 at f193610. See the first history entry for coverage.
-- [PR #30](https://github.com/lkilpatrick/mpyc-raceday/pull/30) `claude/race-abandon-fixes`
-  (merged to `main` as `f0977b7`; production deploy status not checked here)
-  (Claude cloud thread "Fix race cancel and postpone bugs"): cancel / abandon /
-  postpone / recall bugs, check-in screen contrast, and a full race Cancel & reset.
-  Merge and deploy follow when Luke approves. Don't edit the race flow screens in
-  parallel.
-- `claude/user-docs` (Claude cloud thread "Write docs and marketing for the race day
-  app"): user guides in `docs/user/` (getting started, race committee, skipper, crew,
-  race viewer, club admin), updated for PR #30's Cancel & reset race. The root
-  README claims SMS, email notifications and Clubspot
-  score push that the code does not send yet; the user guides mark those Coming soon.
-  Also adds the docs site in `site/` (home, full feature list, screenshots, splash,
-  guides), served at `/docs/` on mpyc-raceday.app: `cloudflare/stage-assets.js` now
-  builds `site/` and copies it into `.wrangler/site/docs/`. Check with
-  `node --test site/test/*.test.mjs`. PR #31 merged to main (`36d7437`) and is live
-  at https://mpyc-raceday.app/docs/.
-- `claude/signin-docs-button`: web sign-in page gets a "Learn more" heading and a
-  Docs button (MPYC builds only) under Forgot password, opening `/docs/`. Merged
-  (PR #32, `27ca4dc`) and live.
-- `claude/signal-number-coming-soon`: docs site and user guides list signal number
-  sign-in as Coming soon beside Clubspot sign-in (the live sign-in gate,
-  `ClubAccess`, takes email only). Merged (PR #33, `0627128`).
-- `claude/desktop-screenshots`: "The web dashboard" gallery on `site/src/pages/app.html`
-  with nine desktop screenshots (`site/src/img/dashboard/`) taken from Luke's signed-in
-  Chrome on 2026-12-13, demo data only; checked that no shot shows Luke's email.
-  Luke approved merging (PR #34).
-- [PR #29](https://github.com/lkilpatrick/mpyc-raceday/pull/29) `claude/ios-device-signing`:
-  docs only (IOS_DEVICE_TESTING.md), ready to merge.
+- None — PRs #29, #30, #31, #32, #33, #34 and Codex branches (`codex/mobile-cancel-qa`, `codex/web-demo-review`, `codex/docs-feature-qa`) are merged into `main`.
 
 ### Open items (owner = who must act)
 1. **Release signing and stores** (Luke): iOS distribution signing and TestFlight;
@@ -128,6 +100,12 @@ with this section, this section wins.
 
 ## History
 
+**Codex · Mac · `codex/docs-feature-qa` · 2026-12-13 · 108-feature QA matrix, Crew Home & CSV fixes, responsive docs CSS**
+
+- Built [docs/FEATURE_QA.md](FEATURE_QA.md) auditing all 108 shipped features across automated tests, web/mobile checks, and field-only items.
+- Fixed Crew Home (`crew_home_screen.dart`) to show active boat/position info and water Check In / Check Out controls, fixed Crew Availability CSV export across past and upcoming assignments (`crew_assignment_formatters.dart`), updated user guides and `site/src/style.css` responsiveness, and added widget/unit tests (`crew_home_test.dart`, `rotation_report_test.dart`, `site/test/build.test.mjs`).
+- Reviewed, verified (469/469 Flutter tests, Worker 27/27, Functions 5/5, site 5/5), committed (`31c1e59`), and merged to `main` by Antigravity on Mac.
+
 **Codex · Mac · `codex/mobile-cancel-qa` · 2026-12-13 · iOS and Android regression pass**
 
 - Replaced a commented-out integration test with real Flutter controls using fake repositories, time and signals. Fixed a 25 px timer overflow on the short test viewport and made the reset dialog scrollable. Centered the test trigger after the iOS status bar intercepted a tap.
@@ -135,6 +113,14 @@ with this section, this section wins.
 - 10/10 passed on iPhone 18 Pro (iOS 27.2 simulator, build started before sync) and 10/10 on Android API 36 (emulator, rerun after sync).
 - Coverage includes abandon before and after the gun, simulated remote abandon, recall and postpone followed by restart, and keeping vs resetting a race with check-in removal. Live delivery and hardware signals require separate verification.
 - Analyze clean, 464 Flutter tests passed. Domain/UI/Supabase package tests 32/5/10, Worker 27 and Functions 5 passed. Web release, Android debug and iOS simulator app builds passed before syncing f193610. Rechecked analysis and Flutter tests after sync.
+
+**Codex · Mac · `codex/web-demo-review` · 2026-12-13 · Web demo QA based on 36d7437**
+
+- Isolated Supabase project `rdwebdemo`, web preview at http://127.0.0.1:8175/ on this Mac. The temporary stack, local-only account and defines are outside Git. Use the runbook to recreate it. No production data changes, external sync or deployment.
+- Seed now ties skippers, crew, race counts, check-ins, schedules, repairs, checklists, rule references and broadcasts to the December events. Repeated local SQL loads passed `supabase/seed/verify_december_demo.sql`. Older demo member IDs keep their identity fields, so the four original local accounts were backfilled via the local admin. Start with a fresh stack for complete identities.
+- Verified all 26 static admin routes in Chrome, all seven report tabs, sample roster preview, sign-in, replay and delayed viewer. Cold links to Reports and Race Events now survive authentication startup. Verified the drawer on a 390 px viewport. Wide tables scroll horizontally. Removed the inactive notification icon. Public Course 29 restart and all three replays passed at 390 and 1440 px, including stepping and scrubbing.
+- The local profile uses explicit demo weather. The real Windy iframe returned 403 during the initial local test. Live station delivery, real Clubspot sync and outbound mail were outside this demo pass. Leave the live viewer idle until an actual broadcast.
+- Flutter 3.38.5 pub get, analyze, 463 tests, domain/UI/backend packages (32/5/10), web profile and release builds, Worker (27), Functions (5), docs build and tests (4) passed. Mobile builds skipped for this web pass.
 
 **Claude · Mac · `claude/race-abandon-fixes` (PR #30 → `main`) · 2026-12-13 10:15 PST · Race cancel/postpone/abandon, Cancel & reset, check-in contrast**
 

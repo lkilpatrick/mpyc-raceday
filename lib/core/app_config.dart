@@ -67,6 +67,14 @@ abstract final class AppConfig {
         (uri?.host == '127.0.0.1' || uri?.host == 'localhost');
   }
 
+  // Never substitute fictional readings for a live club, even if a build
+  // accidentally includes the local demo flag.
+  static bool get localDemo =>
+      const bool.fromEnvironment('LOCAL_DECEMBER_DEMO') &&
+      !kReleaseMode &&
+      _isLoopbackHttp(supabaseUrl) &&
+      _isLoopbackHttp(Uri.base.toString());
+
   static void validate() {
     final localDevelopment =
         !kReleaseMode &&

@@ -32,8 +32,9 @@ import 'package:mpyc_raceday/web/web_shell.dart';
 
 import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 
-final GoRouter webRouter = GoRouter(
-  initialLocation: '/dashboard',
+GoRouter createWebRouter(String location) => GoRouter(
+  initialLocation: location,
+  overridePlatformDefaultLocation: true,
   redirect: (context, state) {
     final isLoggedIn = Supabase.instance.client.auth.currentSession != null;
     final isAuthRoute = state.matchedLocation == '/web-login' ||

@@ -21,7 +21,7 @@ class CrewHomeScreen extends ConsumerWidget {
         Expanded(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-            child: Column(
+            child: _CrewLayout(
               children: [
                 // Crew profile badge
                 const _CrewBadge(),
@@ -32,7 +32,12 @@ class CrewHomeScreen extends ConsumerWidget {
                 const SizedBox(height: 8),
 
                 // Race timer — dominant element
-                const Expanded(child: _RaceTimerSection()),
+                const Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: _RaceTimerSection(),
+                  ),
+                ),
 
                 // Two action buttons only
                 const SizedBox(height: 12),
@@ -405,6 +410,27 @@ class _LiveTimerState extends State<_LiveTimer> {
           ),
         ],
       ),
+    );
+  }
+}
+
+
+/// Keep the timer centered, but allow the actions to scroll into reach
+/// when the roster and safety card need more than the available height.
+class _CrewLayout extends StatelessWidget {
+  const _CrewLayout({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomScrollView(
+      slivers: [
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: Column(children: children),
+        ),
+      ],
     );
   }
 }

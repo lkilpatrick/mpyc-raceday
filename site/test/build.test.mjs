@@ -37,11 +37,15 @@ test('every local link in the built site resolves', () => {
   for (const page of pages) {
     const html = readFileSync(page, 'utf8');
     for (const [, ref] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
-      if (/^(https?:|mailto:|#)/.test(ref)) continue;
+      if (/^(https?:|mailto:)/.test(ref)) continue;
       assert.ok(!ref.startsWith('/'), `${page}: ${ref} must be relative to work under /docs/`);
-      let target = resolve(dirname(page), ref.split('#')[0]);
+      const [file, fragment] = ref.split('#');
+      let target = file ? resolve(dirname(page), file) : page;
       if (ref.split('#')[0].endsWith('/') || ref === './') target = join(target, 'index.html');
-      if (!existsSync(target)) missing.push(`${page}: ${ref}`);
+      if (!existsSync(target) || (fragment &&
+          !readFileSync(target, 'utf8').includes(`id="${decodeURIComponent(fragment)}"`))) {
+        missing.push(`${page}: ${ref}`);
+      }
     }
   }
   assert.deepEqual(missing, []);
@@ -50,5 +54,15 @@ test('every local link in the built site resolves', () => {
 test('no em dashes in the site copy', () => {
   for (const file of ['index.html', 'features.html', 'app.html']) {
     assert.ok(!readFileSync(join(dist, file), 'utf8').includes('—'), file);
+  }
+});
+
+test('both live demo buttons target the simulator and keep the chart opt-in', () => {
+  build();
+  for (const file of ['index.html', 'app.html']) {
+    const page = readFileSync(join(dist, file), 'utf8');
+    assert.match(page, /data-live-demo="https:\/\/mpyc-raceday\.app\/watch\/\?demo=1"[^>]*>[\s\S]*?<button/);
+    assert.doesNotMatch(page, /<iframe/);
+    assert.match(page, /href="https:\/\/mpyc-raceday\.app\/\?web=1"/);
   }
 });

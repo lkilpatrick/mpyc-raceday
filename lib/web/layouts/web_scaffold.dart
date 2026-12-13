@@ -33,7 +33,14 @@ class WebScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.raceColors;
+    final compact = MediaQuery.sizeOf(context).width < 700;
     return Scaffold(
+      drawer: compact
+          ? Drawer(
+              backgroundColor: c.sidebarBackground,
+              child: SafeArea(child: sidebar),
+            )
+          : null,
       appBar: AppBar(
         backgroundColor: Colors.white,
         foregroundColor: c.primary,
@@ -54,24 +61,27 @@ class WebScaffold extends StatelessWidget {
             else
               Icon(Icons.sailing, color: c.primary),
             const SizedBox(width: 12),
-            Text(
-              title,
-              style: TextStyle(
-                fontWeight: FontWeight.w700,
-                fontSize: 18,
-                letterSpacing: 0.5,
-                color: c.primary,
+            Flexible(
+              child: Text(
+                title,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 18,
+                  letterSpacing: 0.5,
+                  color: c.primary,
+                ),
               ),
             ),
           ],
         ),
         actions: [
-          if(onAccounts!=null)IconButton(onPressed:onAccounts,icon:const Icon(Icons.manage_accounts_outlined),tooltip:'Club access'),
-          IconButton(
-            onPressed: () {},
-            icon: const Icon(Icons.notifications_none),
-            tooltip: 'Notifications',
-          ),
+          if (onAccounts != null)
+            IconButton(
+              onPressed: onAccounts,
+              icon: const Icon(Icons.manage_accounts_outlined),
+              tooltip: 'Club access',
+            ),
           const SizedBox(width: 4),
           PopupMenuButton<String>(
             offset: const Offset(0, 48),
@@ -118,13 +128,15 @@ class WebScaffold extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Text(
-                    userName ?? 'User',
-                    style: const TextStyle(fontSize: 13),
-                  ),
-                  const SizedBox(width: 4),
-                  const Icon(Icons.arrow_drop_down, size: 18),
+                  if (!compact) ...[
+                    const SizedBox(width: 8),
+                    Text(
+                      userName ?? 'User',
+                      style: const TextStyle(fontSize: 13),
+                    ),
+                    const SizedBox(width: 4),
+                    const Icon(Icons.arrow_drop_down, size: 18),
+                  ],
                 ],
               ),
             ),
@@ -133,36 +145,40 @@ class WebScaffold extends StatelessWidget {
       ),
       body: Row(
         children: [
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            width: isSidebarCollapsed ? 72 : 260,
-            decoration: BoxDecoration(
-              color: c.sidebarBackground,
-              border: Border(right: BorderSide(color: c.accent, width: 2)),
-            ),
-            child: Column(
-              children: [
-                // Collapse toggle
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: IconButton(
-                    onPressed: onToggleSidebar,
-                    icon: Icon(
-                      isSidebarCollapsed
-                          ? Icons.chevron_right
-                          : Icons.chevron_left,
-                      color: Colors.white70,
+          if (!compact)
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              width: isSidebarCollapsed ? 72 : 260,
+              decoration: BoxDecoration(
+                color: c.sidebarBackground,
+                border: Border(right: BorderSide(color: c.accent, width: 2)),
+              ),
+              child: Column(
+                children: [
+                  // Collapse toggle
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: IconButton(
+                      onPressed: onToggleSidebar,
+                      icon: Icon(
+                        isSidebarCollapsed
+                            ? Icons.chevron_right
+                            : Icons.chevron_left,
+                        color: Colors.white70,
+                      ),
                     ),
                   ),
-                ),
-                Expanded(child: sidebar),
-              ],
+                  Expanded(child: sidebar),
+                ],
+              ),
             ),
-          ),
           Expanded(
             child: Container(
               color: c.surface,
-              child: Padding(padding: const EdgeInsets.all(16), child: body),
+              child: Padding(
+                padding: EdgeInsets.all(compact ? 6 : 16),
+                child: body,
+              ),
             ),
           ),
         ],

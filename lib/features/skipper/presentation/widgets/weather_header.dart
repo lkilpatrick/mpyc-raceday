@@ -25,33 +25,27 @@ class WeatherHeader extends ConsumerWidget {
           ],
         ),
       ),
-      error: (e, s) => _shell(
-        color: Colors.orange.shade800,
-        child: const Row(
-          children: [
-            Icon(Icons.cloud_off, size: 16, color: Colors.white70),
-            SizedBox(width: 6),
-            Text('Weather feed unavailable',
-                style: TextStyle(color: Colors.white70, fontSize: 12)),
-          ],
-        ),
-      ),
-      data: (weather) {
-        if (weather == null) {
-          return _shell(
-            color: Colors.orange.shade800,
-            child: const Row(
-              children: [
-                Icon(Icons.cloud_off, size: 16, color: Colors.white70),
-                SizedBox(width: 6),
-                Text('Weather feed unavailable',
-                    style: TextStyle(color: Colors.white70, fontSize: 12)),
-              ],
+      error: (e, s) => _unavailable(),
+      data: (weather) =>
+          weather == null ? _unavailable() : _weatherBar(context, weather),
+    );
+  }
+
+  Widget _unavailable() {
+    return _shell(
+      color: Colors.orange.shade800,
+      child: const Row(
+        children: [
+          Icon(Icons.cloud_off, size: 16, color: Colors.white70),
+          SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              'Weather feed unavailable',
+              style: TextStyle(color: Colors.white70, fontSize: 12),
             ),
-          );
-        }
-        return _weatherBar(context, weather);
-      },
+          ),
+        ],
+      ),
     );
   }
 

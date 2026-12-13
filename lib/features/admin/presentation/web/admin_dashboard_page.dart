@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 
+import '../../../../core/app_config.dart';
 import '../../../../routing/route_access.dart';
 import '../../../../shared/utils/web_utils.dart';
 import '../../../auth/data/auth_providers.dart' show currentRolesProvider;
@@ -141,7 +142,7 @@ class AdminDashboardPage extends ConsumerWidget {
     final distancesAsync = ref.watch(markDistancesProvider);
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
+      padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 700 ? 8 : 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -209,7 +210,10 @@ class AdminDashboardPage extends ConsumerWidget {
           const SizedBox(height: 24),
 
           // ── Wind Forecast Widget ──
-          const _WindyForecastCard(),
+          if (AppConfig.localDemo)
+            const _DemoForecast()
+          else
+            const _WindyForecastCard(),
 
           const SizedBox(height: 32),
 
@@ -316,7 +320,9 @@ class _WeatherCard extends StatelessWidget {
                       const Icon(Icons.cloud, color: Colors.white70, size: 16),
                       const SizedBox(width: 6),
                       Text(
-                        'CURRENT CONDITIONS',
+                        AppConfig.localDemo
+                            ? 'DEMO CONDITIONS'
+                            : 'CURRENT CONDITIONS',
                         style: TextStyle(
                           color: Colors.white70,
                           fontSize: 11,
@@ -408,28 +414,31 @@ class _WeatherCard extends StatelessWidget {
                         ),
                       ),
                       // Temp + conditions
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          if (w.tempF != null)
-                            Text(
-                              '${w.tempF!.round()}°F',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 22,
-                                fontWeight: FontWeight.w600,
+                      Flexible(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            if (w.tempF != null)
+                              Text(
+                                '${w.tempF!.round()}°F',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
-                            ),
-                          if (w.textDescription != null &&
-                              w.textDescription!.isNotEmpty)
-                            Text(
-                              w.textDescription!,
-                              style: const TextStyle(
-                                color: Colors.white60,
-                                fontSize: 11,
+                            if (w.textDescription != null &&
+                                w.textDescription!.isNotEmpty)
+                              Text(
+                                w.textDescription!,
+                                textAlign: TextAlign.end,
+                                style: const TextStyle(
+                                  color: Colors.white60,
+                                  fontSize: 11,
+                                ),
                               ),
-                            ),
-                        ],
+                          ],
+                        ),
                       ),
                     ],
                   ),
@@ -1279,6 +1288,58 @@ class _NavCard extends StatelessWidget {
               Icon(Icons.chevron_right, size: 20, color: Colors.grey.shade400),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DemoForecast extends StatelessWidget {
+  const _DemoForecast();
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Demo wind forecast · Monterey Bay',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const Text('Fictional readings for the December series'),
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: 32,
+              runSpacing: 12,
+              children: [
+                for (final slot in const [
+                  ('10 AM', 'W 8 kt', 'Gusts 11 kt'),
+                  ('Noon', 'W 10 kt', 'Gusts 14 kt'),
+                  ('1 PM', 'W 11 kt', 'Gusts 15 kt'),
+                  ('2 PM', 'WNW 13 kt', 'Gusts 17 kt'),
+                  ('3 PM', 'WNW 14 kt', 'Gusts 19 kt'),
+                  ('4 PM', 'NW 12 kt', 'Gusts 16 kt'),
+                ])
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(slot.$1),
+                      Text(
+                        slot.$2,
+                        style: TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      Text(slot.$3),
+                    ],
+                  ),
+              ],
+            ),
+          ],
         ),
       ),
     );

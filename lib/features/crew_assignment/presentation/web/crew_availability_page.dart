@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../domain/crew_assignment_repository.dart';
 import '../crew_assignment_formatters.dart';
 import '../crew_assignment_providers.dart';
+import 'csv_download_stub.dart' if (dart.library.html) 'csv_download_web.dart';
 
 class CrewAvailabilityPage extends ConsumerStatefulWidget {
   const CrewAvailabilityPage({super.key});
@@ -104,11 +105,12 @@ class _CrewAvailabilityPageState extends ConsumerState<CrewAvailabilityPage> {
               padding: const EdgeInsets.only(bottom: 8),
               child: Row(
                 children: [
-                  Text('Crew Management',
-                      style: Theme.of(context)
-                          .textTheme
-                          .headlineSmall
-                          ?.copyWith(fontWeight: FontWeight.bold)),
+                  Text(
+                    'Crew Management',
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                   const Spacer(),
                   FilterChip(
                     label: const Text('Show past events'),
@@ -203,16 +205,21 @@ class _CrewAvailabilityPageState extends ConsumerState<CrewAvailabilityPage> {
   }
 
   void _exportReport(BuildContext context, Map<String, int> dutyCount) {
-    final text = dutyCount.entries.map((e) => '${e.key},${e.value}').join('\n');
+    final csv = rotationReportCsv(dutyCount);
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Rotation Report (CSV preview)'),
-        content: SelectableText('member,duties\n$text'),
+        content: SingleChildScrollView(child: SelectableText(csv)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
             child: const Text('Close'),
+          ),
+          FilledButton.icon(
+            icon: const Icon(Icons.download),
+            label: const Text('Download CSV'),
+            onPressed: () => downloadCsv(csv, 'RaceDay_Rotation.csv'),
           ),
         ],
       ),

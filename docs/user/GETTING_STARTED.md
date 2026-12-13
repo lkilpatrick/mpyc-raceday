@@ -1,6 +1,8 @@
 # Getting started
 
-This guide takes you from no account to your first race day.
+This guide takes you from no account to your first race day. You can open
+the guides without signing in. On the sign-in page, choose **Docs** under
+**Learn more**.
 
 ## 1. Create your account
 
@@ -23,8 +25,8 @@ the newest reset link in the same browser. Each link works once.
 ## 2. Sign in
 
 - **Web:** sign in at mpyc-raceday.app with your email and password.
-- **Phone app (Coming soon to the stores):** sign in with your email and your
-  MPYC account password.
+- **Phone app (Coming soon to the stores):** use the same email and
+  password as on the web.
 
 Signing in with your club signal number or a Clubspot account is **Coming soon**.
 
@@ -49,8 +51,8 @@ The app asks for these on a phone. Each one has a reason:
 
 | Permission | Why |
 | --- | --- |
-| Location | Skippers: check in and record your track during the race. GPS runs only while you are checked in and racing. |
-| Microphone | Race committee: detect the start horn so the start time is exact. Manual start always works without it. |
+| Location | Skippers: check in and record your track during the race. Check-in shares your first position. |
+| Microphone | Race committee: listen for the start horn. Use Manual Start if the horn is hard to hear. |
 | Notifications | Course postings, fleet broadcasts, RC duty and crew assignments, incident updates. |
 
 ## 5. Set up your profile
