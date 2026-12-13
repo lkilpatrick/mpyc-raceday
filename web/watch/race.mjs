@@ -244,7 +244,7 @@ export class Race {
           // Whole course so far, from the start gun. Prestart milling is left out.
           trail: track
             .slice(0, last + 1)
-            .filter((q) => q.stage !== "Prestart")
+            .filter((q, k, all) => q.stage !== "Prestart" || k === all.length - 1)
             .map(({ lat, lon }) => [lat, lon]),
         },
       ];

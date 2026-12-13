@@ -3,13 +3,19 @@ import assert from "node:assert/strict";
 import { Race, boats, demoTime, end, marks, position } from "../../web/watch/race.mjs";
 import worker from "../src/index.js";
 
-test("six independent trackers, four crew, two officials and two viewers", () => {
+test("ten independent trackers, four crew, two officials and two viewers", () => {
   const race = new Race();
   const count = (role, os) =>
     race.devices.filter((d) => d.role === role && (!os || d.os === os)).length;
-  assert.equal(race.devices.length, 14);
-  assert.equal(count("Skipper", "iOS"), 4);
-  assert.equal(count("Skipper", "Android"), 2);
+  assert.equal(race.devices.length, 18);
+  assert.equal(count("Skipper", "iOS"), 6);
+  assert.equal(count("Skipper", "Android"), 4);
+  // Devices 1-14 stay in the order the simulator sign-ins expect.
+  assert.deepEqual(
+    race.devices.slice(0, 14).map((d) => d.role + (d.boat ?? "")),
+    ["Skipper1", "Skipper2", "Skipper3", "Skipper4", "Skipper5", "Skipper6",
+      "Crew1", "Crew2", "Crew4", "Crew5", "RC", "RC", "Spectator", "Spectator"],
+  );
   assert.equal(count("Crew"), 4);
   for (const os of ["iOS", "Android"]) {
     assert.equal(count("RC", os), 1);
@@ -17,11 +23,11 @@ test("six independent trackers, four crew, two officials and two viewers", () =>
   }
   assert.deepEqual(
     boats.map((b) => b.fleet),
-    ["A", "A", "A", "B", "B", "B"],
+    ["A", "A", "A", "B", "B", "B", "A", "A", "B", "B"],
   );
   assert.deepEqual(
     boats.map((b) => b.startAt),
-    [300, 300, 300, 480, 480, 480],
+    [300, 300, 300, 480, 480, 480, 300, 300, 480, 480],
   );
   for (const boat of boats) {
     for (const [i, t] of [boat.startAt, boat.round, boat.finish].entries()) {
@@ -39,10 +45,11 @@ test("both screens delay starts, positions and results all the way to X", () => 
   assert.equal(race.frame().boats.length, 0);
   for (let t = 300; t <= end + 10; t++) {
     race.advance(t);
-    for (const d of race.devices.slice(12)) {
+    for (const d of race.devices.slice(12, 14)) {
       const frame = d.frame;
       assert.equal(frame.clock, d.last - 600);
-      assert.equal(frame.boats.length, 6);
+      assert.equal(frame.boats.length, 10);
+      assert.equal(frame.entries, 10);
       for (const p of frame.boats) {
         assert.ok(p.time <= t - 300);
         assert.deepEqual(p.trail.at(-1), [p.lat, p.lon]);
@@ -57,8 +64,8 @@ test("both screens delay starts, positions and results all the way to X", () => 
   }
   assert.ok(race.devices.every((d) => d.events > 0));
   assert.equal(race.log.filter((l) => l.state === "Rounded C").length, 4);
-  for (const d of race.devices.slice(12)) {
-    assert.equal(d.frame.results.length, 6);
+  for (const d of race.devices.slice(12, 14)) {
+    assert.equal(d.frame.results.length, 10);
     assert.ok(
       d.frame.boats.every((p) => p.stage === "Finished" && p.elapsed > 0),
     );
@@ -113,13 +120,13 @@ test("public endpoint ignores client timestamps, IDs and credentials and fails c
 });
 
 
-test("hosted demo loops from delayed prestart through all six results", () => {
+test("hosted demo loops from delayed prestart through all ten results", () => {
   const period = (end + 120 - 540) * 100;
   assert.equal(demoTime(0), 540);
   assert.equal(demoTime(period), 540);
   assert.equal(demoTime(1000), 550);
   const race = new Race();
   race.advance(demoTime(period - 1));
-  assert.equal(race.devices[12].frame.results.length, 6);
-  assert.equal(race.devices[13].frame.results.length, 6);
+  assert.equal(race.devices[12].frame.results.length, 10);
+  assert.equal(race.devices[13].frame.results.length, 10);
 });
