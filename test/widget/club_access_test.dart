@@ -174,6 +174,8 @@ void main() {
     expect(find.text('private'), findsNothing);
     expect(find.textContaining('Watch race'), findsOneWidget);
     expect(find.text('Past race replays'), findsOneWidget);
+    expect(find.text('Learn more'), findsOneWidget);
+    expect(find.text('Docs'), findsOneWidget);
     await tester.tap(find.text('Create account'));
     await tester.pumpAndSettle();
     expect(find.textContaining('administrator'), findsOneWidget);

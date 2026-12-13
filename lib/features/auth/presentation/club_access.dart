@@ -486,6 +486,23 @@ class _AccountFormState extends ConsumerState<AccountForm> {
                   onPressed: busy ? null : resetPassword,
                   child: const Text('Forgot password?'),
                 ),
+                if (AppConfig.clubSlug == 'mpyc') ...[
+                  const Divider(height: 32),
+                  Text(
+                    'Learn more',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.menu_book_outlined),
+                    label: const Text('Docs'),
+                    onPressed: () => launchUrl(
+                      _displayUrl('/docs/'),
+                      webOnlyWindowName: '_self',
+                    ),
+                  ),
+                ],
               ] else
                 TextButton(
                   onPressed: busy
