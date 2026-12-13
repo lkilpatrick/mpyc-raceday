@@ -56,7 +56,8 @@ latest relevant checkpoint. Chat history and local changes do not travel with Gi
 Follow the checked-out branch's CI. Run `flutter pub get`, `flutter analyze`,
 `flutter test` and the package tests in `.github/workflows/flutter-ci.yml`.
 Build web with `flutter build web --release -t lib/main_web.dart`.
-For Android use `flutter build apk --debug -t lib/main_mobile.dart` on Razer.
+For Android use `flutter build apk --debug -t lib/main_mobile.dart` on Razer or Mac
+(Mac emulator setup: see HANDOFF, AVD `RaceDay_Pixel_API36`).
 For iOS use `flutter build ios --simulator -t lib/main_mobile.dart` (or target
 a booted arm64 simulator UDID on Xcode 27+) on Mac.
 Run `npm test` from `cloudflare/` and `node --test supabase/functions/tests/*.test.mjs`.
