@@ -6,7 +6,13 @@ const svg = (tag, attrs, text, parent = $("map")) => {
   parent.append(el);
   return el;
 };
-const color = (b) => (b.fleet === "B" ? "#ffbb68" : "#67efda");
+// One distinct colour per boat for hull, track and standings chip.
+const PALETTE = [
+  "#ef4444", "#f97316", "#eab308", "#22c55e", "#14b8a6",
+  "#3b82f6", "#8b5cf6", "#ec4899", "#06b6d4", "#84cc16",
+];
+const color = (b) => PALETTE[(Number(b.id) - 1) % PALETTE.length] ?? PALETTE[0];
+const classColor = (fleet) => (fleet === "B" ? "#ffbb68" : "#67efda");
 const digits = (n) => String(n).padStart(2, "0");
 const clock = (t) =>
   (t < 0 ? "−" : "") +
@@ -242,88 +248,31 @@ function chart({ marks, boats }) {
     renderedStaticKey = lockedViewKey;
   }
 
-  // Only redraw moving boat trails, boat icons, and boat labels each tick.
+  // Only redraw boat tracks and hulls each tick. A dark casing keeps light
+  // colours readable on the pale basemap.
   dynamicLayer.replaceChildren();
-  for (const b of boats)
-    line(
-      b.trail.map(([lat, lon]) => project(lat, lon)),
-      color(b),
-      4,
-      { opacity: 0.85 },
-      dynamicLayer,
-    );
-  const labels = [];
+  const round = { "stroke-linejoin": "round", "stroke-linecap": "round" };
+  for (const b of boats) {
+    const pts = b.trail.map(([lat, lon]) => project(lat, lon));
+    line(pts, "#041a2b", 4.5, { opacity: 0.35, ...round }, dynamicLayer);
+    line(pts, b.stale ? "#a1adbb" : color(b), 2.5, round, dynamicLayer);
+  }
   for (const b of boats) {
     const [x, y] = point(b),
       tone = b.stale ? "#a1adbb" : color(b);
     svg(
       "path",
       {
-        d: "M0 -17 Q13 -3 9 12 L-9 12 Q-13 -3 0 -17Z",
+        d: "M0 -11 Q8.5 -2 6 8 L-6 8 Q-8.5 -2 0 -11Z",
         transform:
           "translate(" + x + " " + y + ") rotate(" + (b.heading || 0) + ")",
         fill: tone,
         stroke: "#041a2b",
-        "stroke-width": 2.6,
+        "stroke-width": 1.8,
       },
       null,
       dynamicLayer,
     );
-    // Keep identifiers readable even in a crowded start or finish.
-    const width = String(b.id).length > 2 ? 68 : 34;
-    for (let j = 0; j < 40; j++) {
-      const angle = j * 2.4 + 0.55,
-        radius = 36 + Math.floor(j / 5) * 20;
-      const lx = x + Math.cos(angle) * radius,
-        ly = y + Math.sin(angle) * radius;
-      if (
-        lx < 38 ||
-        lx > 882 ||
-        ly < 20 ||
-        ly > 626 ||
-        labels.some(
-          ([a, c]) => Math.abs(a - lx) < width + 3 && Math.abs(c - ly) < 35,
-        ) ||
-        boats.some((other) => {
-          const [a, c] = point(other);
-          return Math.abs(a - lx) < width / 2 + 12 && Math.abs(c - ly) < 23;
-        }) ||
-        route.some(
-          ([a, c], idx) =>
-            Math.abs(a - lx) < 95 &&
-            Math.abs(c + (idx === route.length - 1 ? 40 : -36) - ly) < 24,
-        )
-      )
-        continue;
-      labels.push([lx, ly]);
-      line(
-        [
-          [x, y],
-          [lx, ly],
-        ],
-        tone,
-        1.5,
-        {},
-        dynamicLayer,
-      );
-      svg(
-        "rect",
-        {
-          x: lx - width / 2,
-          y: ly - 15,
-          width,
-          height: 30,
-          rx: 9,
-          fill: "#071c2b",
-          stroke: tone,
-          "stroke-width": 2,
-        },
-        null,
-        dynamicLayer,
-      );
-      label(lx, ly + 7, b.id, tone, 19, dynamicLayer);
-      break;
-    }
   }
 }
 function element(tag, cls, text) {
@@ -353,7 +302,7 @@ function render(frame) {
   $("course").textContent = marks.map((m) => m.code).join("   →   ");
   $("listTitle").textContent = demo ? "Class standings" : "Fleet tracker";
   $("count").textContent = demo
-    ? results.length + " / 6 finished"
+    ? results.length + " / " + (frame.entries ?? boats.length) + " finished"
     : boats.length + " tracked";
   $("notice").hidden = boats.length > 0;
   $("notice").textContent =
@@ -365,7 +314,7 @@ function render(frame) {
     const group = boats.filter((b) => !demo || b.fleet === fleet);
     if (!group.length) continue;
     const header = element("div", "group", "");
-    header.style.setProperty("--color", color(group[0]));
+    header.style.setProperty("--color", demo ? classColor(fleet) : "#67efda");
     const until = (fleet === "A" ? 0 : 180) - frame.clock;
     header.append(
       element("span", "", demo ? "CLASS " + fleet : "BOATS"),

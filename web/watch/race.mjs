@@ -12,7 +12,16 @@ const names = [
   "Blue Heron",
   "Meridian",
   "Osprey",
+  "Tern",
+  "Wildcat",
+  "Saltwind",
+  "Halcyon",
 ];
+// The first six keep their classes so the 14 simulator sign-ins still match.
+const fleets = "AAABBBAABB";
+const speeds = [6.4, 6.2, 6.05, 5.6, 5.45, 5.25, 6.3, 5.95, 5.5, 5.35];
+// Within-class slot spreads boats on the start line and at the marks.
+const slot = (i) => [...fleets.slice(0, i)].filter((f) => f === fleets[i]).length;
 const east = 60 * Math.cos((marks[0].lat * Math.PI) / 180);
 const xy = marks.map((m) => [
   (m.lon - marks[0].lon) * east,
@@ -30,34 +39,38 @@ const coord = ([x, y]) => ({
 // ease onto a reach and cross the line beside X. Coordinates in nautical miles.
 function course(i) {
   const [start, c, x] = xy;
-  const lane = ((i % 3) - 1) * 0.04,
-    side = i % 2 ? -1 : 1;
-  const origin = shift(start, 0, 0.025 + i * 0.013);
+  // Each boat picks its own lane and tack width so tracks fan out.
+  const lane = (((i * 7) % 10) - 4.5) * 0.011,
+    side = i % 2 ? -1 : 1,
+    width = 0.7 + 0.15 * ((i * 3) % 5),
+    shiftTack = 0.035 * (((i * 3) % 5) - 2);
+  const j = slot(i);
+  const origin = shift(start, 0, 0.025 + j * 0.022);
   const path = [origin];
   for (const [f, offset] of [
     [0.19, 0.14],
     [0.46, -0.07],
     [0.72, 0.13],
   ]) {
-    path.push(shift(mix(origin, c, f), 0, side * offset + lane));
+    path.push(shift(mix(origin, c, f + shiftTack), 0, side * offset * width + lane));
   }
-  const radius = 0.016 + i * 0.004;
+  const radius = 0.016 + j * 0.006;
   for (const angle of [70, 120, 175, 220]) {
     const rad = (angle * Math.PI) / 180;
     path.push(shift(c, radius * Math.cos(rad), radius * Math.sin(rad)));
   }
   path.push(
     shift(mix(c, x, 0.52), lane, lane * 0.7),
-    shift(x, 0.012 + i * 0.009, 0),
+    shift(x, 0.012 + j * 0.014, 0),
   );
-  const startAt = i < 3 ? 300 : 480;
+  const startAt = fleets[i] === "A" ? 300 : 480;
   let total = 0,
     time = startAt;
   const legs = path.slice(1).map((to, k) => {
     const from = path[k],
       length = distance(from, to);
     const speed =
-      [6.4, 6.2, 6.05, 5.6, 5.45, 5.25][i] *
+      speeds[i] *
       (k >= 7 ? 1.16 : k >= 4 ? 0.72 : 1) *
       (1 + 0.065 * Math.sin(3 * i + k));
     const segment = { from, to, speed, at: time, along: total, length };
@@ -77,7 +90,7 @@ function course(i) {
 export const boats = names.map((name, i) => ({
   name,
   id: i + 1,
-  fleet: i < 3 ? "A" : "B",
+  fleet: fleets[i],
   ...course(i),
 }));
 export const end = Math.max(...boats.map((b) => b.finish)) + DELAY;
@@ -131,10 +144,12 @@ function device(role, os, name, boat) {
 export class Race {
   constructor() {
     this.time = -1;
+    // Devices 1-14 match the simulator sign-ins: six skippers, four crew,
+    // two RC boats, two spectators. Skippers of boats 7-10 follow them.
+    const skipper = (b, i) =>
+      device("Skipper", i < 4 || i > 7 ? "iOS" : "Android", b.name, b.id);
     this.devices = [
-      ...boats.map((b, i) =>
-        device("Skipper", i < 4 ? "iOS" : "Android", b.name, b.id),
-      ),
+      ...boats.slice(0, 6).map(skipper),
       ...[0, 1, 3, 4].map((i, k) =>
         device("Crew", k % 2 ? "Android" : "iOS", boats[i].name, boats[i].id),
       ),
@@ -142,7 +157,9 @@ export class Race {
       device("RC", "Android", "Finish boat"),
       device("Spectator", "iOS", "Clubhouse"),
       device("Spectator", "Android", "Web spectator"),
+      ...boats.slice(6).map((b, k) => skipper(b, k + 6)),
     ];
+    this.skippers = boats.map((_, i) => this.devices[i < 6 ? i : i + 8]);
     this.tracks = boats.map(() => []);
     this.log = [];
     this.starts = new Set();
@@ -158,7 +175,7 @@ export class Race {
   advance(target) {
     while (this.time < Math.min(Math.floor(target), end + 120)) {
       const t = ++this.time;
-      const [starter, finisher] = this.devices.slice(10);
+      const [starter, finisher] = this.devices.slice(10, 12);
       if (starter.online) {
         for (const [fleet, gun] of [
           ["A", 300],
@@ -177,7 +194,7 @@ export class Race {
         }
       }
       for (const [i, b] of boats.entries()) {
-        const d = this.devices[i],
+        const d = this.skippers[i],
           p = position(b, t);
         if (d.online && (t % 3 === 0 || t === b.finish) && t <= b.finish) {
           if (t === 0) this.record(d, "Checked in", true);
@@ -200,7 +217,7 @@ export class Race {
         if (t === b.round) this.record(d, "Rounded C", true);
         if (t === b.finish) this.record(d, "Across X", true);
       }
-      for (const d of this.devices.slice(12)) {
+      for (const d of this.devices.slice(12, 14)) {
         if (d.online && t % (d.os === "iOS" ? 3 : 5) === 0) {
           d.frame = this.frame();
           this.record(
@@ -224,8 +241,10 @@ export class Race {
         {
           ...p,
           stale: p.stage !== "Finished" && cutoff - p.time > 30,
+          // Whole course so far, from the start gun. Prestart milling is left out.
           trail: track
-            .slice(Math.max(0, last - 45), last + 1)
+            .slice(0, last + 1)
+            .filter((q, k, all) => q.stage !== "Prestart" || k === all.length - 1)
             .map(({ lat, lon }) => [lat, lon]),
         },
       ];
@@ -235,6 +254,7 @@ export class Race {
       title: "Course 29",
       marks,
       boats: visible,
+      entries: boats.length,
       delay: DELAY,
       clock: cutoff - 300,
       results: this.results.filter((r) => r.time <= cutoff),
