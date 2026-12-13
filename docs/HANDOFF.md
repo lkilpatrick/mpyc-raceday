@@ -97,14 +97,14 @@ with this section, this section wins.
   id is deleted (body ignored), service role key stays in the Worker secret.
 - Bug found and fixed: deleting a login linked to a `members` roster row failed,
   because the FK's `on delete set null` ran through `members_guard_self_update`
-  with no JWT. Migration `20261213203000_account_deletion_unlink.sql` lets that
+  with no JWT. Migration `20261213215829_account_deletion_unlink.sql` lets that
   unlink through only when the login no longer exists; test
-  `supabase/tests/account_deletion_test.sql`. **Until this migration is applied to
-  live Supabase, deletion fails safely (nothing deleted, error shown) for linked members.**
+  `supabase/tests/account_deletion_test.sql`. Applied to live 2026-12-13 21:58 UTC
+  (Luke-approved); the SQL test passed 5/5 on live inside a rolled-back transaction
+  with throwaway users (no leftovers). PR #36 is merged and deployed.
 
 ### Open items (owner = who must act)
 1. **Store upload** (Luke unless noted). App ID `org.sailsc.raceday`, Apple team `S3KNRH23V4`.
-   - Apply migration `20261213203000_account_deletion_unlink` to live (needs Luke's OK; agent runs it).
    - iOS: Apple Distribution certificate + App Store provisioning profile, App Store
      Connect app record, archive and upload, TestFlight internal testers, then review.
    - Android: create an upload keystore (keep it out of git), `key.properties` +
