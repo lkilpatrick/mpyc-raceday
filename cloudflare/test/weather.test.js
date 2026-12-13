@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { normalizeNws, normalizeCoops, NWS_STATIONS, COOPS_STATIONS } from "../src/weather.js";
+import {
+  normalizeNws, normalizeCoops, NWS_STATIONS, COOPS_STATIONS,
+  resolveStationConfig,
+} from "../src/weather.js";
 
 test("normalizeNws converts km/h, Celsius and Pa", () => {
   const out = normalizeNws({
@@ -65,4 +68,39 @@ test("pickPrimary prefers the MPYC station, then airport, then WU", () => {
   assert.equal(pickPrimary([s("MPYC_AMBIENT", "x"), s("KOAR"), s("KMRY")]).stationId, "KMRY");
   assert.equal(pickPrimary([s("MPYC_AMBIENT", "x"), s("KCAMONTE115")]).stationId, "KCAMONTE115");
   assert.equal(pickPrimary([s("9413450")]), null);
+});
+
+test("resolveStationConfig reads club settings and env for non-MPYC clubs", () => {
+  const empty = resolveStationConfig({ CLUB_SLUG: "scyc" });
+  assert.deepEqual(empty, { ambient: [], nws: [], coops: [], wu: [] });
+
+  const fromSettings = resolveStationConfig(
+    { CLUB_SLUG: "scyc" },
+    {
+      ambientDashboardId: "abc123",
+      ambientStationName: "SCYC Dock",
+      nwsStations: "KWVI, KSJC",
+      coopsStationId: "9413745",
+      wuStations: "KCASANTA12",
+    },
+  );
+  assert.equal(fromSettings.ambient[0].dashboardId, "abc123");
+  assert.equal(fromSettings.ambient[0].name, "SCYC Dock");
+  assert.deepEqual(fromSettings.nws.map((x) => x.id), ["KWVI", "KSJC"]);
+  assert.deepEqual(fromSettings.coops.map((x) => x.id), ["9413745"]);
+  assert.deepEqual(fromSettings.wu.map((x) => x.id), ["KCASANTA12"]);
+
+  const fromEnv = resolveStationConfig({
+    CLUB_SLUG: "scyc",
+    WEATHER_STATIONS_JSON: JSON.stringify({ nwsStations: ["KSFO"] }),
+  });
+  assert.deepEqual(fromEnv.nws.map((x) => x.id), ["KSFO"]);
+
+  assert.equal(
+    pickPrimary([
+      { stationId: "KWVI", stationType: "nws", error: null },
+      { stationId: "CLUB_AMBIENT", stationType: "ambient", station: { isPrimary: true }, error: null },
+    ]).stationId,
+    "CLUB_AMBIENT",
+  );
 });

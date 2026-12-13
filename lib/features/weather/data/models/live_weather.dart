@@ -99,7 +99,7 @@ class StationInfo {
 
   factory StationInfo.fromMap(Map<String, dynamic> data) {
     return StationInfo(
-      name: data['name'] as String? ?? 'MPYC Weather Station',
+      name: data['name'] as String? ?? 'Club Weather Station',
       lat: (data['lat'] as num?)?.toDouble() ?? 36.6053,
       lon: (data['lon'] as num?)?.toDouble() ?? -121.8885,
       id: data['id'] as String?,

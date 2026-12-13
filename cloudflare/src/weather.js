@@ -7,7 +7,7 @@
 
 const NOAA_BASE_URL = "https://api.weather.gov";
 const COOPS_BASE_URL = "https://api.tidesandcurrents.noaa.gov/api/prod/datagetter";
-const NOAA_USER_AGENT = "MPYCRaceDay/1.0 (contact@mpyc.org)";
+const NOAA_USER_AGENT = "RaceDayWeather/1.0 (https://raceday.app)";
 const MS_TO_KTS = 1.94384;
 
 const AMBIENT_DASHBOARD_ID = "c9abd46f417ec863a55314fa860ddec2";
@@ -132,7 +132,7 @@ export function normalizeAmbient(data, cfg) {
     humidity: humidity !== null ? Math.round(humidity) : null,
     pressureInHg: data.baromrelin ?? data.baromabsin ?? null,
     waterTempF: null,
-    textDescription: `MPYC Station — ${speedMph} mph ${dirLabel(dirDeg)}`,
+    textDescription: `${cfg.name || "Club Station"} — ${speedMph} mph ${dirLabel(dirDeg)}`,
     observedAt: isoOrNow(data.dateutc),
     source: "ambient",
     stationType: "ambient",
@@ -266,24 +266,120 @@ async function fetchCoops(cfg) {
   return normalizeCoops(data, cfg);
 }
 
-/// Primary reading: MPYC's own station, else the nearest working wind
-/// station in the Cloud Function's fallback order.
+function parseIdList(val) {
+  if (!val) return [];
+  if (Array.isArray(val)) return val.map((v) => String(v).trim()).filter(Boolean);
+  return String(val)
+    .split(/[\s,;]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+function normalizeStationList(raw, type, defaults = {}) {
+  if (!raw) return [];
+  if (Array.isArray(raw) && raw.every((x) => x && typeof x === "object")) {
+    return raw
+      .filter((x) => x.id || x.dashboardId)
+      .map((x, idx) => ({
+        id: String(x.id || `${type.toUpperCase()}_${idx + 1}`).trim(),
+        name: String(x.name || x.id || defaults.name || "Station").trim(),
+        lat: Number.isFinite(Number(x.lat)) ? Number(x.lat) : null,
+        lon: Number.isFinite(Number(x.lon)) ? Number(x.lon) : null,
+        distanceMi: Number.isFinite(Number(x.distanceMi)) ? Number(x.distanceMi) : 0,
+        isPrimary: Boolean(x.isPrimary ?? defaults.isPrimary ?? false),
+        type,
+        ...(x.dashboardId ? { dashboardId: String(x.dashboardId).trim() } : {}),
+      }));
+  }
+  return parseIdList(raw).map((id) => ({
+    id,
+    name: defaults.name ? `${defaults.name} (${id})` : id,
+    lat: null,
+    lon: null,
+    distanceMi: 0,
+    isPrimary: Boolean(defaults.isPrimary ?? false),
+    type,
+  }));
+}
+
+function stationsFromFlat(cfg) {
+  if (!cfg || typeof cfg !== "object") return null;
+  const ambient = [];
+  if (cfg.ambient) {
+    ambient.push(...normalizeStationList(cfg.ambient, "ambient", { isPrimary: true, name: "Club Weather Station" }));
+  } else if (cfg.ambientDashboardId && String(cfg.ambientDashboardId).trim()) {
+    ambient.push({
+      id: String(cfg.ambientStationId || "CLUB_AMBIENT").trim(),
+      name: String(cfg.ambientStationName || "Club Weather Station").trim(),
+      lat: Number.isFinite(Number(cfg.lat)) ? Number(cfg.lat) : null,
+      lon: Number.isFinite(Number(cfg.lon)) ? Number(cfg.lon) : null,
+      distanceMi: 0,
+      isPrimary: true,
+      type: "ambient",
+      dashboardId: String(cfg.ambientDashboardId).trim(),
+    });
+  }
+  const nws = normalizeStationList(cfg.nws ?? cfg.nwsStations, "nws");
+  const coops = normalizeStationList(cfg.coops ?? cfg.coopsStationId ?? cfg.coopsStations, "coops", { name: "NOAA Tide" });
+  const wu = normalizeStationList(cfg.wu ?? cfg.wuStations, "wunderground");
+  if (!ambient.length && !nws.length && !coops.length && !wu.length) return null;
+  return { ambient, nws, coops, wu };
+}
+
+/// Resolves weather stations from (1) club_settings.weather, (2) Worker env
+/// WEATHER_STATIONS_JSON, or (3) MPYC defaults when CLUB_SLUG is unset or "mpyc".
+export function resolveStationConfig(env = {}, clubWeatherSettings = null) {
+  const fromSettings = stationsFromFlat(clubWeatherSettings);
+  if (fromSettings) return fromSettings;
+
+  if (env.WEATHER_STATIONS_JSON) {
+    try {
+      const parsed = JSON.parse(env.WEATHER_STATIONS_JSON);
+      const fromEnv = stationsFromFlat(parsed);
+      if (fromEnv) return fromEnv;
+    } catch {
+      // Ignore malformed WEATHER_STATIONS_JSON and fall through safely.
+    }
+  }
+
+  if (!env.CLUB_SLUG || env.CLUB_SLUG === "mpyc") {
+    return {
+      ambient: AMBIENT_STATIONS,
+      nws: NWS_STATIONS,
+      coops: COOPS_STATIONS,
+      wu: WU_STATIONS,
+    };
+  }
+  return { ambient: [], nws: [], coops: [], wu: [] };
+}
+
+/// Primary reading: club's primary/Ambient station first, then NWS/airport,
+/// then Weather Underground, preserving MPYC fallback order.
 export function pickPrimary(stations) {
-  const ok = (id) => stations.find((s) => s.stationId === id && !s.error);
+  const valid = stations.filter((s) => s && !s.error);
+  const ok = (id) => valid.find((s) => s.stationId === id);
   for (const id of ["MPYC_AMBIENT", "KMRY", "KOAR", ...WU_STATIONS.map((s) => s.id)]) {
     const hit = ok(id);
     if (hit) return hit;
   }
-  return null;
+  return (
+    valid.find((s) => s.station?.isPrimary && s.stationType !== "coops") ||
+    valid.find((s) => s.stationType === "ambient") ||
+    valid.find((s) => s.stationType === "nws") ||
+    valid.find((s) => s.stationType === "wunderground") ||
+    null
+  );
 }
 
-export async function fetchAllStations(env = {}) {
+export async function fetchAllStations(env = {}, clubWeatherSettings = null) {
+  const { ambient, nws, coops, wu } = resolveStationConfig(env, clubWeatherSettings);
   const jobs = [
-    ...AMBIENT_STATIONS.map((cfg) => [cfg, (c) => fetchAmbient(c, env)]),
-    ...NWS_STATIONS.map((cfg) => [cfg, fetchNws]),
-    ...COOPS_STATIONS.map((cfg) => [cfg, fetchCoops]),
-    ...WU_STATIONS.map((cfg) => [cfg, fetchWu]),
+    ...ambient.map((cfg) => [cfg, (c) => fetchAmbient(c, env)]),
+    ...nws.map((cfg) => [cfg, fetchNws]),
+    ...coops.map((cfg) => [cfg, fetchCoops]),
+    ...wu.map((cfg) => [cfg, fetchWu]),
   ];
+  if (!jobs.length) return [];
   const fetchedAt = new Date().toISOString();
   const results = await Promise.allSettled(jobs.map(([cfg, fn]) => fn(cfg)));
   return results.map((r, i) => {

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mpyc_raceday/core/club_branding_provider.dart';
 import 'package:mpyc_raceday/core/theme.dart';
 
 import '../../../weather/data/models/live_weather.dart';
@@ -29,6 +30,7 @@ class _CourseSheetPageState extends ConsumerState<CourseSheetPage> {
 
   @override
   Widget build(BuildContext context) {
+    final brand = ref.watch(clubBrandingProvider);
     final weatherAsync = ref.watch(liveWeatherProvider);
     final coursesGrouped = ref.watch(coursesGroupedByWindProvider);
     final allCourses = ref.watch(allCoursesProvider);
@@ -57,12 +59,12 @@ class _CourseSheetPageState extends ConsumerState<CourseSheetPage> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('MPYC Courses',
+                  Text('${brand.shortName} Courses',
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
                             fontWeight: FontWeight.w900,
                             letterSpacing: 1.5,
                           )),
-                  Text('Monterey Peninsula Yacht Club',
+                  Text(brand.clubName,
                       style: TextStyle(
                           fontSize: 12, color: Colors.grey.shade500)),
                 ],

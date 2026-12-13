@@ -1,10 +1,10 @@
-# MPYC RaceSheet
+# RaceDay
 
 <p align="center">
-  <img src="assets/images/burgee.png" alt="MPYC Burgee" width="140" />
+  <img src="assets/images/burgee.png" alt="Club Burgee" width="140" />
 </p>
 
-<h3 align="center">The complete digital race management platform for<br/><strong>Monterey Peninsula Yacht Club</strong></h3>
+<h3 align="center">The complete digital race management platform for<br/><strong>Yacht Clubs &amp; Sailing Fleets</strong></h3>
 
 <p align="center">
   <em>From the starting horn to the final score — every aspect of race day, in the palm of your hand.</em>
@@ -14,9 +14,9 @@
 
 > **Using the app?** See the [user guide](docs/user/README.md) for race committee, skippers, crew, viewers and club admins.
 
-## What Is MPYC Race Day?
+## What Is RaceDay?
 
-MPYC Race Day is a **purpose-built, real-time race management system** that transforms how our club runs sailboat racing. It replaces clipboards, paper sign-ins, VHF confusion, and post-race spreadsheets with a single, beautiful platform that connects everyone — from the Race Committee on the water to skippers at the helm, crew on the rail, and spectators on the dock.
+RaceDay is a **purpose-built, real-time race management system** that transforms how yacht clubs run sailboat racing. It replaces clipboards, paper sign-ins, VHF confusion, and post-race spreadsheets with a single, beautiful platform that connects everyone — from the Race Committee on the water to skippers at the helm, crew on the rail, and spectators on the dock.
 
 **One app. Every role. Every race.**
 
@@ -73,7 +73,7 @@ Streamlined race-day workflow for the person in charge of the boat.
 - **Auto-Stop on Abandon** — If RC abandons the race, tracking stops automatically.
 - **Incident / Protest Filing** — Type selector (Protest / Incident / Note), auto-captures GPS position, weather snapshot, current race event, and time. Location on course picker, other boat sail numbers, description. Sends to RC for review.
 - **Results Review** — Browse recent race results with expandable finish tables. Your boat highlighted with "(You)" label. Shows position, elapsed time, and letter score.
-- **Racing Rules Reference** — Quick reference: Part 2 basics, mark-room, starting, penalties, protests, and MPYC club notes.
+- **Racing Rules Reference** — Quick reference: Part 2 basics, mark-room, starting, penalties, protests, and club notes.
 
 ### Crew Mode
 
@@ -175,7 +175,7 @@ The command center for race management, accessible to RC Chairs, Club Board, and
 - **Targeted Broadcasts** — Send to specific fleets, all racers, or the entire club.
 
 ### Weather System
-- **Multi-Source Weather** — Data from 11+ stations: NOAA (KMRY, KOAR), CO-OPS (Monterey Harbor), Weather Underground (8 PWS), AmbientWeather (club station).
+- **Multi-Source Weather** — Configurable per club in Admin Settings: AmbientWeather (club station), NOAA NWS/METAR airports, NOAA CO-OPS tide gauges, and Weather Underground PWS stations.
 - **1-Minute Updates** — the Worker `/api/weather` route serves data cached for 60 seconds.
 - **Per-Event Weather Logs** — Historical weather data tied to each race event.
 - **Station Map** — All weather stations plotted on an interactive map.
@@ -416,4 +416,4 @@ Clubspot API → clubspot-roster Edge Function → staged roster → admin appro
 
 ## License
 
-Private — Monterey Peninsula Yacht Club. Not for redistribution.
+Private — RaceDay Yacht Club Platform. See [docs/NEW_CLUB_ONBOARDING.md](docs/NEW_CLUB_ONBOARDING.md) to configure and deploy for a new yacht club.

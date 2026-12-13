@@ -18,6 +18,34 @@ function json(body, init = {}) {
   });
 }
 
+async function fetchClubWeatherSettings(env) {
+  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) return null;
+  const slug = env.CLUB_SLUG || "mpyc";
+  try {
+    const headers = {
+      apikey: env.SUPABASE_SERVICE_ROLE_KEY,
+      Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
+    };
+    const clubRes = await fetch(
+      new URL(`/rest/v1/clubs?select=id&slug=eq.${encodeURIComponent(slug)}&limit=1`, env.SUPABASE_URL),
+      { headers, signal: AbortSignal.timeout(3000) },
+    );
+    if (!clubRes.ok) return null;
+    const clubs = await clubRes.json();
+    const clubId = clubs?.[0]?.id;
+    if (!clubId) return null;
+    const setRes = await fetch(
+      new URL(`/rest/v1/club_settings?select=value&club_id=eq.${encodeURIComponent(clubId)}&key=eq.weather&limit=1`, env.SUPABASE_URL),
+      { headers, signal: AbortSignal.timeout(3000) },
+    );
+    if (!setRes.ok) return null;
+    const rows = await setRes.json();
+    return rows?.[0]?.value ?? null;
+  } catch {
+    return null;
+  }
+}
+
 async function weather(request, env, ctx) {
   // Edge cache keyed on the URL: at most one upstream NOAA call per minute
   // per Cloudflare location, replacing the every-minute Cloud Scheduler job.
@@ -29,7 +57,8 @@ async function weather(request, env, ctx) {
     res.headers.set("x-cache", "HIT");
     return res;
   }
-  const stations = await fetchAllStations(env);
+  const clubSettings = await fetchClubWeatherSettings(env);
+  const stations = await fetchAllStations(env, clubSettings);
   const res = json(
     { fetchedAt: new Date().toISOString(), primary: pickPrimary(stations), stations },
     { headers: { "cache-control": `public, max-age=${WEATHER_CACHE_SECONDS}`, "x-cache": "MISS" } },
@@ -122,7 +151,6 @@ export default {
       case "/api/push/dispatch":
         return handleDispatch(request, env, ctx, json);
       case "/api/weather":
-        if (env.CLUB_SLUG && env.CLUB_SLUG !== "mpyc") return json({ stations: [] });
         return weather(request, env, ctx);
       default:
         return json({ error: "Not found" }, { status: 404 });

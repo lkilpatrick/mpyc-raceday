@@ -7,6 +7,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:mpyc_raceday/shared/widgets/race_map_view.dart';
 
 import '../../../../core/app_config.dart';
+import '../../../../core/club_branding_provider.dart';
 import '../../../demo/demo_mode_service.dart';
 import '../../../rc_race/presentation/rc_live_providers.dart';
 import '../../../rc_race/presentation/rc_race_providers.dart';
@@ -594,7 +595,6 @@ class _FleetMap extends ConsumerWidget {
   const _FleetMap(this.eventId, {this.fullscreen = false});
   final String eventId;
   final bool fullscreen;
-  static const _mpycCenter = LatLng(36.6022, -121.8899);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -731,7 +731,7 @@ class _FleetMap extends ConsumerWidget {
     return Stack(
       children: [
         RaceMapView(
-          initialCenter: _mpycCenter,
+          initialCenter: ref.watch(clubMapConfigProvider).center,
           initialZoom: fullscreen ? 14 : 13.5,
           pins: pins,
         ),

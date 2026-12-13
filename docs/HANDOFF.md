@@ -1,5 +1,21 @@
 # RaceDay handoff · 2026-12-13
 
+## Branch checkpoint (`feat/club-configurable-settings`)
+
+**Antigravity · Razer PC · `feat/club-configurable-settings` (includes `fix/web-course-marks-first-click`) · 2026-12-13 12:06 PST · Unhardcode weather stations, map center, club branding, and de-brand docs**
+
+- **Weather stations (`cloudflare/src/weather.js`, `cloudflare/src/index.js`, `lib/features/admin/presentation/web/system_settings_page.dart`):**
+  - Added `resolveStationConfig(env, clubWeatherSettings)` reading station IDs from Supabase `club_settings` (`weather`) or Worker `WEATHER_STATIONS_JSON` (falling back to MPYC stations only when `CLUB_SLUG` is unset or `mpyc`), and generalized `pickPrimary` / `normalizeAmbient`.
+  - Added Weather Stations settings UI (`ambientDashboardId`, `ambientStationName`, `nwsStations`, `coopsStationId`, `wuStations`) in Admin → System Settings → Weather.
+- **Map center & Club Identity (`lib/core/club_branding_provider.dart`, `system_settings_page.dart`, `course_map_widget.dart`, `rc_home_screen.dart`, `spectator_screen.dart`, `rc_running_step.dart`, `race_replay_viewer.dart`, `weather_log_page.dart`):**
+  - Added `clubMapConfigProvider` (reads `club_settings.race` `mapCenterLat`/`mapCenterLon`/`mapDefaultZoom`) and `ClubMapConfig.centroid(...)` so maps auto-center on club marks or club settings rather than hardcoded Monterey Bay coordinates.
+  - Layered `clubBrandingProvider` over `club_settings.branding` + `clubs` + `AppConfig` and added Club Identity + Race Area Map Defaults fields in Admin → System Settings → Race.
+- **UI copy & mobile entry (`cloudflare/src/entry.js`, `cloudflare/club-build.js`, `course_sheet_page.dart`, `login_screen.dart`, `web_login_page.dart`, `no_access_page.dart`, `admin_dashboard_page.dart`, `season_calendar_page.dart`, `weather_log_page.dart`, `live_weather.dart`, `noaa_weather_service.dart`, `racing_rules_reference_screen.dart`):** replaced hardcoded MPYC/Monterey UI copy with `clubBrandingProvider` / Worker `CLUB_NAME` & `CLUB_SHORT_NAME`.
+- **Docs & onboarding (`site/`, `README.md`, `docs/NEW_CLUB_ONBOARDING.md`):** de-branded docs site and README to RaceDay and added the new-club onboarding runbook.
+- **Checks:** `flutter analyze` (`No issues found!`), `flutter test` (`486/486 passed`), `flutter build web --release -t lib/main_web.dart` (`Built build\web`), Cloudflare Worker `npm test` (`29/29 passed`), Docs site `npm test` (`5/5 passed`). Not merged to `main` yet (awaiting owner approval to merge & deploy).
+
+---
+
 ## Branch checkpoint (`fix/web-course-marks-first-click`)
 
 **Antigravity · Razer PC · `fix/web-course-marks-first-click` (from `origin/main` `e3dd4d4`) · 2026-12-13 11:54 PST · Web course first-click marks, calendar CSV import, audit log, and RBAC CRUD fixes**

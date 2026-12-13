@@ -404,6 +404,11 @@ class _WeatherSettingsTabState extends State<_WeatherSettingsTab> {
   double _windAlertThreshold = 25;
   int _pollingMinutes = 15;
   String _units = 'imperial';
+  final _ambientDashboardCtrl = TextEditingController();
+  final _ambientNameCtrl = TextEditingController();
+  final _nwsStationsCtrl = TextEditingController();
+  final _coopsStationCtrl = TextEditingController();
+  final _wuStationsCtrl = TextEditingController();
   bool _loading = true;
 
   @override
@@ -412,32 +417,49 @@ class _WeatherSettingsTabState extends State<_WeatherSettingsTab> {
     _loadSettings();
   }
 
+  @override
+  void dispose() {
+    _ambientDashboardCtrl.dispose();
+    _ambientNameCtrl.dispose();
+    _nwsStationsCtrl.dispose();
+    _coopsStationCtrl.dispose();
+    _wuStationsCtrl.dispose();
+    super.dispose();
+  }
+
   Future<void> _loadSettings() async {
     try {
       final d = await ClubSettingsStore().get('weather');
       _windAlertThreshold = (d['windAlertThreshold'] as num?)?.toDouble() ?? 25;
       _pollingMinutes = (d['pollingMinutes'] as num?)?.toInt() ?? 15;
       _units = d['units'] as String? ?? 'imperial';
+      _ambientDashboardCtrl.text = d['ambientDashboardId'] as String? ?? '';
+      _ambientNameCtrl.text = d['ambientStationName'] as String? ?? '';
+      _nwsStationsCtrl.text = d['nwsStations'] as String? ?? '';
+      _coopsStationCtrl.text = d['coopsStationId'] as String? ?? '';
+      _wuStationsCtrl.text = d['wuStations'] as String? ?? '';
     } catch (_) {}
     if (mounted) setState(() => _loading = false);
   }
 
   Future<void> _save() async {
-    await ClubSettingsStore().set('weather', {
+    final payload = <String, Object?>{
       'windAlertThreshold': _windAlertThreshold,
       'pollingMinutes': _pollingMinutes,
       'units': _units,
-    });
+      'ambientDashboardId': _ambientDashboardCtrl.text.trim(),
+      'ambientStationName': _ambientNameCtrl.text.trim(),
+      'nwsStations': _nwsStationsCtrl.text.trim(),
+      'coopsStationId': _coopsStationCtrl.text.trim(),
+      'wuStations': _wuStationsCtrl.text.trim(),
+    };
+    await ClubSettingsStore().set('weather', payload);
     unawaited(AuditService().log(
       action: 'update_settings',
       entityType: 'club_settings',
       entityId: 'weather',
       category: 'settings',
-      details: {
-        'windAlertThreshold': _windAlertThreshold,
-        'pollingMinutes': _pollingMinutes,
-        'units': _units,
-      },
+      details: payload,
     ));
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -503,6 +525,74 @@ class _WeatherSettingsTabState extends State<_WeatherSettingsTab> {
               onChanged: (v) => setState(() => _units = v ?? 'imperial'),
             ),
           ),
+          const SizedBox(height: 24),
+          const Text('Weather Stations',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+          const SizedBox(height: 4),
+          Text(
+            'Configure local weather feeds for this club. Leave blank to use deployment defaults.',
+            style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: 420,
+            child: TextField(
+              controller: _ambientDashboardCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Ambient Weather Dashboard ID',
+                hintText: 'e.g. c9abd46f417ec863a55314fa860ddec2',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: 420,
+            child: TextField(
+              controller: _ambientNameCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Primary Station Display Name',
+                hintText: 'e.g. Club Weather Station',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: 420,
+            child: TextField(
+              controller: _nwsStationsCtrl,
+              decoration: const InputDecoration(
+                labelText: 'NWS / Airport Station IDs (comma-separated)',
+                hintText: 'e.g. KMRY, KOAR',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: 420,
+            child: TextField(
+              controller: _coopsStationCtrl,
+              decoration: const InputDecoration(
+                labelText: 'NOAA CO-OPS Tide Station ID',
+                hintText: 'e.g. 9413450',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: 420,
+            child: TextField(
+              controller: _wuStationsCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Weather Underground Station IDs (comma-separated)',
+                hintText: 'e.g. KCAMONTE115, KCAPACIF27',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ),
           const SizedBox(height: 16),
           FilledButton.icon(
             onPressed: _save,
@@ -530,6 +620,11 @@ class _RaceSettingsTabState extends State<_RaceSettingsTab> {
   String _handicapSystem = 'PHRF';
   String _timingPrecision = 'seconds';
   int _startSequenceMinutes = 5;
+  final _clubNameCtrl = TextEditingController();
+  final _shortNameCtrl = TextEditingController();
+  final _mapLatCtrl = TextEditingController();
+  final _mapLonCtrl = TextEditingController();
+  final _mapZoomCtrl = TextEditingController();
   bool _loading = true;
 
   @override
@@ -538,36 +633,75 @@ class _RaceSettingsTabState extends State<_RaceSettingsTab> {
     _loadSettings();
   }
 
+  @override
+  void dispose() {
+    _clubNameCtrl.dispose();
+    _shortNameCtrl.dispose();
+    _mapLatCtrl.dispose();
+    _mapLonCtrl.dispose();
+    _mapZoomCtrl.dispose();
+    super.dispose();
+  }
+
   Future<void> _loadSettings() async {
     try {
-      final d = await ClubSettingsStore().get('race');
+      final store = ClubSettingsStore();
+      final d = await store.get('race');
       _handicapSystem = d['handicapSystem'] as String? ?? 'PHRF';
       _timingPrecision = d['timingPrecision'] as String? ?? 'seconds';
       _startSequenceMinutes = (d['startSequenceMinutes'] as num?)?.toInt() ?? 5;
+      final lat = (d['mapCenterLat'] as num?)?.toDouble();
+      final lon = (d['mapCenterLon'] as num?)?.toDouble();
+      final zoom = (d['mapDefaultZoom'] as num?)?.toDouble();
+      _mapLatCtrl.text = lat != null ? lat.toString() : '';
+      _mapLonCtrl.text = lon != null ? lon.toString() : '';
+      _mapZoomCtrl.text = zoom != null ? zoom.toString() : '';
+
+      final b = await store.get('branding');
+      _clubNameCtrl.text = b['clubName'] as String? ?? '';
+      _shortNameCtrl.text = b['shortName'] as String? ?? '';
     } catch (_) {}
     if (mounted) setState(() => _loading = false);
   }
 
   Future<void> _save() async {
-    await ClubSettingsStore().set('race', {
+    final store = ClubSettingsStore();
+    final lat = double.tryParse(_mapLatCtrl.text.trim());
+    final lon = double.tryParse(_mapLonCtrl.text.trim());
+    final zoom = double.tryParse(_mapZoomCtrl.text.trim());
+    final racePayload = <String, Object?>{
       'handicapSystem': _handicapSystem,
       'timingPrecision': _timingPrecision,
       'startSequenceMinutes': _startSequenceMinutes,
-    });
+      if (lat != null) 'mapCenterLat': lat,
+      if (lon != null) 'mapCenterLon': lon,
+      if (zoom != null) 'mapDefaultZoom': zoom,
+    };
+    await store.set('race', racePayload);
+
+    final clubName = _clubNameCtrl.text.trim();
+    final shortName = _shortNameCtrl.text.trim();
+    if (clubName.isNotEmpty || shortName.isNotEmpty) {
+      await store.set('branding', {
+        if (clubName.isNotEmpty) 'clubName': clubName,
+        if (shortName.isNotEmpty) 'shortName': shortName,
+      });
+    }
+
     unawaited(AuditService().log(
       action: 'update_settings',
       entityType: 'club_settings',
       entityId: 'race',
       category: 'settings',
       details: {
-        'handicapSystem': _handicapSystem,
-        'timingPrecision': _timingPrecision,
-        'startSequenceMinutes': _startSequenceMinutes,
+        ...racePayload,
+        if (clubName.isNotEmpty) 'clubName': clubName,
+        if (shortName.isNotEmpty) 'shortName': shortName,
       },
     ));
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Race settings saved')),
+        const SnackBar(content: Text('Club & race settings saved')),
       );
     }
   }
@@ -638,6 +772,97 @@ class _RaceSettingsTabState extends State<_RaceSettingsTab> {
               onChanged: (v) =>
                   setState(() => _startSequenceMinutes = v ?? 5),
             ),
+          ),
+          const SizedBox(height: 24),
+          const Text('Club Identity',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+          const SizedBox(height: 4),
+          Text(
+            'Overrides the displayed club name and short abbreviation across web and mobile.',
+            style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: 360,
+            child: TextField(
+              controller: _clubNameCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Club Full Name',
+                hintText: 'e.g. Monterey Peninsula Yacht Club',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: 240,
+            child: TextField(
+              controller: _shortNameCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Club Short Name',
+                hintText: 'e.g. MPYC',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ),
+          const SizedBox(height: 24),
+          const Text('Race Area Map Defaults',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+          const SizedBox(height: 4),
+          Text(
+            'Default map center and zoom used before marks are placed.',
+            style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: [
+              SizedBox(
+                width: 180,
+                child: TextField(
+                  controller: _mapLatCtrl,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                    signed: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Center Latitude',
+                    hintText: 'e.g. 36.625',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ),
+              SizedBox(
+                width: 180,
+                child: TextField(
+                  controller: _mapLonCtrl,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                    signed: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Center Longitude',
+                    hintText: 'e.g. -121.89',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ),
+              SizedBox(
+                width: 140,
+                child: TextField(
+                  controller: _mapZoomCtrl,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Default Zoom',
+                    hintText: 'e.g. 13.0',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 16),
           FilledButton.icon(
