@@ -149,7 +149,10 @@ class _ActiveRaceCard extends ConsumerWidget {
     };
 
     return Card(
-      color: statusColor.withValues(alpha: 0.06),
+      color: Color.alphaBlend(
+        statusColor.withValues(alpha: 0.08),
+        Theme.of(context).colorScheme.surface,
+      ),
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(

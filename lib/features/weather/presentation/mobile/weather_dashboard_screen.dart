@@ -175,11 +175,6 @@ class _CurrentConditionsCard extends StatelessWidget {
               size: 200,
             ),
             const SizedBox(height: 12),
-            Text(
-              'Wind from ${weather.windDirectionLabel} (${weather.dirDeg}°)',
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
-            const SizedBox(height: 12),
 
             // Stats row
             Row(

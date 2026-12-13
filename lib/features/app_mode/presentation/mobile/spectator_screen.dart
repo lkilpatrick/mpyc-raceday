@@ -339,7 +339,10 @@ class _NextEventCard extends ConsumerWidget {
         };
 
         return Card(
-          color: statusColor.withValues(alpha: 0.06),
+          color: Color.alphaBlend(
+            statusColor.withValues(alpha: 0.08),
+            Theme.of(context).colorScheme.surface,
+          ),
           child: Padding(
             padding: const EdgeInsets.all(14),
             child: Column(
@@ -494,7 +497,7 @@ class _LeaderboardCard extends ConsumerWidget {
 
         if (raceStartId == null || raceStartId.isEmpty) {
           if (isActive) {
-            return _inProgressNoFinishes();
+            return _inProgressNoFinishes(context);
           }
           return _noRaceCard();
         }
@@ -754,9 +757,12 @@ class _LeaderboardCard extends ConsumerWidget {
     );
   }
 
-  Widget _inProgressNoFinishes() {
+  Widget _inProgressNoFinishes(BuildContext context) {
     return Card(
-      color: Colors.green.withValues(alpha: 0.06),
+      color: Color.alphaBlend(
+        Colors.green.withValues(alpha: 0.08),
+        Theme.of(context).colorScheme.surface,
+      ),
       child: Padding(
         padding: const EdgeInsets.all(20),
         child: Column(

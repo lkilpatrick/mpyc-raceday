@@ -170,9 +170,20 @@ class _LiveWindScreenState extends ConsumerState<LiveWindScreen> {
               style: ButtonStyle(
                 visualDensity: VisualDensity.compact,
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                foregroundColor: WidgetStatePropertyAll(Colors.white),
+                backgroundColor: WidgetStateProperty.resolveWith(
+                  (states) => states.contains(WidgetState.selected)
+                      ? AppColors.secondary
+                      : Colors.white12,
+                ),
+                foregroundColor: const WidgetStatePropertyAll(Colors.white),
+                side: const WidgetStatePropertyAll(
+                  BorderSide(color: Colors.white54),
+                ),
                 textStyle: WidgetStatePropertyAll(
-                  Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.white),
+                  Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                      ),
                 ),
               ),
             ),

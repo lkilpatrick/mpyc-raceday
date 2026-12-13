@@ -1,5 +1,34 @@
 # RaceDay handoff · 2026-12-12
 
+**Antigravity · Mac · `integration/raceday` · 2026-12-12 17:43 PST · Signed-in iOS E2E walkthrough & UI fixes complete**
+
+### Done (rebased onto `ea2c240`)
+- **Full signed-in E2E iOS Simulator walkthrough (`iPhone 18 Pro`, iOS 27.2, signed in as `luke` Admin):**
+  - Tested all 4 modes end-to-end (Onshore, Race Committee, Skipper, Crew) across every bottom tab plus 15 secondary routes (`/profile`, `/live-wind`, `/checklists`, `/incidents/browse`, `/maintenance/feed`, `/maintenance/report`, `/rules`, `/rules/advisor`, `/rules/definitions`, `/race-mode`, `/rc-race-history`, `/demo`, `/skipper-profile`, `/crew-profile`, `/mode-switcher`), with zero Flutter runtime errors or exceptions (`ERROR_COUNT: 0`).
+  - Verified live **Apple Maps (`apple_maps_flutter`)** inside both **Onshore → Live** and **RC → Home** during an active `Demo Race Day` event with simulated Monterey Bay GPS (`36.6022, -121.8899` → `36.6035, -121.8885`): renders Monterey Bay, all 4 MPYC marks, and live boat pin (`1 live`) cleanly.
+  - Verified live iOS location permission prompt, **Live Wind + GPS** distance calculation (`2.10 nm from Monterey Regional Airport, GPS accuracy: 5m`), and **Race Mode** live GPS tracking (`0.10 NM`, 2 points, dark sun-readable mode, wakelock).
+- **iOS & mobile UI bugs caught and fixed:**
+  - `ios/Runner/Base.lproj/LaunchScreen.storyboard`: switched `LaunchImage` from `contentMode="center"` (which zoomed the 7296×7216 burgee 20× on startup) to `contentMode="scaleAspectFit"` with 64pt horizontal margins.
+  - `lib/features/weather/presentation/mobile/weather_dashboard_screen.dart`: removed duplicate `"Wind from ..."` label below `WindCompassWidget`.
+  - `lib/features/weather/presentation/mobile/live_wind_screen.dart`: fixed low-contrast `kts`/`mph` `SegmentedButton` on the dark navy AppBar (white foreground, crisp border, distinct selected/unselected backgrounds).
+  - `lib/features/auth/presentation/mobile/profile_screen.dart`: uppercased avatar initials (e.g., `L` instead of `l` for `luke`).
+  - `lib/features/race_mode/presentation/mobile/race_mode_screen.dart`: added a clean centered `Ready to Track` idle hero above `Start GPS Tracking` instead of empty whitespace.
+  - `lib/features/home/presentation/mobile/home_screen.dart`, `rc_home_screen.dart`, `rc_timing_screen.dart`, `skipper_home_screen.dart`, `spectator_screen.dart`: replaced semi-transparent `Card(color: statusColor.withValues(alpha: ...))` (which let Material 3 card shadows bleed through as muddy grey) with opaque `Color.alphaBlend(statusColor.withValues(alpha: 0.08), Theme.of(context).colorScheme.surface)`.
+
+### Checks run (Mac · Flutter 3.38.5 · Xcode 27.2 · iOS 27.2 Simulator)
+- `flutter analyze`: passed (`No issues found!`).
+- `flutter test`: passed (`369/369` after rebase onto `ea2c240`).
+- Signed-in iOS Simulator walkthrough on `iPhone 18 Pro`: 26+ screens verified via screenshots and VM Service `Flutter.Error` listener (`0` errors).
+- Skipped: physical iOS device signing / TestFlight; no push to `main` or production deploy.
+
+### Next steps
+1. Clean up any leftover `Demo Race Day` test event and temporary RBAC test grants when testing ends.
+2. Configure iOS physical-device signing / Bundle ID / TestFlight when ready for device testing.
+3. Supply live Clubspot key + club ID in System Settings for first live roster preview, and test real signup confirmation + password reset email round trip.
+4. Port remaining server functions to Worker routes/cron (`send-crew-notification`, push sender for `weather_alerts`/`broadcasts`).
+
+---
+
 ## Codex | Razer PC | RBAC verification
 
 With owner approval, deployed migration 20261213030000 and Worker
@@ -77,6 +106,10 @@ for the local simulator and approval boundary.
   passed in isolated PGlite with mock Supabase schemas. Chrome tested local
   login button, mobile landing, controls, delayed finishes, full screen and
   mocked real/idle displays. No iOS build on Razer.
+
+---
+
+## Previous checkpoint (`c010a9a`)
 
 **Antigravity · Mac · `integration/raceday` · 2026-12-12 16:28 PST · iOS Simulator build & Apple Maps verified**
 

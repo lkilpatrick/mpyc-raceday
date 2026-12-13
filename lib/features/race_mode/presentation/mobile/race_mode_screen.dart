@@ -361,6 +361,26 @@ class _RaceModeScreenState extends ConsumerState<RaceModeScreen> {
 
           const SizedBox(height: 16),
 
+          if (_state == _RaceState.idle) ...[
+            const Spacer(),
+            Icon(Icons.gps_fixed, size: 64, color: Colors.green.shade600),
+            const SizedBox(height: 12),
+            Text(
+              'Ready to Track',
+              style: Theme.of(context)
+                  .textTheme
+                  .headlineSmall
+                  ?.copyWith(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Record your speed, distance, and GPS track during the race.\n'
+              'Your screen stays awake while tracking.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+            ),
+          ],
+
           // Timer display
           if (_state != _RaceState.idle) ...[
             Text(

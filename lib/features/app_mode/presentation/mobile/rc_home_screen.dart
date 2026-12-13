@@ -77,7 +77,10 @@ class _RcHomeScreenState extends ConsumerState<RcHomeScreen> {
         // Event header
         if (hasEvent)
           Card(
-            color: statusColor.withValues(alpha: 0.08),
+            color: Color.alphaBlend(
+              statusColor.withValues(alpha: 0.08),
+              Theme.of(context).colorScheme.surface,
+            ),
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
