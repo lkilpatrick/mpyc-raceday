@@ -310,7 +310,7 @@ Future<void> showCourseMapSheet(
                           ),
                         ),
                         Text(
-                          '${course.windDirectionBand} · '
+                          '${course.windBandShort} · '
                           '${course.distanceNm.toStringAsFixed(1)} nm · '
                           '${sequence.length} rounding marks',
                           style: TextStyle(

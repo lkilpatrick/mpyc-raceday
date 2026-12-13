@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../../../core/backend_providers.dart';
+import '../../../../core/location_stream.dart';
 import '../../../../core/race_day_providers.dart';
 import '../../../auth/data/auth_providers.dart';
 import '../../application/race_location_settings.dart';
@@ -150,8 +151,8 @@ class _RaceModeScreenState extends ConsumerState<RaceModeScreen> {
     });
 
     // Start GPS stream — active-race background updates every ~5s, DB flush 20s
-    _positionSub = Geolocator.getPositionStream(
-      locationSettings: buildRaceLocationSettings(
+    _positionSub = positionUpdates(
+      settings: buildRaceLocationSettings(
         notificationText: _eventName.isEmpty
             ? 'Recording boat position during race'
             : '$_eventName · Recording boat position',

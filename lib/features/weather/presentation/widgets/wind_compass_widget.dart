@@ -270,15 +270,16 @@ class _CompassPainter extends CustomPainter {
     // Wind direction arrow (only if not calm)
     if (!isCalm) {
       final arrowRad = dirDeg * math.pi / 180;
-      final arrowLen = radius * 0.52;
-      final arrowTip = Offset(
-        center.dx + math.sin(arrowRad) * arrowLen,
-        center.dy - math.cos(arrowRad) * arrowLen,
+      // The needle sits on the side the wind comes from and points at the
+      // centre, the way the wind blows. It stays between the inner ring and
+      // the cardinal letters so it never covers a label.
+      Offset at(double r) => Offset(
+        center.dx + math.sin(arrowRad) * radius * r,
+        center.dy - math.cos(arrowRad) * radius * r,
       );
-      final arrowTail = Offset(
-        center.dx - math.sin(arrowRad) * arrowLen * 0.35,
-        center.dy + math.cos(arrowRad) * arrowLen * 0.35,
-      );
+      final arrowTip = at(0.47);
+      final arrowTail = at(0.66);
+      final headRad = arrowRad + math.pi;
 
       // Arrow shadow
       final shadowPaint = Paint()
@@ -302,12 +303,12 @@ class _CompassPainter extends CustomPainter {
       final headSize = radius * 0.14;
       const headAngle = 0.45;
       final leftHead = Offset(
-        arrowTip.dx - math.sin(arrowRad + headAngle) * headSize,
-        arrowTip.dy + math.cos(arrowRad + headAngle) * headSize,
+        arrowTip.dx - math.sin(headRad + headAngle) * headSize,
+        arrowTip.dy + math.cos(headRad + headAngle) * headSize,
       );
       final rightHead = Offset(
-        arrowTip.dx - math.sin(arrowRad - headAngle) * headSize,
-        arrowTip.dy + math.cos(arrowRad - headAngle) * headSize,
+        arrowTip.dx - math.sin(headRad - headAngle) * headSize,
+        arrowTip.dy + math.cos(headRad - headAngle) * headSize,
       );
       final headPath = Path()
         ..moveTo(arrowTip.dx, arrowTip.dy)
@@ -329,13 +330,6 @@ class _CompassPainter extends CustomPainter {
       );
     }
 
-    // Center dot
-    canvas.drawCircle(center, 5, Paint()..color = Colors.white);
-    canvas.drawCircle(
-      center,
-      3,
-      Paint()..color = const Color(0xFF1B3A5C),
-    );
   }
 
   @override

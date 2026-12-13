@@ -3,8 +3,10 @@
 
 typedef Row = Map<String, dynamic>;
 
+/// Postgres `timestamptz` -> local DateTime, so screens that format it show
+/// the device's clock time rather than UTC. [iso] converts back to UTC.
 DateTime? ts(Object? v) =>
-    v == null ? null : DateTime.parse(v as String).toUtc();
+    v == null ? null : DateTime.parse(v as String).toLocal();
 
 String? iso(DateTime? d) => d?.toUtc().toIso8601String();
 

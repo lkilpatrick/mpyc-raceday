@@ -321,7 +321,8 @@ class _FinishList extends ConsumerWidget {
                       SizedBox(
                         width: 50,
                         child: Text(
-                          letterScore.toUpperCase(),
+                          // FIN like the RC review; "FINISHED" wraps here.
+                          isFinished ? 'FIN' : letterScore.toUpperCase(),
                           style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.bold,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mpyc_raceday/core/theme.dart';
 
+import '../../../weather/presentation/live_weather_providers.dart';
 import '../../data/models/course_config.dart';
 import '../../data/models/mark.dart';
 import '../courses_providers.dart';
@@ -18,14 +19,19 @@ class CourseSelectionScreen extends ConsumerStatefulWidget {
 }
 
 class _CourseSelectionScreenState extends ConsumerState<CourseSelectionScreen> {
-  double _windDir = 0;
+  /// Manual wind direction; null follows live weather, like RC setup.
+  double? _windOverride;
 
   @override
   Widget build(BuildContext context) {
+    final liveWindDir = ref.watch(liveWeatherProvider).value?.dirDeg.toDouble();
+    final windDir = (_windOverride ?? liveWindDir ?? 0)
+        .clamp(0, 359)
+        .toDouble();
     final coursesAsync = ref.watch(allCoursesProvider);
     final marks = ref.watch(marksProvider).value ?? const <Mark>[];
     final selectedAsync = ref.watch(selectedCourseProvider(widget.eventId));
-    final recommended = ref.watch(recommendedCoursesProvider(_windDir));
+    final recommended = ref.watch(recommendedCoursesProvider(windDir));
 
     return Scaffold(
       appBar: AppBar(title: const Text('Select Course')),
@@ -42,16 +48,16 @@ class _CourseSelectionScreenState extends ConsumerState<CourseSelectionScreen> {
                 const Text('Wind Direction:',
                     style: TextStyle(fontWeight: FontWeight.w600)),
                 const SizedBox(width: 8),
-                Text('${_windDir.toInt()}°',
+                Text('${windDir.toInt()}°',
                     style: const TextStyle(
                         fontWeight: FontWeight.bold, fontSize: 16)),
                 Expanded(
                   child: Slider(
-                    value: _windDir,
+                    value: windDir,
                     min: 0,
                     max: 359,
                     divisions: 359,
-                    onChanged: (v) => setState(() => _windDir = v),
+                    onChanged: (v) => setState(() => _windOverride = v),
                   ),
                 ),
               ],
@@ -89,7 +95,7 @@ class _CourseSelectionScreenState extends ConsumerState<CourseSelectionScreen> {
                     final course = sorted[i];
                     final isSelected = course.id == selectedId;
                     final rec =
-                        getCourseRecommendation(course, _windDir);
+                        getCourseRecommendation(course, windDir);
 
                     return Card(
                       color: isSelected
@@ -153,7 +159,7 @@ class _CourseSelectionScreenState extends ConsumerState<CourseSelectionScreen> {
                                     ),
                                     const SizedBox(height: 4),
                                     Text(
-                                      '${course.windDirectionBand} · ${course.distanceNm.toStringAsFixed(1)} nm · ${course.sequenceMarks.length} marks',
+                                      '${course.windBandShort} · ${course.distanceNm.toStringAsFixed(1)} nm · ${course.markCountLabel}',
                                       style: TextStyle(
                                         fontSize: 12,
                                         color: Colors.grey.shade600,
