@@ -39,6 +39,8 @@ final raceStartByIdProvider = StreamProvider.family<RaceStart?, String>((
 
 final finishRecordsProvider = StreamProvider.family<List<FinishRecord>, String>(
   (ref, raceStartId) {
+    // No race start yet (or it was reset): nothing to load, not a spinner.
+    if (raceStartId.isEmpty) return Stream.value(const []);
     return ref.watch(timingRepositoryProvider).watchFinishRecords(raceStartId);
   },
 );

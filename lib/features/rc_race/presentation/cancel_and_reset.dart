@@ -33,9 +33,9 @@ Future<bool> confirmCancelAndReset(
                   'The race is abandoned first: start sequences, finishing '
                       'and boat tracking stop on every phone and the fleet '
                       'is told.',
-                'Then every start, finish, broadcast and track from this run '
-                    'is deleted and the race goes back to Setup. '
-                    'This cannot be undone.',
+                '${inProgress ? 'Then every' : 'Every'} start, finish, '
+                    'broadcast and track from this run is deleted and the '
+                    'race goes back to Setup. This cannot be undone.',
                 if (session.isDemo)
                   'Demo race: the sample boats are checked in again.',
               ].join('\n\n'),

@@ -395,22 +395,25 @@ class _RcReviewStepState extends ConsumerState<RcReviewStep> {
               style: FilledButton.styleFrom(backgroundColor: Colors.orange),
             ),
           ),
-          const SizedBox(height: 8),
-          SizedBox(
-            width: double.infinity,
-            height: 48,
-            child: OutlinedButton.icon(
-              onPressed: _resetRaceToSetup,
-              icon: const Icon(Icons.restart_alt, color: Colors.grey),
-              label: const Text(
-                'Cancel & Reset Race',
-                style: TextStyle(color: Colors.grey),
-              ),
-              style: OutlinedButton.styleFrom(
-                side: BorderSide(color: Colors.grey.shade400),
+          // A demo race has its own Reset Demo Race button below.
+          if (!session.isDemo) ...[
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: OutlinedButton.icon(
+                onPressed: _resetRaceToSetup,
+                icon: const Icon(Icons.restart_alt, color: Colors.grey),
+                label: const Text(
+                  'Cancel & Reset Race',
+                  style: TextStyle(color: Colors.grey),
+                ),
+                style: OutlinedButton.styleFrom(
+                  side: BorderSide(color: Colors.grey.shade400),
+                ),
               ),
             ),
-          ),
+          ],
           const SizedBox(height: 8),
         ],
 
@@ -499,8 +502,9 @@ class _RcReviewStepState extends ConsumerState<RcReviewStep> {
         ref.read(eventCheckinsProvider(widget.session.id)).value ?? [];
     final finishes = ref.read(finishRecordsProvider(raceStartId)).value ?? [];
     final scored = finishes.map((f) => f.sailNumber).toSet();
-    final unfinished =
-        checkins.where((c) => !scored.contains(c.sailNumber)).toList();
+    final unfinished = checkins
+        .where((c) => !scored.contains(c.sailNumber))
+        .toList();
 
     final confirm = await showDialog<bool>(
       context: context,
@@ -510,9 +514,9 @@ class _RcReviewStepState extends ConsumerState<RcReviewStep> {
           'This will lock the results and mark them ready for Clubspot export.\n\n'
           'You will not be able to edit results after finalizing.'
           '${unfinished.isEmpty ? '' : '\n\n${unfinished.length} checked-in '
-              '${unfinished.length == 1 ? 'boat has' : 'boats have'} no finish '
-              'and will be scored DNF: '
-              '${unfinished.map((c) => c.sailNumber).join(', ')}.'}',
+                    '${unfinished.length == 1 ? 'boat has' : 'boats have'} no finish '
+                    'and will be scored DNF: '
+                    '${unfinished.map((c) => c.sailNumber).join(', ')}.'}',
         ),
         actions: [
           TextButton(
@@ -533,16 +537,18 @@ class _RcReviewStepState extends ConsumerState<RcReviewStep> {
     try {
       final timing = ref.read(timingRepositoryProvider);
       for (final c in unfinished) {
-        await timing.recordFinish(FinishRecord(
-          id: '',
-          raceStartId: raceStartId,
-          sailNumber: c.sailNumber,
-          boatName: c.boatName,
-          finishTimestamp: DateTime.now(),
-          elapsedSeconds: 0,
-          letterScore: LetterScore.dnf,
-          position: 0,
-        ));
+        await timing.recordFinish(
+          FinishRecord(
+            id: '',
+            raceStartId: raceStartId,
+            sailNumber: c.sailNumber,
+            boatName: c.boatName,
+            finishTimestamp: DateTime.now(),
+            elapsedSeconds: 0,
+            letterScore: LetterScore.dnf,
+            position: 0,
+          ),
+        );
       }
       await ref
           .read(rcRaceRepositoryProvider)

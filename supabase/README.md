@@ -1,6 +1,6 @@
 # Supabase backend (Postgres)
 
-RaceDay is moving off Firebase onto Postgres behind the Supabase API stack
+RaceDay runs on Postgres behind the Supabase API stack
 (PostgREST, Auth, Realtime, Storage). Everything the database needs lives
 here as plain SQL, so the same schema runs on Supabase cloud or on
 self-hosted Supabase pointed at any Postgres.

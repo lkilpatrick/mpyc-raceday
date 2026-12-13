@@ -14,7 +14,7 @@
 - [ ] Assess Clubspot as an identity provider separately from portal launch sessions.
 - [ ] Design boat registration after roster verification.
 
-This is a proposed sequence. Open PRs represent work in progress.
+This is a proposed sequence. Current open items are in [HANDOFF](HANDOFF.md).
 
 ## 1. Establish an integration baseline
 
@@ -28,14 +28,14 @@ This is a proposed sequence. Open PRs represent work in progress.
 
 ## 2. Complete backend migration
 
-- [ ] Inventory each Firestore, Auth, Storage and Functions dependency by
-      feature and map it to a target, test and fallback.
+- [x] Move every Firestore, Auth, Storage and Functions dependency to
+      Supabase or the Worker and remove Firebase except FCM (2026-12-13).
 - [ ] Verify migrations, course seed, membership roles, cross-club isolation,
       delayed viewer access and private Realtime channels in staging.
 - [ ] Validate check-in, starts, finishes, scoring and race recovery under
       weak connectivity. Move remaining screens, GPS, files and accounts.
-- [ ] Test Clubspot, login verification, reminders and push delivery.
-      Decide whether to retain FCM.
+- [x] Decide push provider: keep FCM, sent by the club Worker (PR #25).
+- [ ] Test Clubspot, login verification, reminders and push delivery end to end.
 
 ## 3. Validate Cloudflare and cut over
 
@@ -51,5 +51,11 @@ This is a proposed sequence. Open PRs represent work in progress.
       authentication redirects and web updates in a preview environment.
 - [ ] Rehearse data transfer and rollback. Reconcile record counts, identifiers,
       role mappings, tracks and results. Test web, Android and iOS together.
-- [ ] Obtain owner approval for production changes. Monitor the transition
-      and retire old services only after confirming remaining dependencies.
+- [x] Obtain owner approval for production changes and retire Firebase
+      services other than FCM (2026-12-13).
+
+## 4. Ship mobile
+
+- [ ] iOS device signing and TestFlight; Android release signing and Play.
+- [ ] Replace deprecated `FirebaseMessaging.getToken()` (FID migration).
+- [ ] Remove the Demo Race Day event and Role Test grants when testing ends.

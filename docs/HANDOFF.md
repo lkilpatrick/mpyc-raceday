@@ -1,12 +1,121 @@
 # RaceDay handoff · 2026-12-13
 
-**Codex · Mac · `codex/mobile-cancel-qa` · 2026-12-13 · WIP mobile QA on PR #30 at 2c4bef3**
+## Current state (read this first)
 
-- Replaced the commented-out integration test with actual Flutter screens using fake repositories, signals and time. Run `flutter test integration_test/race_day_flow_test.dart -d <virtual-device-id>` with Flutter 3.38.5. Use disposable devices or temporary app ID suffixes to preserve installed sessions.
-- Fixed the timer's 25 px short-screen overflow and made the reset dialog scrollable. Android API 36 passed 10 cases. iOS 27.2 passed all nine sequence cases. Centered the reset test trigger after the iOS status bar intercepted the tap. Rerun pending.
-- Analyze clean, 464 Flutter tests passed. Domain/UI/Supabase packages 32/5/10 passed, Worker 27 and Functions 5 passed. Web release and Android debug builds passed. No live writes or physical phone install. Real cross-device delivery remains untested here.
+**Claude · cloud · `claude/project-thread-8ns78k` · 2026-12-13 10:05 PST · Handoff readiness review, refreshed against `main` at `cfe75a5`**
 
-**Claude · Mac · `claude/race-abandon-fixes` (PR #30 → `main`) · 2026-12-13 10:30 PST · WIP: race cancel/postpone/abandon, Cancel & reset, check-in contrast**
+Entries below this section are a history log. Where an older entry disagrees
+with this section, this section wins.
+
+### What is live
+- `main` at `cfe75a5` (Codex's December replay release). CI is green on it (Flutter
+  CI, Backend tests, Deploy to Cloudflare). `integration/raceday` is one HANDOFF-only
+  commit ahead (`32a3970`).
+- **Every push to `main` deploys production.** `.github/workflows/cloudflare-deploy.yml`
+  builds web and runs `wrangler deploy` to Worker `mpyc-raceday-trial`, which serves
+  https://mpyc-raceday.app. It overwrites any manual or branch deploy. The GitHub
+  secrets it needs (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`,
+  `CARTO_BASEMAPS_API_KEY`) are set; the run on `9d766cc` succeeded.
+- Backend: one Supabase project per club (MPYC: `gcwmbckpxspesswvxmeh`) for Auth,
+  Postgres with RLS, Realtime and Storage; one Cloudflare Worker per club for web
+  assets, `/api/weather`, `/api/race`, `/api/health`, `/api/push/dispatch` and a
+  one-minute cron. Supabase Edge Function `clubspot-roster` handles roster staging.
+- Firebase: only Firebase Cloud Messaging remains, for push on iOS and Android (verified on real devices)
+  (`firebase_core` + `firebase_messaging`, `lib/core/push/`, Worker `src/push.js`).
+  No Firestore, Firebase Auth, Functions, Hosting or Storage. MPYC builds default
+  to Firebase project `mpyc-raceday` (sender `856196031997`); the client values in
+  `lib/core/push/push_config.dart` are public Firebase app config, not secrets.
+- Push migration `20261213033740_push_notifications` is applied to live Supabase.
+  Worker secrets `FCM_SERVICE_ACCOUNT_JSON`, `SUPABASE_SERVICE_ROLE_KEY` and
+  `PUSH_DISPATCH_SECRET` are set.
+- `/watch/` public display uses the real CARTO basemap; the key is stamped in at
+  build time by `cloudflare/build-web.js` and is on `main`.
+- Since the first review (2026-12-13 morning): active-race background GPS on Android
+  and iOS, mobile QA fixes (PR #28), public replay archive at `/watch/?replays=1`,
+  December demo fixtures in a separate local Supabase stack ([DECEMBER_DEMO](DECEMBER_DEMO.md)),
+  iPhone signing guide ([IOS_DEVICE_TESTING](IOS_DEVICE_TESTING.md)).
+- Toolchain: Flutter 3.38.5 (CI pin). On the Mac use `mise exec flutter@3.38.5 --`;
+  Homebrew Flutter 3.50.1 cannot resolve the locked dependencies.
+
+### Devices and testing (2026-12-13)
+- PR #28 (mobile QA fixes) is merged and deployed to production.
+- Luke's iPhone is signed, registered and running a release build; push verified on
+  the real iPhone and on Android. Reinstall: plug in the phone and run
+  `flutter run --release -d 00008160-0010552018834036 -t lib/main_mobile.dart --dart-define-from-file=.env`.
+  Signing steps: [IOS_DEVICE_TESTING](IOS_DEVICE_TESTING.md). If an install fails with a
+  code signature error on `Flutter.framework`, delete `build/ios` and rebuild (a stale
+  unsigned build cache, documented in PR #29).
+- Android release APK (smoke-tested) is on the Mac in
+  `~/Developer/personal/mpyc-raceday-builds/`.
+- Mac Android emulator: AVD `RaceDay_Pixel_API36` (Play image, FCM works).
+
+### Work in progress (not yet on `main`)
+- `codex/mobile-cancel-qa` (Mac, 2026-12-13) adds mobile regression tests and short-screen fixes on top of PR #30 at f193610. See the first history entry for coverage.
+- [PR #30](https://github.com/lkilpatrick/mpyc-raceday/pull/30) `claude/race-abandon-fixes`
+  (Claude cloud thread "Fix race cancel and postpone bugs"): cancel / abandon /
+  postpone / recall bugs, check-in screen contrast, and a full race Cancel & reset.
+  Merge and deploy follow when Luke approves. Don't edit the race flow screens in
+  parallel.
+- [PR #29](https://github.com/lkilpatrick/mpyc-raceday/pull/29) `claude/ios-device-signing`:
+  docs only (IOS_DEVICE_TESTING.md), ready to merge.
+
+### Open items (owner = who must act)
+1. **Release signing and stores** (Luke): iOS distribution signing and TestFlight;
+   Android release signing and Play. App ID `org.sailsc.raceday`, Apple team `S3KNRH23V4`.
+2. **Clubspot** (Luke): supply the live API key and club ID in System Settings, then
+   run the first real roster preview ([CLUBSPOT](CLUBSPOT.md)).
+3. **Weather** (Luke): Worker lacks `AMBIENT_APP_KEY` / `AMBIENT_API_KEY`, so the MPYC
+   station falls back to KMRY.
+4. **Test data cleanup** (Luke approves, agent runs): delete the `Demo Race Day`
+   event and its demo boats' tracks, and revoke the six Role Test accounts' live
+   grants (one is an extra Web Admin). The 14 simulator accounts have zero grants.
+5. **Email round trip** (agent + Luke): verify signup confirmation and password reset.
+6. **On-water test** (Luke): horn detection and background GPS on the real iPhone.
+7. **`getToken` deprecation** (agent): `lib/core/push/push_service.dart` still calls
+   `FirebaseMessaging.getToken()`, deprecated in firebase_messaging 17 (FID migration).
+   Optional: Vault secrets `push_dispatch_url` / `push_dispatch_secret` for instant
+   push instead of the one-minute cron ([PUSH_SETUP](PUSH_SETUP.md)).
+8. **Real race broadcast** (agent): verify `/api/race` with RC controls and handset
+   uploads before the first real event.
+9. **Refactor follow-ups** (agent): colour tokens per feature, Notifier controllers,
+   mobile `StatefulShellRoute`, RC widget tests, per-club branding from `club_settings`.
+10. **Other clubs** (agent, when Luke asks): non-MPYC builds stop at the accounts
+    and approvals page; `club_access.dart` only opens the full app for `mpyc`.
+11. **QA follow-ups** from PR #28: `connectivity_plus` offline after hot restart in the
+    simulator; "Race 1 of 3" counts postponed starts; boats and marks share red pins
+    on Apple Maps.
+
+### Branches and PRs (2026-12-13)
+- PR #22 closed as superseded. These 11 branches are fully merged and approved for
+  deletion, but the cloud session cannot delete remote branches; run from any clone:
+  `git push origin --delete claude/android-mac-emulator claude/ios-setup-and-fixes claude/project-thread-hnvh09 claude/project-thread-p7tbod claude/project-thread-pdaw3c claude/project-thread-rdgny5 claude/project-thread-qo52up docs/agent-handoff feature/clubspot-roster feature/public-race-display feature/rbac-verification`
+- Also merged: `claude/qa-mobile-pass` (PR #28), `feature/december-demo`,
+  `feature/public-december-replays`.
+- `integration/raceday` tracks `main` (Codex and Antigravity push both). New work
+  should use a fresh branch and a PR into `main`.
+- Local leftovers on the Mac: worktrees `~/Developer/personal/raceday-push-e2e` and
+  `../raceday-android`, clone `~/Developer/personal/mpyc-raceday-cf-trial`.
+
+### Checks for this review
+- Docs-only change. Relied on CI for `9d766cc` and `cfe75a5` (all workflows green). No
+  local Flutter or Worker runs.
+- Secret scan of tracked files and history: no private keys, service-account JSON,
+  `.env` files or Supabase secret keys. Only public Firebase client API keys and a
+  test-generated PEM in `cloudflare/test/push.test.js`.
+
+---
+
+## History
+
+**Codex · Mac · `codex/mobile-cancel-qa` · 2026-12-13 · iOS and Android regression pass**
+
+- Replaced a commented-out integration test with real Flutter controls using fake repositories, time and signals. Fixed a 25 px timer overflow on the short test viewport and made the reset dialog scrollable. Centered the test trigger after the iOS status bar intercepted a tap.
+- Run `flutter test integration_test/race_day_flow_test.dart -d <virtual-device-id>` with Flutter 3.38.5. Use disposable devices or temporary app ID suffixes to preserve existing sessions. This run used `.mobileqa` for both. No live data writes, physical device installs or deployments.
+- 10/10 passed on iPhone 18 Pro (iOS 27.2 simulator, build started before sync) and 10/10 on Android API 36 (emulator, rerun after sync).
+- Coverage includes abandon before and after the gun, simulated remote abandon, recall and postpone followed by restart, and keeping vs resetting a race with check-in removal. Live delivery and hardware signals require separate verification.
+- Analyze clean, 464 Flutter tests passed. Domain/UI/Supabase package tests 32/5/10, Worker 27 and Functions 5 passed. Web release, Android debug and iOS simulator app builds passed before syncing f193610. Rechecked analysis and Flutter tests after sync.
+
+**Claude · Mac · `claude/race-abandon-fixes` (PR #30 → `main`) · 2026-12-13 10:15 PST · Race cancel/postpone/abandon, Cancel & reset, check-in contrast**
 
 ### Done
 - Picked up the December demo work (main already merged it; this branch took main's GPS conflict resolution).
@@ -21,29 +130,9 @@
 
 ### Next steps
 1. Done 2026-12-13 09:57 PST: `20261213175753_race_abandonment` applied to production (Luke approved).
-2. Simulator/emulator pass of the flows, merge PR #30, confirm Cloudflare deploy, reinstall release on Luke's iPhone.
+2. Simulator pass done on the iPhone 18 Pro sim against live Supabase (Demo Race Day): abandon from Racing, Cancel & reset (demo reseeded to 6 boats), gun → general recall (start cleared, demo fleet stopped), postpone → abandon from idle (banner, no restart), undo abandon before the gun → Start Pending. Android emulator (signed in until another session reinstalled the app): received the abandon broadcast and showed Abandoned; found the stale check-in list (12 for 6) and the live-position broadcast crash, both fixed.
+3. Another session was driving the same simulator and emulator at 10:05 (it reinstalled the Android app, signed out, and launched a DEBUG build on the iPhone sim). Coordinate device use.
 
-**Claude · Mac · `claude/qa-mobile-pass` (PR → `main`) · 2026-12-13 00:25 PST · Mobile QA pass, horn fix, real-time race on Course 1**
-
-### Done
-- iPhone 18 Pro simulator (signed in as Luke, web_admin) walked through Onshore, RC, Skipper tabs and the RC race flow. Android emulator: signed-out screens only (sign-in, Create account, Forgot password, Watch race, Course 29 demo); the signed-in pass waits for Luke to sign in there.
-- Horn: both "Listen for Horn" screens waited for 100 dB but noise_meter tops out near 90.3 dB, so detection could never fire. New `HornDetector` (80 dB held 300 ms). Verified in the simulator: a 2 s tone through the Mac speakers into the Mac mic auto-started the 5-minute sequence (with the threshold temporarily at 65 dB, since laptop speakers peak around 80 dB here; restored to 80 before commit).
-- Real-time race: Demo Race Day, Course 1 (1 → X → 1, 1.2 nm, the shortest course using marks 1 and X), manual 5-4-1-0 sequence, gun 23:59:56 PST, six demo boats sailing at real speed, finishes recorded 14:15–17:20, scored and finalized.
-- Fixes (see PR): horn threshold; demo fleet now real speed, follows the course once, stops at the finish and outlives the start screen; start-sequence gun wrote an invalid `start_method` so races never went to running for other modes; fleet broadcast popups threw (no Navigator) and never showed; DB timestamps shown in UTC; today's-race providers did not roll over at midnight; Race Timing → Record Finishes back arrow left a black screen; course picker ignored live wind; offline banner under the status bar with debug underline; start clock wrapped; compass needle over the label; home wind arrow direction; home stats overflow; "S_SW"/"1 marks"/"Course 1 — Course 1"/"FINISHE D" labels.
-- iOS device: `flutter build ios --release --no-codesign` passes. Signing steps that need the owner are in [IOS_DEVICE_TESTING](IOS_DEVICE_TESTING.md).
-
-### Checks (Mac · Flutter 3.38.5)
-- `flutter analyze`: no issues. `flutter test`: all pass (also under `TZ=UTC`). Packages domain, ui, backend_supabase: pass.
-- Not run: Worker `npm test` and Edge tests (no Worker or Edge changes).
-
-### Live data touched (test event only)
-- Demo Race Day `14b236ef…`: event_date moved to 2026-12-13 after the race crossed midnight; course set to Course 1; one manual fix of session_status/started_at during the race (the bug above); results finalized. race_starts rows from the horn test (one postponed) and the race. Demo live_positions/track_points for the six DEMO boats.
-
-### Next steps
-1. Luke signs in on the Android emulator; then the signed-in Android pass and the push end-to-end test.
-2. Owner signs into Xcode and registers his iPhone (guide above), then `flutter run --release -d <iphone>`; test horn detection with a real horn.
-3. Delete or reset the Demo Race Day test data when testing ends.
-4. Follow-ups noticed, not fixed: `connectivity_plus` reports offline in the simulator after a hot restart; "Race 1 of 3" counts postponed starts; demo live_positions keep status `racing` after the boat stops (status only goes over the broadcast channel); boats and marks are both red pins on Apple Maps.
 ## Codex | Razer PC | Public season replay archive
 
 The public archive at /watch/?replays=1 contains the three completed
@@ -141,7 +230,7 @@ the local project directory. Fixtures belong to the local stack.
 
 ---
 
-**Claude · cloud · `claude/project-thread-qo52up` (PR #25 → `integration/raceday`) · 2026-12-12 19:55 PST · Push notifications built (Option A, owner-approved); not deployed**
+**Claude · cloud · `claude/project-thread-qo52up` (PR #25, merged to `main` as `25e4d87` and deployed) · 2026-12-12 19:55 PST · Push notifications (Option A, owner-approved)**
 
 ### Done
 - Owner chose FCM for iOS + Android ([plan](PUSH_NOTIFICATIONS_PLAN.md), [setup runbook](PUSH_SETUP.md)).
@@ -648,29 +737,9 @@ from the cloud container.
 
 ## Resume from either machine
 
-Fetch origin and inspect `origin/integration/raceday` before resuming.
-Use the existing Razer worktree at `C:/developer/mpyc-raceday-integration`.
-On Mac, preserve unpushed work and create a separate worktree if needed.
-
-```sh
-git fetch origin
-git worktree add --track -b integration/raceday ../mpyc-raceday-integration origin/integration/raceday
-```
-
-Next on Mac, run `flutter pub get` and
-`flutter build ios --simulator -t lib/main_mobile.dart` on this branch.
-See [project context](PROJECT_CONTEXT.md) for remaining dependencies.
-Mac follow-up includes iOS simulator, signing, device and service registration.
-
-## GitHub snapshot · all five PRs open
-
-| PR | Branch | Head | Base | Scope |
-| --- | --- | --- | --- | --- |
-| [#21](https://github.com/lkilpatrick/mpyc-raceday/pull/21) | `claude/project-thread-rdgny5` | `c0ab40c` | main | Flutter architecture, race engine, UI and mode gating |
-| [#22](https://github.com/lkilpatrick/mpyc-raceday/pull/22) | `claude/project-thread-pdaw3c` | `297f98d` | #21 | Supabase schema, repositories, viewer delay, RC timing and race flow |
-| [#2](https://github.com/lkilpatrick/mpyc-raceday/pull/2) | `claude/project-thread-p7tbod` | `7b22db3` | main | Roles, web fixes, Android identity and signing |
-| [#23](https://github.com/lkilpatrick/mpyc-raceday/pull/23) | `claude/ios-setup-and-fixes` | `4b892a1` | main | iOS build setup and shared simulator fixes |
-| [#24](https://github.com/lkilpatrick/mpyc-raceday/pull/24) | `claude/project-thread-hnvh09` | `4086470` | main | Cloudflare web hosting and weather trial |
+Superseded. Work from `main` (see Current state above); the Razer worktree
+`C:/developer/mpyc-raceday-integration` and the five-PR snapshot that used to be
+here describe 2026-12-12 and are no longer accurate.
 
 ## Template for the next checkpoint
 

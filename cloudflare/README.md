@@ -11,8 +11,8 @@ the Supabase + Cloudflare plan. One Worker (`mpyc-raceday-trial`) does both:
     `refreshWeather` / `scheduledWeatherFetch` Cloud Functions. Cached at the
     edge for 60 s instead of a once-a-minute scheduler writing Firestore.
 
-The web build enables Supabase for migrated repositories. Supabase handles login.
-Unmigrated data screens still use Firebase. GET /api/health/supabase checks the
+The web build uses Supabase for login and all data (Firebase is gone except
+FCM push, sent from `src/push.js`). GET /api/health/supabase checks the
 Auth settings endpoint using the public key. It does not test a user session.
 
 ## Run
@@ -20,7 +20,7 @@ Auth settings endpoint using the public key. It does not test a user session.
 ```sh
 cd cloudflare
 npm install
-CARTO_BASEMAPS_API_KEY=... npm run build:web   # same key as the Firebase deploy secret;
+CARTO_BASEMAPS_API_KEY=... npm run build:web   # same key as the CARTO_BASEMAPS_API_KEY GitHub secret;
                       # the CARTO key must allow mpyc-raceday.app and the trial host
 npm test              # unit tests for the weather normalisation
 node stage-assets.js  # exclude contact spreadsheets from the public site
@@ -63,8 +63,8 @@ Use the generated Wrangler config printed by the build for that Worker.
 The standard npm deploy command remains specific to MPYC.
 
 Additional clubs currently get signup, account access and administrator
-approvals. Legacy MPYC screens remain isolated until their data dependencies
-are migrated. Account creation never imports Firebase passwords.
+approvals. Only `CLUB_SLUG=mpyc` builds open the full app
+(`lib/features/auth/presentation/club_access.dart`). Account creation never imports Firebase passwords.
 
 ## Public race display and local simulator
 
