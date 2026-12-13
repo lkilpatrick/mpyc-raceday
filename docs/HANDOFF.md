@@ -24,8 +24,8 @@
 ### Next steps (in order)
 1. Done: APNs key `5HL9WHCX25` (team `S3KNRH23V4`) uploaded to both development and production slots for iOS app `org.sailsc.raceday` in Firebase (verified 19:34 PST).
 2. Done 2026-12-13: migration applied to live Supabase (Luke approved). pg_net 0.20.4 present. Vault secrets `push_dispatch_url` / `push_dispatch_secret` not set yet, so delivery relies on the Worker cron until they are.
-   - Worker deployed 2026-12-13 from f0d092f (Mac, mpyc-raceday-cf-trial clone, branch push-deploy): mpyc-raceday-trial version 932d30a0-0a95-41db-b5fb-4c0f00a6938a, cron `* * * * *` registered, /api/health ok, dispatch returns 401 unauthenticated. Worker secrets FCM_SERVICE_ACCOUNT_JSON / SUPABASE_SERVICE_ROLE_KEY / PUSH_DISPATCH_SECRET NOT set yet (owner to run `wrangler secret put`); until then the dispatcher is idle (503).
-3. **Needs owner approval:** Worker secrets on `mpyc-raceday-trial` from `cloudflare/` on the Mac: `npx wrangler secret put FCM_SERVICE_ACCOUNT_JSON < ~/Downloads/mpyc-raceday-9635ea012161.json`, `SUPABASE_SERVICE_ROLE_KEY` (owner pastes), `PUSH_DISPATCH_SECRET` (new random string). Then deploy the Worker from the merged branch so the cron and `/api/push/dispatch` exist. Optional instant ping: Vault secrets `push_dispatch_url` = `https://mpyc-raceday.app/api/push/dispatch` and `push_dispatch_secret` (PUSH_SETUP.md step 3).
+   - Worker deployed 2026-12-13 from f0d092f (Mac, mpyc-raceday-cf-trial clone, branch push-deploy): mpyc-raceday-trial version 932d30a0-0a95-41db-b5fb-4c0f00a6938a, cron `* * * * *` registered, /api/health ok, dispatch returns 401 unauthenticated. Worker secrets FCM_SERVICE_ACCOUNT_JSON / SUPABASE_SERVICE_ROLE_KEY / PUSH_DISPATCH_SECRET set 2026-12-13 (Luke asked; dispatch secret on the Mac at ~/.raceday-push-dispatch-secret). BUT the `main` deploy workflow (.github/workflows/cloudflare-deploy.yml) redeployed main three times after 932d30a0, so the live Worker lacks push code (dispatch 404, cron errors "no scheduled()") until PR 25 lands on main.
+3. Done (secrets set). Original note: Worker secrets on `mpyc-raceday-trial` from `cloudflare/` on the Mac: `npx wrangler secret put FCM_SERVICE_ACCOUNT_JSON < ~/Downloads/mpyc-raceday-9635ea012161.json`, `SUPABASE_SERVICE_ROLE_KEY` (owner pastes), `PUSH_DISPATCH_SECRET` (new random string). Then deploy the Worker from the merged branch so the cron and `/api/push/dispatch` exist. Optional instant ping: Vault secrets `push_dispatch_url` = `https://mpyc-raceday.app/api/push/dispatch` and `push_dispatch_secret` (PUSH_SETUP.md step 3).
 4. End-to-end test: Android emulator `google_apis_playstore` image (separate Android thread set one up on the Mac) and iOS Simulator; sign in, allow notifications, insert a `fleet_broadcasts` row, watch `push_outbox` and Worker logs.
 5. Follow-ups: FID migration (getToken deprecated in firebase_messaging 17), add `com.apple.developer.usernotifications.time-sensitive` entitlement if time-sensitive interruption level is wanted, preferences screen, overdue water check-in alert rule.
 
@@ -33,12 +33,19 @@
 
 ## Previous checkpoint
 
+**Antigravity · Razer PC · `main` & `integration/raceday` · 2026-12-12 19:45 PST · Demo merged to `main` & deployed**
+
+- Merged `origin/integration/raceday` and `origin/main` (preserving `AGENTS.md` / Mac Android emulator docs from PR #26), added a **Restart** button to `/watch/?demo=1` (`web/watch/index.html`, `screen.css`, `screen.mjs`) that resets the simulated demo clock to `−01:00` before Class A start, and pushed both `integration/raceday` and `main`.
+- Checks: `flutter analyze` clean, `flutter test` (`372/372`), Worker `npm test` (`18/18`), `npm run build:web` passed with `.env` CARTO key.
+- Deployed Cloudflare Worker Version ID `759a6610-19bf-4d0c-b82e-1bd7e9eb1d91` to `mpyc-raceday.app` (also triggered `.github/workflows/cloudflare-deploy.yml` on `main`).
+
+---
+
 **Claude Code · Razer PC · `integration/raceday` · 2026-12-12 · `/watch/` demo look, 10 boats**
 
 - `web/watch/race.mjs`: 10 boats (added Tern, Wildcat, Saltwind, Halcyon; classes `AAABBBAABB`). Devices 1-14 keep their order and boats so the 14 simulator sign-ins and `club_access.dart` mapping still match. Skippers of boats 7-10 are devices 15-18. Each boat has its own lane and tack width, and frames carry the whole track from the start gun plus `entries`.
 - `web/watch/screen.mjs`: one colour per boat for hull, track and standings chip. Class headers keep their class colours. Smaller hulls, no numbered labels on the map, full tracks with a dark casing. The finished count uses `entries`.
 - Checks: a full simulated race has all 10 finishing. Headless Edge screenshots at prestart, mid-race and finish look right. `79b8be6` broke three Worker tests that pinned six boats and 14 devices. The follow-up commit updated them and kept the current point at the end of a prestart track. Worker `npm test` now passes 18/18.
-- Not deployed. Deploy needs owner approval: `npm run build:web` then `npm run deploy` in `cloudflare/`.
 
 ---
 

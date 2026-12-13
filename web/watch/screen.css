@@ -56,6 +56,16 @@ button {
   font-weight: 650;
   font-size: 0.88rem;
 }
+#restart:not([hidden]) {
+  font-size: 0.88rem;
+  line-height: 1.2;
+  padding: 0.38rem 0.8rem;
+  color: #ffcb75;
+  border-color: #ffcb7570;
+}
+#restart:hover {
+  background: #ffcb751f;
+}
 #mode {
   color: var(--mint);
 }
