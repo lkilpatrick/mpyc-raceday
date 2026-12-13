@@ -39,8 +39,10 @@ class RaceTrackRecorder {
 
   final List<d.TrackPoint> _buffer = [];
   DateTime? _lastFlush;
+  Timer? _flushTimer;
   int _stored = 0;
   Future<void>? _inFlight;
+  bool _disposed = false;
 
   int get storedPoints => _stored;
 
@@ -83,10 +85,21 @@ class RaceTrackRecorder {
     _buffer.add(toDomain(p));
     final now = DateTime.now();
     _lastFlush ??= now;
-    if (now.difference(_lastFlush!) >= flushEvery) await flush();
+    if (now.difference(_lastFlush!) >= flushEvery) {
+      await flush();
+      return;
+    }
+    if (!_disposed && _flushTimer == null && flushEvery > Duration.zero) {
+      _flushTimer = Timer(flushEvery, () {
+        _flushTimer = null;
+        unawaited(flush());
+      });
+    }
   }
 
   Future<void> flush() async {
+    _flushTimer?.cancel();
+    _flushTimer = null;
     if (_inFlight != null) return _inFlight;
     if (_buffer.isEmpty) return;
     final batch = List<d.TrackPoint>.of(_buffer);
@@ -124,6 +137,8 @@ class RaceTrackRecorder {
     double? avgSpeedKts,
     String? courseId,
   }) async {
+    _flushTimer?.cancel();
+    _flushTimer = null;
     await flush();
     await tracking.saveTrackSummary(
       clubId,
@@ -144,5 +159,13 @@ class RaceTrackRecorder {
         pointCount: _stored,
       ),
     );
+  }
+
+  /// Cancels any pending periodic flush timer and flushes buffered points.
+  Future<void> dispose() {
+    _disposed = true;
+    _flushTimer?.cancel();
+    _flushTimer = null;
+    return flush();
   }
 }

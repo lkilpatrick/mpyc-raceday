@@ -1,5 +1,15 @@
 # RaceDay handoff · 2026-12-13
 
+**Antigravity · Razer PC · `integration/raceday` · 2026-12-12 20:11 PST · Active-race background GPS tracking (20s DB flush)**
+
+- Added `lib/features/race_mode/application/race_location_settings.dart` (`buildRaceLocationSettings`) so active race tracking in both `SkipperRaceScreen` and `RaceModeScreen` continues in the background while a race is running and stops on finish/DNF/dispose:
+  - **Android:** `AndroidSettings` with `intervalDuration: 5s` and `ForegroundNotificationConfig` (`enableWakeLock: true`, `setOngoing: true`), plus `android.permission.WAKE_LOCK` in `android/app/src/main/AndroidManifest.xml` (alongside existing `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_LOCATION`).
+  - **iOS:** `AppleSettings` (`ActivityType.otherNavigation`, `pauseLocationUpdatesAutomatically: false`, `allowBackgroundLocationUpdates: true`, `showBackgroundLocationIndicator: true`), plus `location` in `UIBackgroundModes` and `NSLocationAlwaysAndWhenInUseUsageDescription` in `ios/Runner/Info.plist`.
+- Updated `RaceTrackRecorder` (`flushEvery = 20s`) with a pending-buffer timer and `dispose()` so buffered points flush to `track_points` + `live_positions` within 20 seconds even when stationary or in slow air, without leaking timers when stopped.
+- Checks on Razer PC: `flutter analyze` (`No issues found!`), `flutter test` (`381/381`, +3 new unit tests in `test/unit/skipper/skipper_checkin_and_tracking_test.dart`), `flutter build apk --debug -t lib/main_mobile.dart` passed; iOS simulator build not run here (macOS required).
+
+---
+
 **Antigravity · Razer PC · `main` & `integration/raceday` · 2026-12-12 20:01 PST · Plain blue burgee across app**
 
 - Merged `origin/main` (`25e4d87`, PR #25 FCM push notifications) into `integration/raceday`.

@@ -4,6 +4,7 @@
 <dict>
 	<key>UIBackgroundModes</key>
 	<array>
+		<string>location</string>
 		<string>remote-notification</string>
 	</array>
 	<key>FirebaseAppDelegateProxyEnabled</key>
@@ -57,6 +58,8 @@
 	</dict>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>MPYC Race Day uses your location to check in to races, track your boat during a race, and tag incident reports with where they happened.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>MPYC Race Day uses your location in the background while a race is active so your boat track keeps recording when your phone is locked or in another app.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>MPYC Race Day listens for the start horn so the race timer can sync automatically.</string>
 	<key>NSCameraUsageDescription</key>
