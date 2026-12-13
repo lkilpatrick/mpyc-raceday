@@ -148,7 +148,10 @@ class _TodaysRaceCard extends ConsumerWidget {
         };
 
         return Card(
-          color: statusColor.withValues(alpha: 0.08),
+          color: Color.alphaBlend(
+            statusColor.withValues(alpha: 0.08),
+            Theme.of(context).colorScheme.surface,
+          ),
           child: InkWell(
             onTap: () => context.push('/schedule/event/$eventId'),
             borderRadius: BorderRadius.circular(12),

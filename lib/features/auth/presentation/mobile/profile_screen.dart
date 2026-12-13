@@ -163,7 +163,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       radius: 40,
                       backgroundColor: AppColors.primary,
                       child: Text(
-                        '${member.firstName.isNotEmpty ? member.firstName[0] : ''}${member.lastName.isNotEmpty ? member.lastName[0] : ''}',
+                        '${member.firstName.isNotEmpty ? member.firstName[0] : ''}${member.lastName.isNotEmpty ? member.lastName[0] : ''}'
+                            .toUpperCase(),
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 24,
