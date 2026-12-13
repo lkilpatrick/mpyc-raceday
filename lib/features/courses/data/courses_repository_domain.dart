@@ -251,12 +251,19 @@ class DomainCoursesRepository extends CoursesRepository {
 
   @override
   Future<void> sendBroadcast(FleetBroadcast broadcast) async {
+    final eventId = broadcast.eventId.isEmpty ? null : broadcast.eventId;
+    // A demo race's broadcasts are demo too, so the push trigger skips them
+    // instead of notifying the whole club.
+    final isDemo =
+        eventId != null &&
+        ((await events.watchEvent(eventId).first)?.isDemo ?? false);
     await broadcasts.sendBroadcast(
       d.FleetBroadcast(
         id: '',
         clubId: clubId,
         message: broadcast.message,
-        eventId: broadcast.eventId.isEmpty ? null : broadcast.eventId,
+        eventId: eventId,
+        isDemo: isDemo,
         sentByName: broadcast.sentBy,
         type: typeTo(broadcast.type),
         target: d.BroadcastTarget.values.firstWhere(
