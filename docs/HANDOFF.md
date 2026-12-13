@@ -2,20 +2,24 @@
 
 ## Current state (read this first)
 
-**Claude · cloud · `claude/project-thread-8ns78k` · 2026-12-13 10:05 PST · Handoff readiness review, refreshed against `main` at `cfe75a5`**
+**Antigravity · Mac · `main` · 2026-12-13 · Codex handoff landed, PRs merged, mobile QA pass, and branch/worktree cleanup**
 
 Entries below this section are a history log. Where an older entry disagrees
 with this section, this section wins.
 
 ### What is live
-- `main` at `cfe75a5` (Codex's December replay release). CI is green on it (Flutter
-  CI, Backend tests, Deploy to Cloudflare). `integration/raceday` is one HANDOFF-only
-  commit ahead (`32a3970`).
+- `main` has all ready PRs and branches merged: PR #29 (`claude/ios-device-signing`),
+  PR #30 (`claude/race-abandon-fixes`), PR #31 (`claude/user-docs`), PR #32
+  (`claude/signin-docs-button`), PR #33 (`claude/signal-number-coming-soon`),
+  PR #34 (`claude/desktop-screenshots`), `codex/mobile-cancel-qa`,
+  `codex/web-demo-review`, `codex/docs-feature-qa`, plus this Mac mobile QA pass.
+  CI (`Flutter CI`, `Backend tests`, `Deploy to Cloudflare`) is green and live at
+  https://mpyc-raceday.app and https://mpyc-raceday.app/docs/.
 - **Every push to `main` deploys production.** `.github/workflows/cloudflare-deploy.yml`
   builds web and runs `wrangler deploy` to Worker `mpyc-raceday-trial`, which serves
   https://mpyc-raceday.app. It overwrites any manual or branch deploy. The GitHub
   secrets it needs (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`,
-  `CARTO_BASEMAPS_API_KEY`) are set; the run on `9d766cc` succeeded.
+  `CARTO_BASEMAPS_API_KEY`) are set.
 - Backend: one Supabase project per club (MPYC: `gcwmbckpxspesswvxmeh`) for Auth,
   Postgres with RLS, Realtime and Storage; one Cloudflare Worker per club for web
   assets, `/api/weather`, `/api/race`, `/api/health`, `/api/push/dispatch` and a
@@ -79,26 +83,43 @@ with this section, this section wins.
     on Apple Maps.
 
 ### Branches and PRs (2026-12-13)
-- PR #22 closed as superseded. These 11 branches are fully merged and approved for
-  deletion, but the cloud session cannot delete remote branches; run from any clone:
-  `git push origin --delete claude/android-mac-emulator claude/ios-setup-and-fixes claude/project-thread-hnvh09 claude/project-thread-p7tbod claude/project-thread-pdaw3c claude/project-thread-rdgny5 claude/project-thread-qo52up docs/agent-handoff feature/clubspot-roster feature/public-race-display feature/rbac-verification`
-- Also merged: `claude/qa-mobile-pass` (PR #28), `feature/december-demo`,
-  `feature/public-december-replays`.
-- `integration/raceday` tracks `main` (Codex and Antigravity push both). New work
-  should use a fresh branch and a PR into `main`.
-- Local leftovers on the Mac: worktrees `~/Developer/personal/raceday-push-e2e` and
-  `../raceday-android`, clone `~/Developer/personal/mpyc-raceday-cf-trial`.
+- Zero open PRs on GitHub. All merged remote feature/claude/codex branches and
+  stale local Mac worktrees (`raceday-web-review`, `raceday-mobile-qa`,
+  `mpyc-raceday-ios-signing`, `raceday-android`, `raceday-push-check`,
+  `raceday-push-e2e`) are pruned.
+- `main` is the active primary branch. New work should use a fresh branch and a
+  PR into `main`.
 
-### Checks for this review
-- Docs-only change. Relied on CI for `9d766cc` and `cfe75a5` (all workflows green). No
-  local Flutter or Worker runs.
-- Secret scan of tracked files and history: no private keys, service-account JSON,
-  `.env` files or Supabase secret keys. Only public Firebase client API keys and a
-  test-generated PEM in `cloudflare/test/push.test.js`.
+### Checks for this checkpoint
+- Flutter 3.38.5 (`mise`): `flutter pub get`, `flutter analyze` clean, `flutter test`
+  (477/477), package tests (`raceday_domain` 32/32, `raceday_ui` 5/5,
+  `raceday_backend_supabase` 10/10), release web build (`lib/main_web.dart`),
+  Android debug APK (`lib/main_mobile.dart`).
+- Mobile integration suite (`integration_test/race_day_flow_test.dart`): 15/15 on
+  Android API 36 emulator (`emulator-5554`, `RaceDay_Pixel_API36`) and 15/15 on
+  iOS 27.2 simulator (`iPhone 18 Pro Max`), preserving the signed-in session on
+  `iPhone 18 Pro`.
+- Backend & docs: Worker `npm test` (27/27), Edge Functions (5/5), docs site
+  `site/test/build.test.mjs` (5/5).
+- Live production verified: `https://mpyc-raceday.app/api/health`,
+  `/api/weather`, and `/docs/` after Cloudflare auto-deploy.
+- Skipped: physical on-water GPS/horn/two-device tests (remain marked `Field` in
+  [FEATURE_QA](FEATURE_QA.md)); live Supabase mutations avoided.
 
 ---
 
 ## History
+
+**Antigravity · Mac · `main` · 2026-12-13 · Codex handoff merge, mobile QA fixes & simulator pass, repo cleanup**
+
+- Reviewed, verified, committed (`31c1e59`), and pushed Codex's `codex/docs-feature-qa` branch, then merged PR #29 (`claude/ios-device-signing`), `codex/mobile-cancel-qa`, and `codex/docs-feature-qa` into `main` (`7badfa5`; PR #34 was already merged). Verified `Flutter CI`, `Backend tests`, and `Deploy to Cloudflare` green on `main`.
+- Mobile QA bug fixes found while inspecting & exercising `Field` items from [FEATURE_QA](FEATURE_QA.md):
+  - Fixed RRS 26 timing in `RacingRulesReferenceScreen` (`5-4-1-0`, previously said `4 min / 3 min`) and added direct **Search Rulebook** (`/rules`) and **Situation Advisor** (`/rules/advisor`) buttons on the Skipper/Crew Rules quick-reference tab.
+  - Fixed a mobile navigation trap in `SituationAdvisorScreen`, `DefinitionsScreen`, and `RuleDetailScreen` where `context.go('/rules/detail/...')` replaced the entire stack and removed the back button; switched to `context.push(...)`.
+  - Fixed async name prefill in `SkipperProfileScreen` and `CrewProfileScreen` so cold-opened profile screens populate the member's display name once `currentUserProvider` resolves without overwriting user edits.
+- Added `test/widget/mobile_feature_qa_test.dart` (5 tests covering RC Race History, Scoring auto-advance to Review, Review summary + DNF & Finalize + Clubspot Ready, Skipper/Crew profile persistence + Crew Home badge, and Rules quick ref + Search + 4-step Situation Advisor back navigation) and wired it into `integration_test/race_day_flow_test.dart` (15 tests total).
+- Verified 15/15 on Android API 36 emulator (`RaceDay_Pixel_API36`) and 15/15 on disposable iOS 27.2 simulator (`iPhone 18 Pro Max`), plus visual check of signed-in `iPhone 18 Pro`. Updated [FEATURE_QA](FEATURE_QA.md) honestly (leaving true physical/multi-device items marked `Field`).
+- Pruned merged remote branches and clean local Mac worktrees.
 
 **Codex · Mac · `codex/docs-feature-qa` · 2026-12-13 · 108-feature QA matrix, Crew Home & CSV fixes, responsive docs CSS**
 

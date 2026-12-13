@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../widgets/weather_header.dart';
 
@@ -34,6 +35,26 @@ class _RulesContent extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(14),
       children: [
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () => context.push('/rules'),
+                icon: const Icon(Icons.search, size: 18),
+                label: const Text('Search Rulebook'),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: FilledButton.tonalIcon(
+                onPressed: () => context.push('/rules/advisor'),
+                icon: const Icon(Icons.gavel, size: 18),
+                label: const Text('Situation Advisor'),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
         _section(
           'Part 2 — Right of Way',
           Icons.compare_arrows,
@@ -70,7 +91,7 @@ class _RulesContent extends StatelessWidget {
           Colors.green,
           [
             _rule('Rule 26 — Starting Sequence',
-                'Warning signal (4 min), Preparatory signal (3 min), One-minute signal, Starting signal.'),
+                'Warning signal (5 min), Preparatory signal (4 min), One-minute signal (1 min), Starting signal (0 min).'),
             _rule('Rule 29 — Individual Recall',
                 'If any part of a boat\'s hull is on the course side at the starting signal, she must return and start correctly.'),
             _rule('Rule 30 — Starting Penalties',

@@ -136,7 +136,14 @@ class FakeRcRaceRepository implements RcRaceRepository {
   @override
   Future<void> finalizeResults(String eventId, {String? notes}) async {
     calls.add('finalize');
-    _set(_copy(status: RaceSessionStatus.finalized));
+    _set(
+      _copy(
+        status: RaceSessionStatus.finalized,
+        notes: notes,
+        clubspotReady: true,
+        finalizedAt: DateTime.utc(2026, 12, 13, 19, 30),
+      ),
+    );
   }
 
   RaceSession _copy({
@@ -146,6 +153,9 @@ class FakeRcRaceRepository implements RcRaceRepository {
     String? startMethod,
     String? abandonedReason,
     DateTime? abandonedAt,
+    String? notes,
+    bool? clubspotReady,
+    DateTime? finalizedAt,
     bool clearStart = false,
     bool clearAbandon = false,
   }) {
@@ -156,6 +166,8 @@ class FakeRcRaceRepository implements RcRaceRepository {
       date: s.date,
       status: status ?? s.status,
       courseId: s.courseId,
+      courseNumber: s.courseNumber,
+      courseName: s.courseName,
       raceStartId: clearStart ? null : (raceStartId ?? s.raceStartId),
       startTime: clearStart ? null : (startTime ?? s.startTime),
       startMethod: clearStart ? null : (startMethod ?? s.startMethod),
@@ -163,6 +175,9 @@ class FakeRcRaceRepository implements RcRaceRepository {
       abandonedReason: clearAbandon
           ? null
           : (abandonedReason ?? s.abandonedReason),
+      notes: notes ?? s.notes,
+      clubspotReady: clubspotReady ?? s.clubspotReady,
+      finalizedAt: finalizedAt ?? s.finalizedAt,
       isDemo: s.isDemo,
     );
   }

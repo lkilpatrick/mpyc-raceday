@@ -114,7 +114,7 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
                                               visualDensity:
                                                   VisualDensity.compact,
                                               onPressed: () => context
-                                                  .go('/rules/detail/$r'),
+                                                  .push('/rules/detail/$r'),
                                             ))
                                         .toList(),
                                   ),

@@ -299,7 +299,7 @@ class _SituationAdvisorScreenState
                   const SizedBox(height: 6),
                   TextButton(
                     onPressed: () =>
-                        context.go('/rules/detail/${entry.ruleNumber}'),
+                        context.push('/rules/detail/${entry.ruleNumber}'),
                     child: const Text('View full rule'),
                   ),
                 ],

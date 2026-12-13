@@ -23,6 +23,7 @@ class _SkipperProfileScreenState extends ConsumerState<SkipperProfileScreen> {
   String? _selectedSailNumber;
   bool _saving = false;
   bool _loaded = false;
+  bool _namePrefilled = false;
 
   @override
   void dispose() {
@@ -31,18 +32,22 @@ class _SkipperProfileScreenState extends ConsumerState<SkipperProfileScreen> {
   }
 
   void _loadExisting(WidgetRef ref) {
+    final member = ref.watch(currentUserProvider).value;
+    if (!_namePrefilled && member != null && _nameCtrl.text.isEmpty) {
+      _nameCtrl.text = member.displayName;
+      _namePrefilled = true;
+    }
     if (_loaded) return;
     _loaded = true;
-    final member = ref.read(currentUserProvider).value;
-    if (member != null) {
-      _nameCtrl.text = member.displayName;
-    }
     final clubId = ref.read(currentClubIdProvider);
     if (clubId == null) return;
     ref.read(profileRepositoryProvider).watchMyProfile(clubId).first.then((p) {
       if (p != null && mounted) {
         setState(() {
-          if (p.displayName.isNotEmpty) _nameCtrl.text = p.displayName;
+          if (p.displayName.isNotEmpty) {
+            _nameCtrl.text = p.displayName;
+            _namePrefilled = true;
+          }
           _selectedBoatId = p.boatId;
           _selectedBoatLabel = p.boatLabel;
           _selectedSailNumber = p.sailNumber;

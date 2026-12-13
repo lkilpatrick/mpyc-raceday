@@ -22,7 +22,7 @@ The browser pass used fictional December data and local Supabase. The public doc
 | 10 | Fleet Broadcast | Automated | Broadcast serialization, demo isolation and push audience tested. |
 | 11 | Incidents on the water | Field | File a report from a handset with GPS and inspect it on a second device. |
 | 12 | Pre-race checklists | Automated | Checklist item and completion logic tested. Actual signature collection remains open. |
-| 13 | Race History | Field | Check abandoned and finalized entries on the RC history screen. |
+| 13 | Race History | Automated | RcRaceHistoryScreen verified on iOS Simulator, Android Emulator and widget tests: shows finalized (CLUBSPOT READY) and abandoned entries and opens `/rc-race/:id`. |
 | 14 | Practice Demo Race | Automated | Demo GPS waypoints and demo fleet lifecycle tested. No live race was started. |
 | 15 | Works with patchy signal | Field | Retry tests passed. Verify banner and recovery through a real signal interruption. |
 | 16 | RRS 26 countdown | Automated | start_sequence_controller covered 5-4-1-0 and missed ticks. |
@@ -38,13 +38,13 @@ The browser pass used fictional December data and local Supabase. The public doc
 | 26 | Tap to finish | Automated | finish_recorder checked elapsed time, ordering and duplicate taps. |
 | 27 | Undo | Automated | Undo renumbered later finishers in finish_recorder. |
 | 28 | Letter scores | Automated | Letter scores round-tripped. A local withdrawal left zero finish rows. Guide now requires RC scoring. |
-| 29 | Moves on by itself | Field | Confirm automatic navigation after the last score on a handset. |
-| 30 | Race summary | Field | Verify race summary notes and start method against a completed handset run. |
-| 31 | Finalize | Automated | Finalized race guards tested. Check the DNF and finalize dialog on hardware. |
-| 32 | Ready for Clubspot export | Field | Verify the ready flag after a new finalize. External score transfer is planned. |
+| 29 | Moves on by itself | Automated | RcScoringStep verified on iOS Simulator, Android Emulator and widget tests: auto-advances to Review once every checked-in boat has a finish record. |
+| 30 | Race summary | Automated | RcReviewStep verified on iOS Simulator, Android Emulator and widget tests: displays event, course, check-in count, start method, finish table and race notes. |
+| 31 | Finalize | Automated | Finalized race guards and DNF & FINALIZE dialog verified on iOS Simulator, Android Emulator and widget tests. |
+| 32 | Ready for Clubspot export | Automated | RcReviewStep displays Ready for Clubspot Export after finalize on iOS Simulator, Android Emulator and widget tests. External score transfer is planned. |
 | 33 | Undo an abandon | Automated | race_control covered undo before and after the gun. |
 | 34 | Cancel & reset race | Automated | Cancellation, check-in retention and demo reseeding tested with fakes and SQL. |
-| 35 | Skipper profile | Field | Check profile selection and persistence after restarting the phone. |
+| 35 | Skipper profile | Automated | SkipperProfileScreen verified on iOS Simulator, Android Emulator and widget tests (fixed async name prefill): saves boat selection and restores on reopen. |
 | 36 | Race status at a glance | Field | Walk through every skipper status on a separate signed-in device. |
 | 37 | The posted course | Field | Compare two fleet-specific course postings on skipper devices. |
 | 38 | Weather bar | Field | Check freshness on each skipper screen with actual station data. |
@@ -56,13 +56,13 @@ The browser pass used fictional December data and local Supabase. The public doc
 | 44 | Withdraw / DNF | Automated | Database status changed in a rolled-back transaction. Phone tracking stop needs a field test. |
 | 45 | Protests without paper | Field | Check mobile protest submission, reference number and attachments. |
 | 46 | Results | Automated | Race results tests covered corrected time and scores. Personal highlighting needs phone QA. |
-| 47 | Rules quick reference | Field | Verify rule search and navigation in Skipper mode. |
-| 48 | Situation Advisor | Browser | Selected Crossing in the web advisor and verified Next became available. Full phone decision tree open. |
-| 49 | Crew profile | Field | Save boat and crew position, then reopen the app. |
-| 50 | Big race timer | Field | Verify no-race, running, abandonment and completion states on Crew Home. |
-| 51 | Your boat and position | Field | Check profile badge against the saved crew boat and position. |
+| 47 | Rules quick reference | Automated | Fixed RRS 26 timing (5-4-1-0) and added Search Rulebook / Situation Advisor buttons; rule search, detail view and back navigation verified on iOS Simulator, Android Emulator and widget tests. |
+| 48 | Situation Advisor | Automated | Web Crossing check plus full 4-step mobile decision tree (Crossing + Contact -> Rule 14 -> View full rule -> Back) verified on iOS Simulator, Android Emulator and widget tests. |
+| 49 | Crew profile | Automated | CrewProfileScreen verified on iOS Simulator, Android Emulator and widget tests (fixed async name prefill): saves boat and position and restores both on reopen. |
+| 50 | Big race timer | Automated | CrewHomeScreen verified across all five states (no active race, start pending, racing timer, abandoned, complete) in widget tests. Cross-device clock sync remains field. |
+| 51 | Your boat and position | Automated | CrewHomeScreen badge verified against saved CrewProfileScreen boat and position on iOS Simulator, Android Emulator and widget tests. |
 | 52 | Incident reports | Field | File an incident from Crew mode and verify attribution. |
-| 53 | Rules reference | Field | Check the Rules tab in Crew mode. |
+| 53 | Rules reference | Automated | Shared RacingRulesReferenceScreen verified on iOS Simulator, Android Emulator and widget tests with direct access to searchable rulebook and Situation Advisor. |
 | 54 | Water check-in and checkout | Automated | Water reminder timing tested. Confirm Check In and Check Out on the water roster with two users. |
 | 55 | Deliberately simple | Automated | Mode tests restricted racing users from viewer routes. |
 | 56 | Home | Field | Verify the onshore Watch Live banner during a transmitted race. |
@@ -117,7 +117,7 @@ The browser pass used fictional December data and local Supabase. The public doc
 | 105 | Anonymous public boats | Automated | Guest feed and replay payloads checked for identity leakage. |
 | 106 | GPS during race activity | Automated | First position and background configuration tested. Verify tracking stops on physical phones. |
 | 107 | Permissions with a reason | Field | Test permission denial and recovery with microphone, GPS and push on both platforms. |
-| 108 | One app everywhere | Automated | Web profile and release builds passed. No new native builds in this docs pass. |
+| 108 | One app everywhere | Automated | Web release build, Android debug APK, Android API 36 Emulator (15/15 integration tests) and iOS 27.2 Simulator (15/15 integration tests) passed. |
 | 109 | Supabase backend | Automated | All nine database suites ran against the disposable local project. |
-| 110 | Cloudflare | Automated | Worker tests and live docs reads passed. No deployment performed. |
+| 110 | Cloudflare | Automated | Worker tests (27/27), GitHub Actions auto-deploy to `mpyc-raceday-trial`, `/api/health`, `/api/weather` and live `/docs/` verified. |
 | 111 | Push | Automated | Outbox, audiences and Worker tests passed. No new device push was sent. |

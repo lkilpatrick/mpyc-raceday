@@ -287,7 +287,7 @@ class _RuleDetailScreenState extends ConsumerState<RuleDetailScreen> {
   void _openRule(String ruleNumber) {
     ref.read(racingRulesServiceProvider).addRecentLookup(ruleNumber);
     ref.invalidate(recentLookupsProvider);
-    context.go('/rules/detail/$ruleNumber');
+    context.push('/rules/detail/$ruleNumber');
   }
 
   Future<void> _changeTextSize(double delta) async {
