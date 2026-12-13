@@ -71,7 +71,11 @@ with this section, this section wins.
   (PR #32, `27ca4dc`) and live.
 - `claude/signal-number-coming-soon`: docs site and user guides list signal number
   sign-in as Coming soon beside Clubspot sign-in (the live sign-in gate,
-  `ClubAccess`, takes email only). Docs only; waiting for Luke's yes to merge.
+  `ClubAccess`, takes email only). Merged (PR #33, `0627128`).
+- `claude/desktop-screenshots`: "The web dashboard" gallery on `site/src/pages/app.html`
+  with nine desktop screenshots (`site/src/img/dashboard/`) taken from Luke's signed-in
+  Chrome on 2026-12-13, demo data only; checked that no shot shows Luke's email.
+  Luke approved merging (PR #34).
 - [PR #29](https://github.com/lkilpatrick/mpyc-raceday/pull/29) `claude/ios-device-signing`:
   docs only (IOS_DEVICE_TESTING.md), ready to merge.
 
