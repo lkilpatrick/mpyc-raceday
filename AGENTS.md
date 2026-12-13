@@ -47,15 +47,17 @@ latest relevant checkpoint. Chat history and local changes do not travel with Gi
   assigned work. Use `git push -u origin HEAD` on a new branch and verify the
   remote tip matches HEAD. Report any unpushed work with machine and branch.
 - Explicit owner approval is required to merge or push to main or deploy to
-  production. A push to main triggers Firebase deployment. Keep live data
+  production. Production runs on Cloudflare Workers (`cloudflare/`) and
+  Supabase (`supabase/`); Firebase has been completely removed. Keep live data
   intact. Use isolated test environments for migrations.
 
 ## Checks by scope
 
-Follow the checked-out branch's CI. On the refactor branch run `flutter pub get`,
-`flutter analyze`, `flutter test` and the package tests in
-`.github/workflows/flutter-ci.yml`. Build web with `flutter build web --release -t lib/main_web.dart`.
+Follow the checked-out branch's CI. Run `flutter pub get`, `flutter analyze`,
+`flutter test` and the package tests in `.github/workflows/flutter-ci.yml`.
+Build web with `flutter build web --release -t lib/main_web.dart`.
 For Android use `flutter build apk --debug -t lib/main_mobile.dart` on Razer.
-For iOS use `flutter build ios --simulator -t lib/main_mobile.dart` on Mac.
-Older branches use `lib/main.dart`. Run `node --test test/weather.test.js`
-from cloudflare when present. Record actual results and skipped checks.
+For iOS use `flutter build ios --simulator -t lib/main_mobile.dart` (or target
+a booted arm64 simulator UDID on Xcode 27+) on Mac.
+Run `npm test` from `cloudflare/` and `node --test supabase/functions/tests/*.test.mjs`.
+Record actual results and skipped checks.

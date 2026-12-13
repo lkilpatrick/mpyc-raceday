@@ -1,5 +1,37 @@
 # RaceDay handoff · 2026-12-12
 
+**Antigravity · Mac · `main` & `integration/raceday` · 2026-12-12 18:22 PST · Pure Cloudflare + Supabase, Firebase completely removed, merged to `main`**
+
+### Done (since `ded3b96`)
+- **Removed all remaining Firebase artifacts & workflows:**
+  - Deleted `.github/workflows/firebase-deploy.yml`, `.firebaserc`, `firebase.json`, `firestore.rules`, `firestore.indexes.json`, `firestore-tests/`, `functions/`, `android/app/google-services.json`, `ios/Runner/GoogleService-Info.plist`, and legacy Firestore seed scripts in `scripts/seed_*.js` (kept `scripts/recalc_distances.js` and `scripts/supabase/generate_course_seed.py`).
+  - Removed `com.google.gms.google-services` Gradle plugin from `android/app/build.gradle.kts` & `android/settings.gradle.kts`, and Firebase Analytics meta-data from `android/app/src/main/AndroidManifest.xml`.
+  - Removed dead `backend == 'firebase'` validation bypass in `lib/core/app_config.dart`, updated Firestore copy in `lib/features/admin/presentation/web/system_settings_page.dart`, cleaned stale Firestore comment in `lib/features/rc_race/data/rc_race_repository.dart`, and updated `.gitignore` & `AGENTS.md`.
+- **Pure Cloudflare + Supabase CI:**
+  - Rewrote `.github/workflows/backend-tests.yml` to run Cloudflare Worker tests (`cloudflare`: `npm ci && npm test`) and Supabase Edge Function tests (`node --test supabase/functions/tests/*.test.mjs`) on PRs and pushes to `main`.
+  - Kept `.github/workflows/flutter-ci.yml` running Flutter analysis, unit/widget tests, all 3 package test suites, and release web build on PRs and pushes to `main`.
+- **Merged `integration/raceday` into `main`** with owner approval and closed the 5 superseded PRs (`#2`, `#21`, `#22`, `#23`, `#24`).
+
+### Checks run (Mac · Flutter 3.38.5 · Xcode 27.2 · Node 26)
+- `flutter pub get` & `flutter analyze`: passed (`No issues found!`).
+- `flutter test`: passed (`372/372`).
+- Package tests: `raceday_domain` (`32/32`), `raceday_ui` (`5/5`), `raceday_backend_supabase` (`8/8`).
+- Cloudflare Worker (`npm test`): passed (`18/18`).
+- Supabase Edge (`node --test supabase/functions/tests/*.test.mjs`): passed (`5/5`).
+- `flutter build web --release -t lib/main_web.dart`: passed (`✓ Built build/web`).
+- iOS Simulator build (`pod install` + `xcodebuild -destination id=0BFA98FA-61F8-4794-9075-8795D50CAF74 build`): passed (`** BUILD SUCCEEDED **`).
+- Skipped: Android APK rebuild after removing `google-services` plugin (verify on Razer PC on next Android build); automatic Cloudflare deploy workflow in GitHub Actions (add once `CLOUDFLARE_API_TOKEN`/`CLOUDFLARE_ACCOUNT_ID` GitHub secrets are configured, or continue manual `npm run deploy` in `cloudflare/`).
+
+### Next steps
+1. Verify Android debug build on Razer PC (`flutter build apk --debug -t lib/main_mobile.dart`) after removing `com.google.gms.google-services`.
+2. Clean up temporary `Demo Race Day` event and temporary RBAC test grants in Supabase when testing ends.
+3. Configure iOS physical-device signing / TestFlight and optionally add a Cloudflare Worker deploy GitHub Action once secrets are set.
+4. Supply live Clubspot key + club ID in System Settings for first live roster preview, and test real signup confirmation + password reset email round trip.
+
+---
+
+## Previous checkpoint (`ded3b96` / `799678f`)
+
 **Antigravity · Mac · `integration/raceday` · 2026-12-12 17:43 PST · Signed-in iOS E2E walkthrough & UI fixes complete**
 
 ### Done (rebased onto `ea2c240`)

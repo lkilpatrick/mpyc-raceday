@@ -669,7 +669,7 @@ class _DataManagementTab extends StatelessWidget {
               leading: const Icon(Icons.download),
               title: const Text('Export All Data'),
               subtitle: const Text(
-                  'Download all Firestore collections as JSON'),
+                  'Download all club data as JSON'),
               trailing: const Tooltip(
                 message: 'Not available yet',
                 child: OutlinedButton(

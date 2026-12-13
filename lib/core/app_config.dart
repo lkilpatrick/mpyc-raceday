@@ -3,7 +3,7 @@
 ///
 /// Every value here is compiled into the client and is visible to anyone who
 /// has the app or the web bundle. Never add server secrets (such as the
-/// Clubspot API key) here; those belong in Cloud Functions configuration.
+/// Clubspot API key) here; those belong in Supabase Vault or Cloudflare Worker secrets.
 abstract final class AppConfig {
   /// OpenWeather API key for supplementary weather data. Empty disables it.
   static const openWeatherApiKey = String.fromEnvironment(
@@ -60,7 +60,6 @@ abstract final class AppConfig {
   );
   static bool get useSupabase => backend == 'supabase';
   static void validate() {
-    if (!useSupabase && backend == 'firebase' && clubSlug == 'mpyc') return;
     if (!useSupabase ||
         clubName.trim().isEmpty ||
         shortName.trim().isEmpty ||
