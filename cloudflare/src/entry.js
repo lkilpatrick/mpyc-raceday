@@ -69,5 +69,6 @@ a{display:block;text-align:center;border-radius:12px;background:#fff;color:#1036
 <a href="/watch/?demo=1" style="margin-bottom:.75rem">Play Course 29 demo</a>
 <a href="/watch/?replays=1" style="margin-bottom:.75rem">Past race replays</a>
 <a href="/?web=1">Continue on the web &rarr;</a>
+<a href="/docs/" style="margin-top:.75rem">Docs</a>
 </section></main></body></html>`;
 }

@@ -17,8 +17,8 @@ finish times until your club has run a few races on the app.
    add notes, and choose **Complete & Request Sign-Off**. Critical items must
    be ticked before you can finish.
 4. **Check the weather.** The Weather tab shows wind speed, direction, gusts,
-   temperature and pressure from the club station or the nearest NOAA
-   station, with how old the reading is.
+   temperature and pressure from the club station or a backup station,
+   with the age of the reading.
 
 ## Run the race
 
@@ -94,7 +94,9 @@ your official start time. They do not need to sync anything.
   boat's finish time and position.
 - Made a mistake? Tap the finish and choose **Undo**.
 - Use the **DNF**, **DNS**, **DSQ** and **OCS** buttons for letter scores.
-  Skippers who retire from their phone show as DNF automatically.
+  When a skipper reports a retirement, select **DNF** and the boat.
+  Check the results before finalizing. Withdrawing on the phone updates
+  check-in status but does not create a scored finish.
 - Tap **Review Results** when the last boat is in. If every boat is scored,
   the app moves on by itself.
 

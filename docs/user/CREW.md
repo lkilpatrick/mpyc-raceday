@@ -14,7 +14,8 @@ race.
 
 ## On the water
 
-- **Home** shows your boat, your skipper, your position and a large race
+- On **Home**, use **Check In** when you go on the water.
+- **Home** shows your boat, your position and a large race
   timer. It reads "No active race" until the RC starts, then counts up from
   the official start time with a green RACING badge. It also shows when a
   race is abandoned or complete.
@@ -24,9 +25,10 @@ race.
 
 Crew can file a protest, incident or note the same way skippers do. The
 report is marked as coming from crew, with your position aboard and your
-boat. GPS position, time, race and weather are attached automatically.
+boat. Include the details of the incident. Check any location and weather information the app provides.
 
 ## After racing
 
-Tap **Post-Race Sign Off** on Home to confirm you are safely off the vessel
-and done for the day.
+Once you are ashore, open **Home** and choose **Check Out** on the water
+check-in card. Look for the checkout time. The **Roster** button shows who
+is still on the water.

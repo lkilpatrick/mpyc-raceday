@@ -45,7 +45,9 @@ club ID in **System Settings**. Signing in with a Clubspot account is
 - **Race Events** holds each event's details: date, course, RC crew, check-in
   and results.
 - **Crew Management** shows RC duties for upcoming events and exports a
-  rotation report as CSV. Assigned members get a notification and can confirm
+  rotation report as CSV. Select **Export rotation report**, then **Download CSV**.
+  Totals include past assignments even when their columns are hidden.
+  Assigned members get a notification and can confirm
   or decline from their phone. A decline suggests RC-qualified replacements.
 
 ## Courses and fleet (RC Chair)
@@ -87,7 +89,8 @@ club ID in **System Settings**. Signing in with a Clubspot account is
 
 **Current Weather** shows the live readings and **Weather Analytics** shows
 conditions across race days. The app uses the club's own station when it is
-connected and falls back to the nearest NOAA station when it is not.
+connected. If it is unavailable, the app tries Monterey Regional Airport,
+Marina Municipal Airport and then nearby Weather Underground stations.
 
 ## Reports (Club Board and Web Admin)
 

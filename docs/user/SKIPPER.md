@@ -43,7 +43,8 @@ Open the **Race** tab.
   how many track points have been recorded. The screen stays on.
 - Near the finish the app shows **In Finish Zone** and the **FINISH RACE**
   button. Tap it when you finish to stop tracking and upload your track.
-- Retiring? Tap **Withdraw / DNF**. Tracking stops and the RC sees you as DNF.
+- Retiring? Tap **Withdraw / DNF**. Tracking stops. Confirm your
+  retirement with the race committee so it can record your DNF.
 - If the RC abandons the race, tracking stops automatically and you get a
   notice.
 
