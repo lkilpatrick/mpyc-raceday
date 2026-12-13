@@ -673,9 +673,9 @@ class _RaceSettingsTabState extends State<_RaceSettingsTab> {
       'handicapSystem': _handicapSystem,
       'timingPrecision': _timingPrecision,
       'startSequenceMinutes': _startSequenceMinutes,
-      if (lat != null) 'mapCenterLat': lat,
-      if (lon != null) 'mapCenterLon': lon,
-      if (zoom != null) 'mapDefaultZoom': zoom,
+      'mapCenterLat': ?lat,
+      'mapCenterLon': ?lon,
+      'mapDefaultZoom': ?zoom,
     };
     await store.set('race', racePayload);
 
