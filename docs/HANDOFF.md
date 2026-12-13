@@ -1,5 +1,14 @@
 # RaceDay handoff · 2026-12-12
 
+**Claude Code · Razer PC · `integration/raceday` · 2026-12-12 · `/watch/` demo look, 10 boats**
+
+- `web/watch/race.mjs`: 10 boats (added Tern, Wildcat, Saltwind, Halcyon; classes `AAABBBAABB`). Devices 1-14 keep their order and boats so the 14 simulator sign-ins and `club_access.dart` mapping still match. Skippers of boats 7-10 are devices 15-18. Each boat has its own lane and tack width, and frames carry the whole track from the start gun plus `entries`.
+- `web/watch/screen.mjs`: one colour per boat for hull, track and standings chip. Class headers keep their class colours. Smaller hulls, no numbered labels on the map, full tracks with a dark casing. The finished count uses `entries`.
+- Checks: a full simulated race has all 10 finishing. Headless Edge screenshots at prestart, mid-race and finish look right. Worker `npm test` passed.
+- Not deployed. Deploy needs owner approval: `npm run build:web` then `npm run deploy` in `cloudflare/`.
+
+---
+
 **Claude Code · Razer PC · `integration/raceday` · 2026-12-12 · CARTO key for `/watch/` demo**
 
 - `/watch/` requested CARTO tiles without `?key=`, so the live demo showed "API KEY REQUIRED" watermarks.
