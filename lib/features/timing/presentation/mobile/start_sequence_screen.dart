@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mpyc_raceday/shared/utils/sail_badge.dart';
 import 'package:noise_meter/noise_meter.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:raceday_domain/raceday_domain.dart';
@@ -12,7 +13,8 @@ import '../../../boat_checkin/data/models/boat_checkin.dart';
 import '../../../boat_checkin/presentation/boat_checkin_providers.dart';
 import '../../../courses/data/models/fleet_broadcast.dart';
 import '../../../courses/presentation/courses_providers.dart';
-import '../../../demo/demo_gps_service.dart';
+import '../../../rc_race/application/race_control.dart';
+import '../../../rc_race/data/models/race_session.dart';
 import '../../../rc_race/presentation/rc_race_providers.dart';
 import '../../application/start_sequence_controller.dart';
 import '../../domain/horn_detector.dart';
@@ -128,51 +130,13 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
     }
   }
 
-  /// Start mock GPS streaming for demo races.
-  Future<void> _startDemoGpsIfNeeded() async {
-    try {
-      final session = await ref
-          .read(rcRaceRepositoryProvider)
-          .watchSession(widget.eventId)
-          .first;
-      if (session?.isDemo == true) {
-        DemoGpsService.shared.startStreaming(widget.eventId);
-      }
-    } catch (_) {
-      // Non-fatal
-    }
-  }
-
-  /// Sync the start time to the race_events collection so all modes
-  /// (skipper, crew, spectator) can see the live race timer.
-  Future<void> _syncStartToRaceEvents(DateTime startTime) async {
-    try {
-      await ref
-          .read(rcRaceRepositoryProvider)
-          .markStarted(
-            widget.eventId,
-            startTime: startTime,
-            method: _hornDetected ? 'horn' : 'manual',
-          );
-    } catch (e) {
-      // race_starts is the source of truth, but other modes only see the
-      // race clock once this lands, so tell the RC.
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not publish the start: $e')),
-        );
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final seq = ref.watch(startSequenceControllerProvider(widget.eventId));
-    ref.listen(startSequenceControllerProvider(widget.eventId), (prev, next) {
-      if (prev != null && !prev.isStarted && next.isStarted) {
-        _onRaceStarted(next.sequence!.startTime);
-      }
-    });
+    // Abandoned or finalized (here or on another phone): no new sequence.
+    final sessionStatus = ref.watch(raceSessionStatusProvider(widget.eventId));
+    final closed = sessionStatus == RaceSessionStatus.abandoned ||
+        sessionStatus == RaceSessionStatus.finalized;
     final running = seq.isCountingDown;
     final started = seq.isStarted;
     final isCountUp = started;
@@ -365,8 +329,12 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
               child: Column(
                 children: [
+                  if (seq.isIdle && closed)
+                    _ClosedRaceBanner(
+                      abandoned: sessionStatus == RaceSessionStatus.abandoned,
+                    ),
                   // Pre-start: horn listening + manual override
-                  if (seq.isIdle && !_listeningForHorn) ...[
+                  if (seq.isIdle && !_listeningForHorn && !closed) ...[
                     // Mic permission denied warning
                     if (_micPermissionDenied)
                       Padding(
@@ -437,6 +405,21 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
                             fontSize: 15,
                             fontWeight: FontWeight.bold,
                           ),
+                        ),
+                      ),
+                    ),
+                    // After a postponement the RC may abandon instead of
+                    // starting again (AP over A / N).
+                    const SizedBox(height: 8),
+                    TextButton.icon(
+                      key: const Key('idle_abandon'),
+                      onPressed: _abandonRace,
+                      icon: const Icon(Icons.cancel, color: Colors.redAccent),
+                      label: const Text(
+                        'ABANDON RACE',
+                        style: TextStyle(
+                          color: Colors.redAccent,
+                          fontWeight: FontWeight.bold,
                         ),
                       ),
                     ),
@@ -620,16 +603,13 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
     );
   }
 
-  Future<void> _startSequence() =>
-      _sequence.begin(raceNumber: _raceNumber, className: _className);
-
-  /// Side effects other modes depend on once the gun goes.
-  void _onRaceStarted(DateTime startTime) {
-    // Sync to race_events so skipper/crew/spectator modes see the timer
-    unawaited(_syncStartToRaceEvents(startTime));
-    // Start demo GPS streaming if this is a demo event
-    unawaited(_startDemoGpsIfNeeded());
-  }
+  /// The gun publishes the start to every mode (and starts a demo fleet)
+  /// through the controller; see [RaceControl.started].
+  Future<void> _startSequence() => _sequence.begin(
+    raceNumber: _raceNumber,
+    className: _className,
+    method: _hornDetected ? 'horn' : 'manual',
+  );
 
   /// Label for the next signal point the timer would advance to.
   String _nextSignalLabel(StartSignal? next) => switch (next) {
@@ -798,30 +778,9 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
     );
     if (reason == null) return;
 
-    // 3 horns for abandonment; sequence back to idle
-    _sequence.abandon();
-
-    // Determine broadcast type
-    final broadcastType = switch (reason) {
-      'Too much wind' => BroadcastType.abandonTooMuchWind,
-      'Too little wind' => BroadcastType.abandonTooLittleWind,
-      _ => BroadcastType.abandonment,
-    };
-
-    // Broadcast to fleet
-    await ref.read(coursesRepositoryProvider).sendBroadcast(
-          FleetBroadcast(
-            id: '',
-            eventId: widget.eventId,
-            sentBy: 'RC',
-            message: 'RACE ABANDONED — N Flag displayed. Reason: $reason. All boats return to harbor.',
-            type: broadcastType,
-            sentAt: DateTime.now(),
-            deliveryCount: 0,
-            target: BroadcastTarget.everyone,
-            requiresAck: false,
-          ),
-        );
+    // N with 3 horns: the sequence stops, the race is cancelled for every
+    // mode, no finishes are taken and the fleet is told.
+    _sequence.abandon(reason: reason);
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -852,23 +811,8 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
     );
     if (confirm != true) return;
 
-    // AP with 2 horns; sequence back to idle
+    // AP with 2 horns; sequence back to idle and the fleet is told.
     await _sequence.postpone();
-
-    // Broadcast to fleet
-    await ref.read(coursesRepositoryProvider).sendBroadcast(
-          FleetBroadcast(
-            id: '',
-            eventId: widget.eventId,
-            sentBy: 'RC',
-            message: 'RACE POSTPONED — AP Flag displayed. Stand by for further instructions.',
-            type: BroadcastType.postponement,
-            sentAt: DateTime.now(),
-            deliveryCount: 0,
-            target: BroadcastTarget.everyone,
-            requiresAck: false,
-          ),
-        );
 
     _haptic();
   }
@@ -951,9 +895,7 @@ class _RecallBoatPickerDialogState extends State<_RecallBoatPickerDialog> {
                       backgroundColor:
                           isSelected ? Colors.orange : Colors.grey.shade300,
                       child: Text(
-                        c.sailNumber.length > 3
-                            ? c.sailNumber.substring(c.sailNumber.length - 3)
-                            : c.sailNumber,
+                        sailBadge(c.sailNumber),
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
@@ -1024,6 +966,42 @@ class _FlagIndicator extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Shown instead of the start buttons once the race is abandoned or final.
+class _ClosedRaceBanner extends StatelessWidget {
+  const _ClosedRaceBanner({required this.abandoned});
+
+  final bool abandoned;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: Colors.red.withValues(alpha: 0.2),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.redAccent),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.cancel, color: Colors.redAccent),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              abandoned
+                  ? 'Race abandoned. No start sequence or finishes. '
+                        'Undo the abandon in the RC race flow to start again.'
+                  : 'Results are final. No start sequence.',
+              style: const TextStyle(color: Colors.white, fontSize: 14),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

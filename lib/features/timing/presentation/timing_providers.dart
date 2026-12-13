@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/backend_providers.dart';
+import '../../../core/race_day_providers.dart';
 import '../data/models/timing_models.dart';
 import '../data/timing_repository_supabase.dart';
 import '../domain/signal_controller.dart';
@@ -25,6 +26,7 @@ final raceStartsProvider = StreamProvider.family<List<RaceStart>, String>((
   ref,
   eventId,
 ) {
+  refreshOnRaceStatus(ref, eventId);
   return ref.watch(timingRepositoryProvider).watchRaceStarts(eventId);
 });
 
@@ -37,6 +39,8 @@ final raceStartByIdProvider = StreamProvider.family<RaceStart?, String>((
 
 final finishRecordsProvider = StreamProvider.family<List<FinishRecord>, String>(
   (ref, raceStartId) {
+    // No race start yet (or it was reset): nothing to load, not a spinner.
+    if (raceStartId.isEmpty) return Stream.value(const []);
     return ref.watch(timingRepositoryProvider).watchFinishRecords(raceStartId);
   },
 );

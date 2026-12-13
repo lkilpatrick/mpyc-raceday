@@ -16,6 +16,7 @@ class RaceStart {
     this.startAt,
     this.isGeneralRecall = false,
     this.isPostponed = false,
+    this.isAbandoned = false,
     this.notes = '',
     this.isDemo = false,
   });
@@ -31,8 +32,15 @@ class RaceStart {
   final DateTime? startAt;
   final bool isGeneralRecall;
   final bool isPostponed;
+
+  /// The race was abandoned (N flag) after this start: no finishes count.
+  final bool isAbandoned;
   final String notes;
   final bool isDemo;
+
+  /// This start no longer leads to a race that can be scored: it was
+  /// recalled, postponed or abandoned. Finishes are refused.
+  bool get isVoid => isGeneralRecall || isPostponed || isAbandoned;
 
   RaceStart copyWith({
     int? raceNumber,
@@ -43,6 +51,7 @@ class RaceStart {
     DateTime? startAt,
     bool? isGeneralRecall,
     bool? isPostponed,
+    bool? isAbandoned,
     String? notes,
   }) => RaceStart(
     id: id,
@@ -56,6 +65,7 @@ class RaceStart {
     startAt: startAt ?? this.startAt,
     isGeneralRecall: isGeneralRecall ?? this.isGeneralRecall,
     isPostponed: isPostponed ?? this.isPostponed,
+    isAbandoned: isAbandoned ?? this.isAbandoned,
     notes: notes ?? this.notes,
     isDemo: isDemo,
   );

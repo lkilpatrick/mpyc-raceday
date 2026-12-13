@@ -105,6 +105,25 @@ with this section, this section wins.
 ---
 
 ## History
+
+**Claude · Mac · `claude/race-abandon-fixes` (PR #30 → `main`) · 2026-12-13 10:15 PST · Race cancel/postpone/abandon, Cancel & reset, check-in contrast**
+
+### Done
+- Picked up the December demo work (main already merged it; this branch took main's GPS conflict resolution).
+- `RaceControl` (`lib/features/rc_race/application/race_control.dart`) owns start, general recall, postponement, abandon, undo abandon, reset and Cancel & reset. The start sequence controller queues these after its race start writes (ordering matters: a late start must never reopen an abandoned race).
+- Abandon (sequence screen or RC flow): session abandoned, `race_starts.is_abandoned`, demo fleet stopped, fleet broadcast (push unless demo). Recall/postpone after the gun clears `started_at` (`clearStart`). Sequences halt when the race is abandoned, finalized or reset elsewhere. FinishRecorder refuses void starts.
+- Cancel & reset: RC flow banner menu, Review step, web event panel. Abandons a race in progress, then `reset_race_event` RPC wipes the run. Demo races reseed sample check-ins.
+- Check-in screen: app bar text/tabs/Close used dark or navy on navy; tile overlap; DEMO-22 badge.
+
+### Checks (Mac · Flutter 3.38.5)
+- `flutter analyze` clean; `flutter test` 460 pass; packages domain, ui, backend_supabase pass (fixed merged replay test that compared a UTC DateTime with a local one).
+- `supabase/tests/race_abandonment_test.sql`: 17/17 on a throwaway `supabase/postgres:17.4.1.054` container with all migrations (needs stubs: realtime.messages/topic(), auth.users email_confirmed_at/deleted_at, storage columns, auth.uid() reading request.jwt.claims). rls/active_membership/clubspot SQL tests fail there on vault/auth-stub gaps unrelated to this change.
+
+### Next steps
+1. Done 2026-12-13 09:57 PST: `20261213175753_race_abandonment` applied to production (Luke approved).
+2. Simulator pass done on the iPhone 18 Pro sim against live Supabase (Demo Race Day): abandon from Racing, Cancel & reset (demo reseeded to 6 boats), gun → general recall (start cleared, demo fleet stopped), postpone → abandon from idle (banner, no restart), undo abandon before the gun → Start Pending. Android emulator (signed in until another session reinstalled the app): received the abandon broadcast and showed Abandoned; found the stale check-in list (12 for 6) and the live-position broadcast crash, both fixed.
+3. Another session was driving the same simulator and emulator at 10:05 (it reinstalled the Android app, signed out, and launched a DEBUG build on the iPhone sim). Coordinate device use.
+
 ## Codex | Razer PC | Public season replay archive
 
 The public archive at /watch/?replays=1 contains the three completed

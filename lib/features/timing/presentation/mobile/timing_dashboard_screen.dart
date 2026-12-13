@@ -46,6 +46,16 @@ class _TimingDashboardScreenState
             mode = 'POSTPONED';
             modeColor = Colors.red;
           }
+          if (activeStart?.isGeneralRecall == true) {
+            mode = 'GENERAL RECALL';
+            modeColor = Colors.orange;
+          }
+          if (activeStart?.isAbandoned == true) {
+            mode = 'ABANDONED';
+            modeColor = Colors.red;
+          }
+          final canRecordFinishes =
+              activeStart?.startTime != null && !activeStart!.isVoid;
 
           return Padding(
             padding: const EdgeInsets.all(16),
@@ -83,9 +93,9 @@ class _TimingDashboardScreenState
                   ),
                 const SizedBox(height: 24),
 
-                // Timer display
-                if (activeStart?.startTime != null)
-                  _ElapsedTimer(startTime: activeStart!.startTime!),
+                // Timer display (stopped once the start is void)
+                if (activeStart?.startTime != null && !activeStart!.isVoid)
+                  _ElapsedTimer(startTime: activeStart.startTime!),
 
                 const SizedBox(height: 24),
 
@@ -141,9 +151,9 @@ class _TimingDashboardScreenState
                   children: [
                     Expanded(
                       child: OutlinedButton.icon(
-                        onPressed: activeStart?.startTime != null
+                        onPressed: canRecordFinishes
                             ? () => context.push(
-                                '/timing/finish/${activeStart!.id}')
+                                '/timing/finish/${activeStart.id}')
                             : null,
                         icon: const Icon(Icons.flag),
                         label: const Text('Record Finishes'),

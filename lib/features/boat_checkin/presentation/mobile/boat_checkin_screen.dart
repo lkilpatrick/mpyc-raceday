@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:mpyc_raceday/shared/utils/sail_badge.dart';
 
 import '../../data/models/boat.dart';
 import '../../data/models/boat_checkin.dart';
@@ -40,6 +41,10 @@ class _BoatCheckinScreenState extends ConsumerState<BoatCheckinScreen>
     final closedAsync = ref.watch(checkinsClosedProvider(widget.eventId));
     final count = ref.watch(checkinCountProvider(widget.eventId));
     final isClosed = closedAsync.value ?? false;
+    // Everything in the app bar sits on the club colour: use its foreground
+    // (white on navy), not the page's dark text colour.
+    final onBar =
+        Theme.of(context).appBarTheme.foregroundColor ?? Colors.white;
 
     return Scaffold(
       appBar: AppBar(
@@ -55,6 +60,7 @@ class _BoatCheckinScreenState extends ConsumerState<BoatCheckinScreen>
         actions: [
           if (!isClosed)
             TextButton.icon(
+              style: TextButton.styleFrom(foregroundColor: onBar),
               onPressed: _closeCheckins,
               icon: const Icon(Icons.lock, size: 18),
               label: const Text('Close'),
@@ -71,11 +77,13 @@ class _BoatCheckinScreenState extends ConsumerState<BoatCheckinScreen>
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text('$count',
-                        style: const TextStyle(
-                            fontSize: 40, fontWeight: FontWeight.w900)),
+                        style: TextStyle(
+                            color: onBar,
+                            fontSize: 40,
+                            fontWeight: FontWeight.w900)),
                     const SizedBox(width: 8),
-                    const Text('boats\nchecked in',
-                        style: TextStyle(fontSize: 12)),
+                    Text('boats\nchecked in',
+                        style: TextStyle(color: onBar, fontSize: 12)),
                     if (isClosed) ...[
                       const SizedBox(width: 16),
                       const Chip(
@@ -89,6 +97,10 @@ class _BoatCheckinScreenState extends ConsumerState<BoatCheckinScreen>
               ),
               TabBar(
                 controller: _tabController,
+                labelColor: onBar,
+                unselectedLabelColor: onBar.withValues(alpha: 0.7),
+                indicatorColor: onBar,
+                dividerColor: Colors.transparent,
                 tabs: const [
                   Tab(text: 'Checked In'),
                   Tab(text: 'Fleet'),
@@ -236,47 +248,56 @@ class _CheckedInTab extends ConsumerWidget {
               child: ListTile(
                 leading: CircleAvatar(
                   backgroundColor: Colors.blue,
-                  child: Text(c.sailNumber.length > 3
-                      ? c.sailNumber.substring(c.sailNumber.length - 3)
-                      : c.sailNumber,
+                  child: Text(sailBadge(c.sailNumber),
                       style: const TextStyle(
                           color: Colors.white,
                           fontSize: 12,
                           fontWeight: FontWeight.bold)),
                 ),
-                title: Row(
-                  children: [
-                    Text(c.boatName,
-                        style: const TextStyle(fontWeight: FontWeight.bold)),
-                    const SizedBox(width: 6),
-                    Text('(${c.sailNumber})',
-                        style: Theme.of(context).textTheme.bodySmall),
-                  ],
+                // Long names wrap into the space the tile gives them
+                // instead of running under the badges.
+                title: Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: c.boatName,
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      TextSpan(
+                        text: '  (${c.sailNumber})',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                 ),
-                subtitle: Row(
-                  children: [
-                    Text(c.skipperName),
-                    const SizedBox(width: 8),
-                    Text(DateFormat.Hm().format(c.checkedInAt),
-                        style: Theme.of(context).textTheme.bodySmall),
-                  ],
+                subtitle: Text(
+                  '${c.skipperName}  ${DateFormat.Hm().format(c.checkedInAt)}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     if (c.safetyEquipmentVerified)
-                      const Icon(Icons.verified_user,
-                          color: Colors.green, size: 20),
-                    if (c.phrfRating != null)
-                      Padding(
-                        padding: const EdgeInsets.only(left: 4),
-                        child: Chip(
-                          label: Text('${c.phrfRating}',
-                              style: const TextStyle(fontSize: 10)),
-                          visualDensity: VisualDensity.compact,
-                        ),
+                      const Tooltip(
+                        message: 'Safety equipment verified',
+                        child: Icon(Icons.verified_user,
+                            color: Colors.green, size: 20),
                       ),
-                    const SizedBox(width: 4),
+                    if (c.phrfRating != null)
+                      Container(
+                        margin: const EdgeInsets.only(left: 6),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          border: Border.all(color: Colors.grey.shade400),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text('${c.phrfRating}',
+                            style: const TextStyle(fontSize: 11)),
+                      ),
                     IconButton(
                       icon: Icon(Icons.remove_circle_outline,
                           color: Colors.red.shade300, size: 22),
@@ -377,9 +398,7 @@ class _FleetTab extends ConsumerWidget {
               child: ListTile(
                 leading: CircleAvatar(
                   backgroundColor: Colors.grey.shade300,
-                  child: Text(b.sailNumber.length > 3
-                      ? b.sailNumber.substring(b.sailNumber.length - 3)
-                      : b.sailNumber,
+                  child: Text(sailBadge(b.sailNumber),
                       style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                 ),
                 title: Text('${b.boatName} (${b.sailNumber})'),

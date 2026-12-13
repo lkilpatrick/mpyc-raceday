@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../../../boat_checkin/presentation/boat_checkin_providers.dart';
 import '../../../rc_race/data/models/race_session.dart';
+import '../../../rc_race/presentation/cancel_and_reset.dart';
 import '../../../rc_race/presentation/rc_race_providers.dart';
 import '../../../timing/data/models/timing_models.dart';
 import '../../../timing/presentation/timing_providers.dart';
@@ -653,40 +654,8 @@ class _EventDetailPanelState extends ConsumerState<EventDetailPanel>
     RaceSessionStatus.abandoned => Icons.cancel,
   };
 
-  Future<void> _confirmResetRace(RaceSession session) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Reset Race to Setup?'),
-        content: Text(
-          'This will clear the race start time, start method, and return '
-          '"${session.name}" to Setup status.\n\n'
-          'Check-ins and crew assignments are kept. This cannot be undone.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Colors.orange.shade700,
-            ),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Reset Race'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
-    if (!mounted) return;
-    await ref.read(rcRaceRepositoryProvider).resetRace(session.id);
-    if (mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Race reset to Setup')));
-    }
-  }
+  Future<void> _confirmResetRace(RaceSession session) =>
+      confirmCancelAndReset(context, ref, session);
 
   Future<void> _saveNotes(RaceEvent event) async {
     await ref

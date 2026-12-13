@@ -19,11 +19,26 @@ class FakeTimingRepository implements TimingRepository {
     await holdCreate?.future;
     final saved = start.copyWith(id: 'rs-${created.length + 1}');
     created.add(saved);
+    starts[saved.id] = saved;
     return saved;
   }
 
   @override
-  Future<void> updateRaceStart(RaceStart start) async => updates.add(start);
+  Future<void> updateRaceStart(RaceStart start) async {
+    updates.add(start);
+    starts[start.id] = start;
+    _startStream.add(start);
+  }
+
+  /// Race starts by id, for [watchRaceStartById].
+  final starts = <String, RaceStart>{};
+  final _startStream = StreamController<RaceStart>.broadcast();
+
+  @override
+  Stream<RaceStart?> watchRaceStartById(String raceStartId) async* {
+    yield starts[raceStartId];
+    yield* _startStream.stream.where((s) => s.id == raceStartId);
+  }
 
   // ── Finish records (in memory, streamed like a live query) ──
   final finishes = <FinishRecord>[];

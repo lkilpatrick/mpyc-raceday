@@ -38,6 +38,11 @@ abstract interface class RaceEventRepository {
     required String method,
   });
 
+  /// The start was undone (general recall or postponement after the gun):
+  /// back to start pending, with no start time, method or start record, so
+  /// no mode keeps a race clock running. An abandoned race is left alone.
+  Future<void> clearStart(String eventId);
+
   /// Results final and ready for Clubspot.
   Future<void> finalizeSession(String eventId, {String? notes});
 
@@ -47,8 +52,10 @@ abstract interface class RaceEventRepository {
     RaceSessionStatus restoreTo = RaceSessionStatus.scoring,
   });
 
-  /// Back to setup, clearing everything the race run recorded.
-  Future<void> resetSession(String eventId);
+  /// Back to setup, deleting everything the race run recorded: starts,
+  /// finishes, broadcasts, recall notices, live positions and tracks.
+  /// Check-ins stay unless [clearCheckins]. Race committee only.
+  Future<void> resetSession(String eventId, {bool clearCheckins = false});
 
   // RC duty roster
   Stream<List<CrewSlot>> watchCrewSlots(String eventId);

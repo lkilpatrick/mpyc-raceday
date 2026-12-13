@@ -91,4 +91,79 @@ void main() {
     expect(bySail, {'B': 1, 'C': 2});
     expect(recorder().nextPosition, 3);
   });
+
+  group('closed starts take no finishes', () {
+    RaceStart startWith({
+      bool recall = false,
+      bool postponed = false,
+      bool abandoned = false,
+    }) => RaceStart(
+      id: 'rs1',
+      eventId: 'evt-1',
+      raceNumber: 1,
+      className: 'Fleet',
+      startTime: start,
+      isGeneralRecall: recall,
+      isPostponed: postponed,
+      isAbandoned: abandoned,
+    );
+
+    for (final (label, closed) in [
+      ('abandoned', startWith(abandoned: true)),
+      ('postponed', startWith(postponed: true)),
+      ('recalled', startWith(recall: true)),
+    ]) {
+      test('a $label start refuses finishes and letter scores', () async {
+        await repo.updateRaceStart(closed);
+        await pumpEventQueue();
+        expect(recorder().isClosed, isTrue);
+        expect(
+          () => recorder().recordFinish(sailNumber: '1', finishedAt: at(60)),
+          throwsA(
+            isA<RaceClosedException>().having(
+              (e) => e.toString(),
+              'message',
+              contains(label),
+            ),
+          ),
+        );
+        expect(
+          () => recorder().recordCode(
+            sailNumber: '2',
+            code: LetterScore.dnf,
+            at: at(60),
+          ),
+          throwsA(isA<RaceClosedException>()),
+        );
+        expect(repo.finishes, isEmpty);
+        expect(container.read(finishRecorderProvider('rs1')), isEmpty);
+      });
+    }
+
+    test('abandoned mid-finishing: earlier finishes stay, no new ones', () async {
+      await repo.updateRaceStart(startWith());
+      await pumpEventQueue();
+      await recorder().recordFinish(
+        sailNumber: '101',
+        finishedAt: at(900),
+        startTime: start,
+      );
+      await repo.updateRaceStart(startWith(abandoned: true));
+      await pumpEventQueue();
+      expect(
+        () => recorder().recordFinish(sailNumber: '202', finishedAt: at(950)),
+        throwsA(isA<RaceClosedException>()),
+      );
+      expect(repo.finishes.map((f) => f.sailNumber), ['101']);
+    });
+
+    test('undoing the abandon reopens finishes', () async {
+      await repo.updateRaceStart(startWith(abandoned: true));
+      await pumpEventQueue();
+      await repo.updateRaceStart(startWith());
+      await pumpEventQueue();
+      await recorder().recordFinish(sailNumber: '101', finishedAt: at(900));
+      expect(repo.finishes, hasLength(1));
+    });
+  });
 }

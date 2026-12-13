@@ -7,6 +7,7 @@ import 'package:mpyc_raceday/features/timing/application/start_sequence_controll
 import 'package:mpyc_raceday/features/timing/presentation/timing_providers.dart';
 import 'package:raceday_domain/raceday_domain.dart';
 
+import '../../helpers/race_control_fakes.dart';
 import '../../helpers/timing_fakes.dart';
 
 void main() {
@@ -36,6 +37,11 @@ void main() {
         timingRepositoryProvider.overrideWithValue(repo),
         signalControllerProvider.overrideWithValue(signals),
         startSequenceEffectsProvider.overrideWithValue(effects),
+        ...raceControlOverrides(
+          sessions: FakeRcRaceRepository(testSession()),
+          broadcasts: FakeBroadcasts(),
+          demo: FakeDemoFleet(),
+        ),
       ],
     );
     // Keep the auto-dispose provider alive for the whole test.
