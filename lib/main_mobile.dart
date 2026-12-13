@@ -25,7 +25,10 @@ class MobileApp extends ConsumerWidget {
       darkTheme: buildRaceDayTheme(branding, brightness: Brightness.dark),
       wrap: (child) => PushListener(
         router: mobileRouter,
-        child: BroadcastListener(child: NetworkStatusBanner(child: child)),
+        child: BroadcastListener(
+          navigatorKey: mobileRouter.routerDelegate.navigatorKey,
+          child: NetworkStatusBanner(child: child),
+        ),
       ),
     );
   }

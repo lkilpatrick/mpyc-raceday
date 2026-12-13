@@ -16,8 +16,11 @@ import '../../features/courses/data/models/fleet_broadcast.dart';
 /// - skippersOnly → skipper mode only
 /// - onshore → onshore + crew modes
 class BroadcastListener extends ConsumerStatefulWidget {
-  const BroadcastListener({super.key, required this.child});
+  const BroadcastListener({super.key, this.navigatorKey, required this.child});
 
+  /// The app navigator. This widget wraps the router's Navigator, so its own
+  /// context cannot show dialogs; they go through this key instead.
+  final GlobalKey<NavigatorState>? navigatorKey;
   final Widget child;
 
   @override
@@ -107,13 +110,15 @@ class _BroadcastListenerState extends ConsumerState<BroadcastListener> {
     required bool requiresAck,
   }) async {
     if (_dialogOpen || !mounted) return;
+    final dialogHost = widget.navigatorKey?.currentContext ?? context;
+    if (Navigator.maybeOf(dialogHost) == null) return;
     _dialogOpen = true;
 
     final typeLabel = _friendlyType(typeStr);
     final color = _typeColor(typeStr);
 
     await showDialog<void>(
-      context: context,
+      context: dialogHost,
       barrierDismissible: !requiresAck,
       builder: (dialogContext) => AlertDialog(
         icon: Icon(Icons.campaign, color: color, size: 36),

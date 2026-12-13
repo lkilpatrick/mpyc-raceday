@@ -149,9 +149,19 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
     try {
       await ref
           .read(rcRaceRepositoryProvider)
-          .markStarted(widget.eventId, startTime: startTime);
-    } catch (_) {
-      // Non-fatal — race_starts is the source of truth
+          .markStarted(
+            widget.eventId,
+            startTime: startTime,
+            method: _hornDetected ? 'horn' : 'manual',
+          );
+    } catch (e) {
+      // race_starts is the source of truth, but other modes only see the
+      // race clock once this lands, so tell the RC.
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not publish the start: $e')),
+        );
+      }
     }
   }
 
