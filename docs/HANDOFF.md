@@ -1,5 +1,15 @@
 # RaceDay handoff · 2026-12-13
 
+## Branch checkpoint (`fix/web-course-marks-first-click`)
+
+**Antigravity · Razer PC · `fix/web-course-marks-first-click` (from `origin/main` `e3dd4d4`) · 2026-12-13 11:35 PST · Fix first-click missing marks in web course dialog**
+
+- `lib/features/courses/presentation/web/course_sheet_page.dart`: preloaded `marksProvider` and `markDistancesProvider` in `CourseSheetPage.build` and switched `_CourseDetailDialog` from stale constructor snapshots (`ref.read(...).value ?? const []`) to reactive `ref.watch(marksProvider)` / `ref.watch(markDistancesProvider)` so Race Area Map marks and course legs render on the first click.
+- `test/widget/course_sheet_page_test.dart`: added widget regression test confirming marks preload and populate the open dialog on first click even when `marksProvider` resolves asynchronously.
+- Checks: `flutter analyze` on touched files (`No issues found!`), `flutter test` (`478/478 passed`), `flutter build web --release -t lib/main_web.dart` (`Built build\web`). Not merged to `main` yet (awaiting owner approval to merge & deploy).
+
+---
+
 ## Current state (read this first)
 
 **Antigravity · Mac · `main` · 2026-12-13 · Codex handoff landed, PRs merged, mobile QA pass, and branch/worktree cleanup**
