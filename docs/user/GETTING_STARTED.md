@@ -1,0 +1,77 @@
+# Getting started
+
+This guide takes you from no account to your first race day.
+
+## 1. Create your account
+
+1. On a computer, go to [mpyc-raceday.app](https://mpyc-raceday.app).
+2. Choose **Create account**, enter your email and a password of at least
+   8 characters.
+3. Open the confirmation email and follow the link to verify your address.
+4. Wait for a club administrator to approve you. Until then the app shows
+   "Verify your email, then a club administrator must approve your
+   membership."
+
+Creating an account does not give club access by itself. An administrator
+checks you against the club roster and assigns your roles. New members start
+as **Member**, which opens the race viewer. Ask the RC Chair or a Web Admin if
+you need Skipper, Crew or RC access.
+
+Forgot your password? Choose **Forgot password?** on the sign-in page and open
+the newest reset link in the same browser. Each link works once.
+
+## 2. Sign in
+
+- **Web:** sign in at mpyc-raceday.app with your email and password.
+- **Phone app (Coming soon to the stores):** sign in with your email or your
+  club signal number and your MPYC account password.
+
+## 3. Pick your mode
+
+The phone app has four modes. The bar at the top of every screen shows your
+current mode. Tap it to switch. You only see the modes your roles allow.
+
+| Mode | Use it for | Bottom tabs |
+| --- | --- | --- |
+| **Race Committee** | Courses, start sequence, check-ins, finishes, scoring | Home, Race, Scoring, Weather, More |
+| **Skipper** | Check in, race timer, GPS tracking, protests, results | Home, Race, Results, Rules, More |
+| **Crew** | Big race timer, safety info, incident reports, sign-off | Home, Rules, More |
+| **Onshore (race viewer)** | Delayed live map, leaderboard, results, weather | Home, Live, Results, Weather, More |
+
+Race Committee mode appears on the day you are assigned to RC duty, and at
+any time for RC Chairs and Web Admins.
+
+## 4. Allow permissions
+
+The app asks for these on a phone. Each one has a reason:
+
+| Permission | Why |
+| --- | --- |
+| Location | Skippers: check in and record your track during the race. GPS runs only while you are checked in and racing. |
+| Microphone | Race committee: detect the start horn so the start time is exact. Manual start always works without it. |
+| Notifications | Course postings, fleet broadcasts, RC duty and crew assignments, incident updates. |
+
+## 5. Set up your profile
+
+- **Skippers:** on Skipper Home, choose **Set up your skipper profile** and
+  pick your boat from the fleet list. The app remembers it for next time.
+- **Crew:** set your name, your boat and your position (for example Bow, Pit,
+  Main trimmer or Tactician) in your crew profile.
+- **Everyone:** **More > Profile** shows your roles, member number, emergency
+  contact and notification preferences.
+
+## Notifications you can expect
+
+Push notifications are sent for:
+
+- A course posted or changed for a race
+- Fleet broadcasts from the race committee (postponements, recalls, shortened
+  course, abandonment, general notices)
+- RC duty slots and boat crew assignments
+- Incidents and protests involving you, and status changes
+- Maintenance requests assigned to you
+- Weather alerts
+
+You can turn push notifications on or off with the **Push Notifications**
+switch in **More > Profile**. Text message (SMS)
+alerts are **Coming soon**.

@@ -55,6 +55,12 @@ with this section, this section wins.
   postpone / recall bugs, check-in screen contrast, and a full race Cancel & reset.
   Merge and deploy follow when Luke approves. Don't edit the race flow screens in
   parallel.
+- `claude/user-docs` (Claude cloud thread "Write docs and marketing for the race day
+  app"): user guides in `docs/user/` (getting started, race committee, skipper, crew,
+  race viewer, club admin). Docs only, written against `main` at `0b78725`. If PR #30
+  merges first, update the abandon and reset steps in `docs/user/RACE_COMMITTEE.md`
+  (Cancel & reset race). The root README claims SMS, email notifications and Clubspot
+  score push that the code does not send yet; the user guides mark those Coming soon.
 - [PR #29](https://github.com/lkilpatrick/mpyc-raceday/pull/29) `claude/ios-device-signing`:
   docs only (IOS_DEVICE_TESTING.md), ready to merge.
 
