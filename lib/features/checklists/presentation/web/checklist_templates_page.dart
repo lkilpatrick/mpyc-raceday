@@ -101,7 +101,7 @@ class _ChecklistTemplatesPageState
                 flex: 3,
                 child: _editing != null
                     ? _TemplateEditor(
-                        key: ValueKey(_editing!.id),
+                        key: _editing!.id.isEmpty ? ObjectKey(_editing) : ValueKey(_editing!.id),
                         checklist: _editing!,
                         onSaved: (updated) =>
                             setState(() => _editing = updated),
@@ -122,7 +122,7 @@ class _ChecklistTemplatesPageState
   void _createNew() {
     final now = DateTime.now();
     final newTemplate = Checklist(
-      id: 'custom_${now.millisecondsSinceEpoch}',
+      id: '',
       name: 'New Checklist',
       type: ChecklistType.custom,
       items: const [],
@@ -137,7 +137,7 @@ class _ChecklistTemplatesPageState
   void _duplicate(Checklist t) {
     final now = DateTime.now();
     final dup = Checklist(
-      id: '${t.id}_copy_${now.millisecondsSinceEpoch}',
+      id: '',
       name: '${t.name} (Copy)',
       type: t.type,
       items: t.items,
@@ -171,6 +171,8 @@ class _ChecklistTemplatesPageState
     if (confirm != true) return;
     try {
       await ref.read(checklistsRepositoryProvider).deleteTemplate(t.id);
+      if (!mounted) return;
+      ref.invalidate(checklistTemplatesProvider);
       if (_editing?.id == t.id) {
         setState(() => _editing = null);
       }
@@ -455,11 +457,20 @@ class _TemplateEditorState extends ConsumerState<_TemplateEditor> {
       lastModifiedBy: currentUserId(),
       lastModifiedAt: DateTime.now(),
     );
-    await ref.read(checklistsRepositoryProvider).saveTemplate(updated);
-    widget.onSaved(updated);
-    if (mounted) {
+    try {
+      final id = await ref
+          .read(checklistsRepositoryProvider)
+          .saveTemplate(updated);
+      if (!mounted) return;
+      ref.invalidate(checklistTemplatesProvider);
+      widget.onSaved(updated.copyWith(id: id));
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Template saved')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Save failed: $e'), backgroundColor: Colors.red),
       );
     }
   }

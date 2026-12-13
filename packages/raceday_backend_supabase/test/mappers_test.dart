@@ -29,6 +29,46 @@ void main() {
     });
   });
 
+  test('replays load chronological points beyond one REST page', () async {
+    final first = DateTime.utc(2026, 12, 2, 21);
+    final offsets = <int>[];
+    final db = SupabaseClient(
+      'https://local.example.invalid',
+      'test-key',
+      httpClient: MockClient((request) async {
+        final params = request.url.queryParameters;
+        expect(params['order'], contains('recorded_at.asc'));
+        expect(params['order'], contains('id.asc'));
+        final offset = int.parse(params['offset'] ?? '0');
+        offsets.add(offset);
+        final points = <Map<String, Object>>[
+          for (var i = offset; i < offset + 500 && i < 501; i++)
+            {
+              'lat': 36.61,
+              'lon': -121.88,
+              'recorded_at': first
+                  .add(Duration(seconds: 20 * i))
+                  .toIso8601String(),
+            },
+        ];
+        return http.Response(
+          jsonEncode(points),
+          200,
+          request: request,
+          headers: {'content-type': 'application/json'},
+        );
+      }),
+    );
+    addTearDown(db.dispose);
+    final points = await SupabaseTrackingRepository(
+      db,
+    ).getTrack('race', 'boat');
+    expect(offsets, [0, 500]);
+    expect(points.length, 501);
+    expect(points.first.recordedAt, first);
+    expect(points.last.recordedAt.difference(first).inSeconds, 10000);
+  });
+
   test('course legs survive a row round trip', () {
     const course = Course(
       id: 'c1',

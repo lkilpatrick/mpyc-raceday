@@ -10,7 +10,16 @@ confirmed a 20-second interval for each boat. The calendar and event
 detail panel link to replay, and the shared web/mobile viewer can
 step 20 seconds in either direction. The mobile course preview already
 existed at c6f20f0. The expanded chart now draws the leg to the configured
-finish mark, with a Course 29 regression test. Browser checks in progress.
+finish mark, with a Course 29 regression test. Added mobile Past Races
+under Results. Verified all three replays in Chrome and full calendar
+and fleet boat CRUD with Supabase persistence and list refresh.
+Checklist CRUD retest pending. Fixed new checklist IDs and preserve
+the assigned Supabase ID on subsequent saves. Track reads now sort
+chronologically and page through long sessions.
+382 app tests, 46 package tests, Android debug build and both web
+build modes passed before the final checklist ID adjustment.
+The live weather endpoint is unavailable in the local static server.
+iOS runtime checks require the Mac.
 
 **Antigravity · Razer PC · `integration/raceday` · 2026-12-12 20:11 PST · Active-race background GPS tracking (20s DB flush)**
 

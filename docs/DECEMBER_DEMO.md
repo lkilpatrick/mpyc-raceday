@@ -56,5 +56,9 @@ Sign in at [Local web app](http://127.0.0.1:8175/). In Season Calendar,
 navigate to December 2026. In Race Events, enable **Show past events**
 to see completed races. Open a completed race and select **Race Replay**.
 Use the two 20-second buttons to step through the positions, or play and
-scrub the timeline. The original Razer demo login is stored outside
-the repository in the local project directory.
+scrub the timeline. On mobile, open **Results ? Past Races** or
+expand a completed race in the skipper's Results tab. The original Razer
+demo login is stored in `C:/developer/raceday-december-local/demo-login.json`.
+
+The local stack serves stored weather observations through Supabase.
+The live weather page requires the Worker weather endpoint.

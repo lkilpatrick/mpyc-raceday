@@ -203,6 +203,9 @@ class _SeasonCalendarPageState extends ConsumerState<SeasonCalendarPage> {
     try {
       final repo = ref.read(crewAssignmentRepositoryProvider);
       await repo.deleteEvent(event.id);
+      if (!mounted) return;
+      // Filtered Realtime subscriptions can miss a deleted record.
+      ref.invalidate(upcomingEventsProvider);
       setState(() => _selectedEvent = null);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

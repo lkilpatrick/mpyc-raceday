@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:raceday_domain/data.dart';
 
@@ -24,6 +25,26 @@ class LeaderboardScreen extends ConsumerWidget {
 
   Widget _buildBody(BuildContext context, WidgetRef ref) {
     final eventAsync = ref.watch(todaysEventProvider);
+    return Column(
+      children: [
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton.icon(
+            onPressed: () => context.push('/race-results-history'),
+            icon: const Icon(Icons.history),
+            label: const Text('Past Races'),
+          ),
+        ),
+        Expanded(child: _buildCurrentResults(context, ref, eventAsync)),
+      ],
+    );
+  }
+
+  Widget _buildCurrentResults(
+    BuildContext context,
+    WidgetRef ref,
+    AsyncValue<RaceEvent?> eventAsync,
+  ) {
     return Builder(
       builder: (context) {
         if (eventAsync.isLoading) {
