@@ -153,7 +153,7 @@ class _StartSequenceScreenState extends ConsumerState<StartSequenceScreen> {
     return Scaffold(
       backgroundColor: bgColor,
       body: SafeArea(
-        child: Column(
+        child: _SequenceLayout(
           children: [
             // Top bar
             Padding(
@@ -1002,6 +1002,26 @@ class _ClosedRaceBanner extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Keep the timer centered when there is room and allow the controls to
+/// scroll into reach on short screens or with larger system fonts.
+class _SequenceLayout extends StatelessWidget {
+  const _SequenceLayout({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomScrollView(
+      slivers: [
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: Column(children: children),
+        ),
+      ],
     );
   }
 }

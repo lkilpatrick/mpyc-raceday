@@ -50,6 +50,7 @@ with this section, this section wins.
 - Mac Android emulator: AVD `RaceDay_Pixel_API36` (Play image, FCM works).
 
 ### Work in progress (not yet on `main`)
+- `codex/mobile-cancel-qa` (Mac, 2026-12-13) adds mobile regression tests and short-screen fixes on top of PR #30 at f193610. See the first history entry for coverage.
 - [PR #30](https://github.com/lkilpatrick/mpyc-raceday/pull/30) `claude/race-abandon-fixes`
   (merged to `main` as `f0977b7`; production deploy status not checked here)
   (Claude cloud thread "Fix race cancel and postpone bugs"): cancel / abandon /
@@ -126,6 +127,14 @@ with this section, this section wins.
 ---
 
 ## History
+
+**Codex · Mac · `codex/mobile-cancel-qa` · 2026-12-13 · iOS and Android regression pass**
+
+- Replaced a commented-out integration test with real Flutter controls using fake repositories, time and signals. Fixed a 25 px timer overflow on the short test viewport and made the reset dialog scrollable. Centered the test trigger after the iOS status bar intercepted a tap.
+- Run `flutter test integration_test/race_day_flow_test.dart -d <virtual-device-id>` with Flutter 3.38.5. Use disposable devices or temporary app ID suffixes to preserve existing sessions. This run used `.mobileqa` for both. No live data writes, physical device installs or deployments.
+- 10/10 passed on iPhone 18 Pro (iOS 27.2 simulator, build started before sync) and 10/10 on Android API 36 (emulator, rerun after sync).
+- Coverage includes abandon before and after the gun, simulated remote abandon, recall and postpone followed by restart, and keeping vs resetting a race with check-in removal. Live delivery and hardware signals require separate verification.
+- Analyze clean, 464 Flutter tests passed. Domain/UI/Supabase package tests 32/5/10, Worker 27 and Functions 5 passed. Web release, Android debug and iOS simulator app builds passed before syncing f193610. Rechecked analysis and Flutter tests after sync.
 
 **Claude · Mac · `claude/race-abandon-fixes` (PR #30 → `main`) · 2026-12-13 10:15 PST · Race cancel/postpone/abandon, Cancel & reset, check-in contrast**
 
