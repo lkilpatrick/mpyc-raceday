@@ -16,11 +16,17 @@
 - SQL in PGlite with Supabase stubs (auth, vault, pg_net, storage): push_test 21/21, rls_test 31/31, viewer_mode_test 10/10.
 - Mac at 3b66432: Android debug APK passed; `pod install` passed (needs LANG=en_US.UTF-8 with CocoaPods 1.17); xcodebuild for a booted iPhone 18 Pro passed (generic `flutter build ios --simulator` hits the known Xcode 27 arch issue); app opens to sign-in on the API 36 emulator with push off. Since then FirebaseInitProvider is removed from the manifest (Dart init only) to drop the "no default options" warning; re-check the APK.
 
-### Next steps
-1. Owner: FCM service account key in project `mpyc-raceday` (role Firebase Cloud Messaging API Admin) for the Worker secret; confirm APNs key is uploaded.
-2. Verify Android debug build and iOS simulator build on Mac/Razer; then end-to-end on the Play-image emulator and iOS Simulator.
-3. Apply the migration to live Supabase and set Worker secrets only with owner approval.
-4. Follow-ups: FID migration (getToken deprecated in firebase_messaging 17), preferences screen, overdue water check-in alert rule.
+### Console setup done (2026-12-12 19:25-19:30 PST, via Luke's Mac Chrome; no secret values here)
+- Firebase project `mpyc-raceday` (sender 856196031997): FCM v1 enabled; apps `org.sailsc.raceday` registered for Android and iOS. MPYC builds default to these client values (`lib/core/push/push_config.dart`).
+- GCP service account `raceday-push-sender@mpyc-raceday.iam.gserviceaccount.com`, role Firebase Cloud Messaging API Admin only. JSON key is on Luke's Mac at `~/Downloads/mpyc-raceday-9635ea012161.json` (never commit or paste it).
+- Apple team Pitter Patter Diving LLC (`S3KNRH23V4`, owner-approved): App ID `org.sailsc.raceday` with Push Notifications + Time Sensitive Notifications; APNs auth key "RaceDay APNs", Key ID `5HL9WHCX25`, sandbox + production, file `~/Downloads/AuthKey_5HL9WHCX25.p8` (Apple will not re-download it; keep a backup).
+
+### Next steps (in order)
+1. **Owner, pending:** upload `AuthKey_5HL9WHCX25.p8` in Firebase > Project settings > Cloud Messaging > iOS app `org.sailsc.raceday`, to both the development and production APNs auth key slots (Key ID `5HL9WHCX25`, Team ID `S3KNRH23V4`). The development dialog was left open with IDs filled in.
+2. **Needs owner approval (open decision):** apply `supabase/migrations/20261213040000_push_notifications.sql` to live Supabase (additive only: tables, functions, triggers, pg_net). Run `supabase/tests/push_test.sql` first on an isolated DB.
+3. **Needs owner approval:** Worker secrets on `mpyc-raceday-trial` from `cloudflare/` on the Mac: `npx wrangler secret put FCM_SERVICE_ACCOUNT_JSON < ~/Downloads/mpyc-raceday-9635ea012161.json`, `SUPABASE_SERVICE_ROLE_KEY` (owner pastes), `PUSH_DISPATCH_SECRET` (new random string). Then deploy the Worker from the merged branch so the cron and `/api/push/dispatch` exist. Optional instant ping: Vault secrets `push_dispatch_url` = `https://mpyc-raceday.app/api/push/dispatch` and `push_dispatch_secret` (PUSH_SETUP.md step 3).
+4. End-to-end test: Android emulator `google_apis_playstore` image (separate Android thread set one up on the Mac) and iOS Simulator; sign in, allow notifications, insert a `fleet_broadcasts` row, watch `push_outbox` and Worker logs.
+5. Follow-ups: FID migration (getToken deprecated in firebase_messaging 17), add `com.apple.developer.usernotifications.time-sensitive` entitlement if time-sensitive interruption level is wanted, preferences screen, overdue water check-in alert rule.
 
 ---
 
