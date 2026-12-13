@@ -61,6 +61,10 @@ with this section, this section wins.
   merges first, update the abandon and reset steps in `docs/user/RACE_COMMITTEE.md`
   (Cancel & reset race). The root README claims SMS, email notifications and Clubspot
   score push that the code does not send yet; the user guides mark those Coming soon.
+  Also adds the docs site in `site/` (home, full feature list, screenshots, splash,
+  guides), served at `/docs/` on mpyc-raceday.app: `cloudflare/stage-assets.js` now
+  builds `site/` and copies it into `.wrangler/site/docs/`. Ships with the next
+  production deploy; check with `node --test site/test/*.test.mjs`. Draft PR #31.
 - [PR #29](https://github.com/lkilpatrick/mpyc-raceday/pull/29) `claude/ios-device-signing`:
   docs only (IOS_DEVICE_TESTING.md), ready to merge.
 
