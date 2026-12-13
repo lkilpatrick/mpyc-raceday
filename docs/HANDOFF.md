@@ -1,17 +1,26 @@
 # RaceDay handoff · 2026-12-13
 
-**Claude · cloud · `claude/project-thread-qo52up` (from `integration/raceday` 4ba40f0) · 2026-12-12 19:10 PST · Push notifications plan (no code yet)**
+**Claude · cloud · `claude/project-thread-qo52up` (PR #25 → `integration/raceday`) · 2026-12-12 19:55 PST · Push notifications built (Option A, owner-approved); not deployed**
 
 ### Done
-- Wrote [PUSH_NOTIFICATIONS_PLAN](PUSH_NOTIFICATIONS_PLAN.md): FCM for iOS + Android sent from the club Worker (FCM HTTP v1), `push_outbox` + Database Webhook + Worker cron, nine ported triggers plus weather and overdue check-in alerts, per-club setup. Estimate ~14-16 agent hours.
-- Started an Android emulator setup on the Mac (Google Play arm64 image, AVD `raceday_pixel`) via Remote Control; results go in the next checkpoint.
+- Owner chose FCM for iOS + Android ([plan](PUSH_NOTIFICATIONS_PLAN.md), [setup runbook](PUSH_SETUP.md)).
+- Supabase migration `20261213040000_push_notifications.sql` (NOT applied to live): `push_tokens` app_version/last_seen_at, `register_push_token` RPC, `notification_preferences`, `push_outbox`, audience helpers, triggers on fleet_broadcasts / fleet_notifications / race_events.course_id / boat_crew_assignments / event_crew_slots / incidents / maintenance_requests.assigned_to / weather_alerts, `enqueue_race_reminders`, service-role-only `claim_push_batch` / `complete_push`, board `push_outbox_summary`, pg_net ping to the Worker via Vault secrets.
+- Worker `cloudflare/src/push.js`: WebCrypto RS256 service-account JWT, FCM HTTP v1 fan-out, dead-token pruning, `POST /api/push/dispatch` (bearer secret), `scheduled` handler; cron `* * * * *` in wrangler.jsonc and club builds. No-op until secrets are set.
+- Flutter: `firebase_core` 5.1 + `firebase_messaging` 17.0 (push only); `lib/core/push/` (config from dart-defines, safe route parsing, PushService), `PushListener` in `main_mobile.dart` (register on sign-in, deleteToken on sign-out, tap → go_router, foreground snack bar). Push is off when FIREBASE_* defines are absent.
+- Native: Android POST_NOTIFICATIONS + default channel; iOS `Runner.entitlements` (aps-environment development, CODE_SIGN_ENTITLEMENTS in all 3 configs), UIBackgroundModes remote-notification.
 
-### Checks
-- Docs only. No Flutter, Worker or Supabase checks run.
+### Checks (cloud container · Flutter 3.38.5 · Node 22)
+- `flutter analyze`: no issues. `flutter test`: 377 passed (5 new). Packages: domain 32, ui 5, backend_supabase 8.
+- Worker `npm test`: 24 passed (6 new). Edge tests: 5 passed.
+- `flutter build web --release -t lib/main_web.dart`: passed.
+- SQL in PGlite with Supabase stubs (auth, vault, pg_net, storage): push_test 21/21, rls_test 31/31, viewer_mode_test 10/10.
+- Skipped: Android APK and iOS builds (no SDKs in the container); firebase_messaging 17 needs minSdk 24 (Flutter default) and iOS 15 (Podfile already 15). Run `pod install` on the Mac.
 
 ### Next steps
-1. Owner decides Option A vs B and the Firebase project question, then build in two branches (Worker + schema; Flutter client).
-2. Do not re-add Firebase packages before that decision.
+1. Owner: Firebase project + apps, APNs .p8 key, FCM service account (PUSH_SETUP.md "One-time").
+2. Verify Android debug build and iOS simulator build on Mac/Razer; then end-to-end on the Play-image emulator and iOS Simulator.
+3. Apply the migration to live Supabase and set Worker secrets only with owner approval.
+4. Follow-ups: FID migration (getToken deprecated in firebase_messaging 17), preferences screen, overdue water check-in alert rule.
 
 ---
 

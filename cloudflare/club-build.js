@@ -36,6 +36,8 @@ const config = resolve(dir,"wrangler.json");
 writeFileSync(config,JSON.stringify({
   name, main:"../../../src/index.js", compatibility_date:"2026-12-01", workers_dev:true,
   assets:{directory:"site",binding:"ASSETS",not_found_handling:"single-page-application",run_worker_first:["/api/*"]},
+  // Push outbox drain; a no-op until this club's push secrets are set.
+  triggers:{crons:["* * * * *"]},
   vars:{ WORKER_NAME:name, CLUB_SLUG:slug, SUPABASE_URL:club.SUPABASE_URL,
     SUPABASE_PUBLISHABLE_KEY:club.SUPABASE_PUBLISHABLE_KEY },
 },null,2));

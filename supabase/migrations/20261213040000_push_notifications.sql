@@ -14,6 +14,36 @@ alter table public.push_tokens
   add column if not exists app_version  text,
   add column if not exists last_seen_at timestamptz not null default now();
 
+-- Register this device for the signed-in user. A token moves to whoever
+-- signed in last on that device (the owner-only RLS policy can't do that).
+create or replace function public.register_push_token(
+  p_token text, p_platform text, p_club uuid default null, p_app_version text default null)
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_uid uuid := (select auth.uid());
+begin
+  if v_uid is null then
+    raise exception 'Not signed in' using errcode = '42501';
+  end if;
+  if p_club is not null and not private.is_club_member(p_club) then
+    raise exception 'Not a member of this club' using errcode = '42501';
+  end if;
+  if length(coalesce(p_token, '')) not between 20 and 4096
+     or p_platform not in ('ios', 'android', 'web') then
+    raise exception 'Invalid push token' using errcode = '22023';
+  end if;
+  insert into public.push_tokens (token, user_id, club_id, platform, app_version, last_seen_at)
+  values (p_token, v_uid, p_club, p_platform, left(p_app_version, 40), now())
+  on conflict (token) do update
+    set user_id = excluded.user_id, club_id = excluded.club_id, platform = excluded.platform,
+        app_version = excluded.app_version, last_seen_at = now();
+end;
+$$;
+revoke all on function public.register_push_token(text, text, uuid, text) from public, anon;
+grant execute on function public.register_push_token(text, text, uuid, text) to authenticated;
+
 -- ── Per-user, per-kind opt-outs (absent row = enabled) ───────────────
 create table public.notification_preferences (
   user_id     uuid not null references auth.users(id) on delete cascade,

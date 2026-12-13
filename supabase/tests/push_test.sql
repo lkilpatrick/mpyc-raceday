@@ -157,6 +157,26 @@ begin
   execute 'reset role';
   if ok then passed := passed + 1; else failures := failures || 'members can reach outbox'::text; end if;
 
+  -- A device token moves to whoever registers it last; non-members can't.
+  perform set_config('request.jwt.claims', json_build_object('sub', u_view, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  perform public.register_push_token('tok-skip-device-000000000', 'android', club, '1.0.0');
+  perform public.register_push_token('tok-rc-shared-device-00000', 'ios', club, '1.0.0');
+  ok := true;
+  begin
+    perform public.register_push_token('tok-out-club-000000000000', 'ios', other_club, '1.0.0');
+    ok := false;
+  exception when insufficient_privilege then null;
+  end;
+  execute 'reset role';
+  perform set_config('request.jwt.claims', json_build_object('sub', u_rc, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  perform public.register_push_token('tok-rc-shared-device-00000', 'ios', club, '1.0.1');
+  execute 'reset role';
+  ok := ok and (select user_id from public.push_tokens where token = 'tok-rc-shared-device-00000') = u_rc
+           and (select user_id from public.push_tokens where token = 'tok-skip-device-000000000') = u_view;
+  if ok then passed := passed + 1; else failures := failures || 'register_push_token'::text; end if;
+
   -- Preferences: own rows only.
   perform set_config('request.jwt.claims', json_build_object('sub', u_view, 'role', 'authenticated')::text, true);
   execute 'set local role authenticated';
