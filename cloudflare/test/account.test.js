@@ -85,3 +85,38 @@ test("fails closed when service role secret is missing", async () => {
   );
   assert.equal(res.status, 503);
 });
+
+test("reports failure, not success, when the admin delete is refused", async () => {
+  const fakeFetch = async (_url, init) =>
+    init.method === "GET"
+      ? new Response(JSON.stringify({ id: "11111111-2222-3333-4444-555555555555" }), { status: 200 })
+      : new Response(JSON.stringify({ msg: "Database error deleting user" }), { status: 500 });
+  const res = await handleDeleteAccount(
+    new Request("https://mpyc-raceday.app/api/account/delete", {
+      method: "POST",
+      headers: { authorization: "Bearer valid-jwt" },
+    }),
+    ENV,
+    fakeFetch,
+  );
+  assert.equal(res.status, 502);
+  assert.notEqual((await res.json()).deleted, true);
+});
+
+test("never calls admin delete when the verified user id is malformed", async () => {
+  const calls = [];
+  const fakeFetch = async (url, init) => {
+    calls.push(init.method);
+    return new Response(JSON.stringify({ id: "../../admin/users" }), { status: 200 });
+  };
+  const res = await handleDeleteAccount(
+    new Request("https://mpyc-raceday.app/api/account/delete", {
+      method: "POST",
+      headers: { authorization: "Bearer valid-jwt" },
+    }),
+    ENV,
+    fakeFetch,
+  );
+  assert.equal(res.status, 401);
+  assert.deepEqual(calls, ["GET"]);
+});

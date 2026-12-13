@@ -6,6 +6,7 @@ import 'package:mpyc_raceday/core/backend_providers.dart' as backend;
 import 'package:mpyc_raceday/core/club_branding_provider.dart';
 import 'package:mpyc_raceday/features/auth/data/auth_providers.dart';
 import 'package:mpyc_raceday/features/auth/presentation/club_accounts.dart';
+import 'package:mpyc_raceday/features/auth/presentation/delete_account_dialog.dart';
 import 'package:raceday_ui/raceday_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -239,27 +240,8 @@ class _DeletePendingAccountState extends ConsumerState<_DeletePendingAccount> {
   bool _busy = false;
 
   Future<void> _confirmAndDelete() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Delete account?'),
-        content: const Text(
-          'This permanently removes your unapproved account and login credentials.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
-            child: const Text('Delete account'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
+    final confirmed = await confirmAccountDeletion(context);
+    if (!confirmed || !mounted) return;
     setState(() => _busy = true);
     try {
       await ref.read(authRepositoryProvider).deleteAccount();

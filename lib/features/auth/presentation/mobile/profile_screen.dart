@@ -8,6 +8,7 @@ import 'package:mpyc_raceday/features/app_mode/application/mode_access.dart';
 import 'package:mpyc_raceday/features/app_mode/data/app_mode.dart';
 import 'package:mpyc_raceday/features/auth/data/auth_providers.dart';
 import 'package:mpyc_raceday/features/auth/data/models/member.dart';
+import 'package:mpyc_raceday/features/auth/presentation/delete_account_dialog.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
@@ -52,12 +53,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   }
 
   Future<void> _handleDeleteAccount() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (_) => const _DeleteAccountDialog(),
-    );
-
-    if (confirmed != true || !mounted) return;
+    final confirmed = await confirmAccountDeletion(context);
+    if (!confirmed || !mounted) return;
     setState(() => _deletingAccount = true);
     try {
       await ref.read(authRepositoryProvider).deleteAccount();
@@ -70,7 +67,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not delete account: $e')),
+          SnackBar(
+            content: Text(
+              'Could not delete account. '
+              '${e is StateError ? e.message : 'Please try again.'}',
+            ),
+          ),
         );
       }
     } finally {
@@ -353,7 +355,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       color: AppColors.primary,
                     ),
                     title: const Text('Help & Support'),
-                    subtitle: const Text('Contact MPYC Race Day support'),
+                    subtitle: const Text('Guides and club contact'),
                     trailing: const Icon(Icons.open_in_new, size: 18),
                     onTap: () => _openExternal(
                       Uri.parse('${AppConfig.siteUrl}/docs/support.html'),
@@ -406,69 +408,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         );
       },
       ),
-    );
-  }
-}
-
-class _DeleteAccountDialog extends StatefulWidget {
-  const _DeleteAccountDialog();
-
-  @override
-  State<_DeleteAccountDialog> createState() => _DeleteAccountDialogState();
-}
-
-class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
-  final _confirmController = TextEditingController();
-
-  @override
-  void dispose() {
-    _confirmController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final ready = _confirmController.text.trim().toUpperCase() == 'DELETE';
-    return AlertDialog(
-      title: const Text('Delete Account'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'This permanently deletes your login, profile, club role '
-            'assignments, and notification tokens. Historical race '
-            'results remain anonymized.',
-          ),
-          const SizedBox(height: 12),
-          const Text(
-            'Type DELETE to confirm:',
-            style: TextStyle(fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _confirmController,
-            autocorrect: false,
-            textCapitalization: TextCapitalization.characters,
-            decoration: const InputDecoration(
-              hintText: 'DELETE',
-              border: OutlineInputBorder(),
-            ),
-            onChanged: (_) => setState(() {}),
-          ),
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: ready ? () => Navigator.pop(context, true) : null,
-          style: FilledButton.styleFrom(backgroundColor: Colors.red),
-          child: const Text('Delete Forever'),
-        ),
-      ],
     );
   }
 }

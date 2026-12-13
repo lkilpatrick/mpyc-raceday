@@ -155,7 +155,10 @@ class ClubAuthRepository implements AuthRepository {
         )
         .timeout(const Duration(seconds: 20));
     if (response.statusCode != 200) {
-      throw StateError('Could not delete account (${response.statusCode}).');
+      throw StateError(
+        'Nothing was deleted (error ${response.statusCode}). '
+        'Try again or contact your club.',
+      );
     }
     try {
       await auth.signOut();

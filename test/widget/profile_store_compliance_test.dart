@@ -123,10 +123,32 @@ void main() {
       await tester.tap(find.text('Delete Account'));
       await tester.pumpAndSettle();
 
+      // Big, explicit warning: permanent, and an admin must recreate the account
+      expect(find.text('This is permanent and cannot be undone.'), findsOneWidget);
+      expect(
+        find.textContaining('A club admin will need to recreate your account'),
+        findsOneWidget,
+      );
+      expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
+
+      // Backing out deletes nothing
+      await tester.tap(find.text('Keep my account'));
+      await tester.pumpAndSettle();
+      expect(repo.deleted, isFalse);
+      expect(find.text('This is permanent and cannot be undone.'), findsNothing);
+
+      await tester.tap(find.text('Delete Account'));
+      await tester.pumpAndSettle();
+
       final deleteBtnFinder = find.widgetWithText(
         FilledButton,
         'Delete Forever',
       );
+      expect(tester.widget<FilledButton>(deleteBtnFinder).onPressed, isNull);
+
+      // A near miss does not unlock the button
+      await tester.enterText(find.byType(TextField), 'DELET');
+      await tester.pumpAndSettle();
       expect(tester.widget<FilledButton>(deleteBtnFinder).onPressed, isNull);
 
       await tester.enterText(find.byType(TextField), 'DELETE');
