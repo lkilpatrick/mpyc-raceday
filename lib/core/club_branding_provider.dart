@@ -37,7 +37,7 @@ class ClubMapConfig {
 
 final clubBrandingSettingsProvider =
     StreamProvider<Map<String, Object?>?>((ref) async* {
-      final club = await ref.watch(currentClubProvider.future);
+      final club = ref.watch(currentClubProvider).value;
       if (club == null) {
         yield null;
         return;
@@ -47,7 +47,7 @@ final clubBrandingSettingsProvider =
 
 final clubRaceSettingsProvider =
     StreamProvider<Map<String, Object?>?>((ref) async* {
-      final club = await ref.watch(currentClubProvider.future);
+      final club = ref.watch(currentClubProvider).value;
       if (club == null) {
         yield null;
         return;
