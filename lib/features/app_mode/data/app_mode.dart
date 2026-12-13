@@ -20,7 +20,7 @@ extension AppModeX on AppMode {
     AppMode.raceCommittee =>
       'Course selection, timing, scoring, check-in management',
     AppMode.skipper => 'Remote check-in, countdown, protests, GPS tracking',
-    AppMode.crew => 'Role dashboard, crew chat, safety info, performance',
+    AppMode.crew => 'Role dashboard, safety info, performance',
     AppMode.onshore => 'Live spectator view, leaderboard, results, weather',
   };
 
