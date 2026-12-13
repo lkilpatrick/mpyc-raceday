@@ -81,6 +81,9 @@ code { font-size: 0.9em; background: #eef1f4; padding: 0.1em 0.35em; border-radi
 .browser-bar span:nth-child(3) { background: #28c840; }
 .browser-bar .url { margin-left: 12px; flex: 1; background: #151d27; color: #9fb0c2; font-size: 0.8rem; border-radius: 6px; padding: 4px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .browser-view { position: relative; aspect-ratio: 1389 / 868; background: var(--navy-deep); }
+.browser-view.wide { aspect-ratio: 1483 / 812; }
+.gallery { margin-top: 28px; row-gap: 40px; }
+.gallery h3 { margin-bottom: 4px; }
 .browser-view img, .browser-view iframe { width: 100%; height: 100%; border: 0; object-fit: cover; object-position: top; }
 .play-overlay {
   position: absolute; inset: 0; display: grid; place-items: center;
