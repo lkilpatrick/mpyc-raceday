@@ -15,6 +15,8 @@ with this section, this section wins.
   `codex/web-demo-review`, `codex/docs-feature-qa`, plus this Mac mobile QA pass.
   CI (`Flutter CI`, `Backend tests`, `Deploy to Cloudflare`) is green and live at
   https://mpyc-raceday.app and https://mpyc-raceday.app/docs/.
+- `claude/docs-header-hover` (PR #35, Claude cloud): keeps the docs header Open the app
+  button teal on hover and makes links in dark docs sections teal. Luke approved putting it live.
 - **Every push to `main` deploys production.** `.github/workflows/cloudflare-deploy.yml`
   builds web and runs `wrangler deploy` to Worker `mpyc-raceday-trial`, which serves
   https://mpyc-raceday.app. It overwrites any manual or branch deploy. The GitHub
