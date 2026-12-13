@@ -94,6 +94,15 @@ class CourseConfig {
 
   WindGroup? get windGroup => WindGroup.byId(windDirectionBand);
 
+  /// Short wind band for list rows, e.g. "S–SW" rather than the id "S_SW".
+  String get windBandShort => windDirectionBand.replaceAll('_', '–');
+
+  /// "1 mark" / "3 marks" for list rows.
+  String get markCountLabel {
+    final n = sequenceMarks.length;
+    return n == 1 ? '1 mark' : '$n marks';
+  }
+
   /// Sequence marks only (no START/FINISH pseudo-marks).
   List<CourseMark> get sequenceMarks =>
       marks.where((m) => !m.isStart && !m.isFinish).toList();

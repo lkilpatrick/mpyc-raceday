@@ -309,7 +309,7 @@ class _ActiveCourseDetail extends ConsumerWidget {
                       style: const TextStyle(fontSize: 14)),
                   const SizedBox(height: 4),
                   Text(
-                    '${course.windDirectionBand} · ${course.distanceNm.toStringAsFixed(1)} nm · ${course.marks.length} marks',
+                    '${course.windBandShort} · ${course.distanceNm.toStringAsFixed(1)} nm · ${course.markCountLabel}',
                     style:
                         TextStyle(fontSize: 12, color: Colors.grey.shade600),
                   ),
