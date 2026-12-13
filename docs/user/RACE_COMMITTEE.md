@@ -68,10 +68,13 @@ with its own confirmation:
 | Button | What racers see |
 | --- | --- |
 | **INDIVIDUAL RECALL** | Pick the boats over the line. X flag prompt. |
-| **GENERAL RECALL** | General recall notice to the fleet. |
+| **GENERAL RECALL** | "First Substitute displayed. All boats return to the pre-start area; a new start sequence follows." |
 | **POSTPONE** | "RACE POSTPONED: AP Flag displayed. Stand by for further instructions." |
 | **SHORTEN COURSE** | "SHORTENED COURSE: S Flag displayed. Finish at the nearest mark." |
 | **ABANDON RACE** | Pick a reason (too little wind, too much wind, shifting wind, safety). N flag notice, boats return to harbor. |
+
+After a postponement you can still choose **ABANDON RACE** instead of
+starting a new sequence.
 
 Once the race starts, every skipper's and crew member's timer starts from
 your official start time. They do not need to sync anything.
@@ -105,8 +108,20 @@ your official start time. They do not need to sync anything.
   boat that has not finished as DNF. After finalizing, results cannot be
   edited, and the race is marked **Ready for Clubspot Export**.
 - Abandoned by mistake? **Undo Abandon: Resume Race** puts the race back.
-- **Reset Race to Setup** clears the start time and abandon status so you can
-  run the start again. Finishes and check-ins are kept.
+  If the race was abandoned before the start, it returns to the start, ready
+  for a new start sequence. Otherwise it returns to scoring with every finish
+  kept.
+
+### Cancel and start over
+
+To scrap a run completely, open the **Race actions** menu at the top of the
+race flow and choose **Cancel & reset race** (an abandoned race also shows a
+**Cancel & Reset Race** button on Review). If the race is under way it is
+abandoned first: start sequences, finishing and boat tracking stop on every
+phone and the fleet is told. Then every start, finish, broadcast and track
+from that run is deleted and the race goes back to Setup. Tick **Also clear
+boat check-ins** to start check-in again too. This cannot be undone, so the
+app asks you to confirm with **CANCEL & RESET**, or **Keep race** to back out.
 
 Sending finalized results straight into Clubspot scoring is **Coming soon**.
 Today, results are locked and marked ready for export.
