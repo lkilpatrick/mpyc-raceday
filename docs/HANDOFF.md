@@ -1,5 +1,33 @@
 # RaceDay handoff · 2026-12-12
 
+## Claude · Mac · `main` (no commits) · 2026-12-12 18:58 PST · Android emulator set up on the Mac
+
+### Done
+- Installed an Android toolchain on the Mac (M5, macOS 26.7). Nothing was installed before.
+  - JDK: Temurin 21.0.13 via mise (`mise where java@temurin-21.0.13+9.0.LTS`), not activated globally. Flutter 3.38.5 points at it via `flutter config --jdk-dir`.
+  - Android SDK at `~/Library/Android/sdk` (cmdline-tools latest, platform-tools, emulator 37.3, platforms 35 and 36, build-tools 36.0.0, CMake 3.22.1). Licenses accepted. Bootstrap `sdkmanager` came from the Homebrew cask `android-commandlinetools`.
+  - AVD `RaceDay_Pixel_API36`: Pixel 8, Android 36, `google_apis_playstore` arm64 image (has Play services, needed for FCM push tests).
+- `ANDROID_HOME` and `JAVA_HOME` are not exported in the shell profile. Flutter finds both from its own config; for `adb`/`emulator` use the full paths below.
+
+### Checks run (Mac · Flutter 3.38.5 via mise)
+- `flutter build apk --debug -t lib/main_mobile.dart`: passed (first build 5.5 min, Gradle downloaded platform 35 and CMake). This closes the open item to verify Android after removing `com.google.gms.google-services`.
+- `flutter run -d emulator-5554 -t lib/main_mobile.dart --dart-define-from-file=.env`: app installs and opens the sign-in screen with no Flutter errors in logcat. The first run lost the debugger connection (DDS "connection refused") but the app kept running; the second run attached normally with hot reload and DevTools.
+- `flutter doctor` still prints "Android license status unknown". The licenses are accepted (`~/Library/Android/sdk/licenses`); newer cmdline-tools dropped the `--licenses` flag that Flutter 3.38 uses to check them.
+- Skipped: signed-in walkthrough on Android, release APK.
+
+### How to run Android on the Mac
+```
+~/Library/Android/sdk/emulator/emulator -avd RaceDay_Pixel_API36 &
+mise exec flutter@3.38.5 -- flutter run -d emulator-5554 -t lib/main_mobile.dart --dart-define-from-file=.env
+```
+
+### Next steps
+1. Signed-in Android walkthrough (all four modes) on the emulator.
+2. Push notifications: the AVD uses a Play Store image so FCM can be tested once push is wired up.
+3. A stray worktree `../raceday-android` (detached at `4ba40f0`, only macOS xcconfig noise) was left by an earlier session. Remove with `git worktree remove --force ../raceday-android` if unused.
+
+---
+
 **Antigravity · Mac · `main` & `integration/raceday` · 2026-12-12 18:22 PST · Pure Cloudflare + Supabase, Firebase completely removed, merged to `main`**
 
 ### Done (since `ded3b96`)
