@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mpyc_raceday/features/app_mode/application/mode_access.dart';
-import 'package:mpyc_raceday/features/app_mode/presentation/mobile/crew_chat_screen.dart';
 import 'package:mpyc_raceday/features/app_mode/presentation/mobile/crew_dashboard_screen.dart';
 import 'package:mpyc_raceday/features/app_mode/presentation/mobile/crew_safety_screen.dart';
 import 'package:mpyc_raceday/features/app_mode/presentation/mobile/leaderboard_screen.dart';
@@ -275,10 +274,6 @@ final GoRouter mobileRouter = GoRouter(
     GoRoute(
       path: '/crew-dashboard',
       builder: (context, state) => const CrewDashboardScreen(),
-    ),
-    GoRoute(
-      path: '/crew-chat',
-      builder: (context, state) => const CrewChatScreen(),
     ),
     GoRoute(
       path: '/crew-safety',
