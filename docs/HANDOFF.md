@@ -1,5 +1,22 @@
 # RaceDay handoff · 2026-12-13
 
+**Claude · Mac · `claude/race-abandon-fixes` (PR #30 → `main`) · 2026-12-13 10:30 PST · WIP: race cancel/postpone/abandon, Cancel & reset, check-in contrast**
+
+### Done
+- Merged `integration/raceday` (December demo fixtures, replay, background race GPS). GPS conflict: `positionUpdates(settings:)` now takes `buildRaceLocationSettings` so Android keeps the LocationManager fallback and gets the foreground-service notification.
+- `RaceControl` (`lib/features/rc_race/application/race_control.dart`) owns start, general recall, postponement, abandon, undo abandon, reset and Cancel & reset. The start sequence controller queues these after its race start writes (ordering matters: a late start must never reopen an abandoned race).
+- Abandon (sequence screen or RC flow): session abandoned, `race_starts.is_abandoned`, demo fleet stopped, fleet broadcast (push unless demo). Recall/postpone after the gun clears `started_at` (`clearStart`). Sequences halt when the race is abandoned, finalized or reset elsewhere. FinishRecorder refuses void starts.
+- Cancel & reset: RC flow banner menu, Review step, web event panel. Abandons a race in progress, then `reset_race_event` RPC wipes the run. Demo races reseed sample check-ins.
+- Check-in screen: app bar text/tabs/Close used dark or navy on navy; tile overlap; DEMO-22 badge.
+
+### Checks (Mac · Flutter 3.38.5)
+- `flutter analyze` clean; `flutter test` 460 pass; packages domain, ui, backend_supabase pass (fixed merged replay test that compared a UTC DateTime with a local one).
+- `supabase/tests/race_abandonment_test.sql`: 17/17 on a throwaway `supabase/postgres:17.4.1.054` container with all migrations (needs stubs: realtime.messages/topic(), auth.users email_confirmed_at/deleted_at, storage columns, auth.uid() reading request.jwt.claims). rls/active_membership/clubspot SQL tests fail there on vault/auth-stub gaps unrelated to this change.
+
+### Next steps
+1. Apply `20261213180000_race_abandonment` to production Supabase before the app ships (the app writes `is_abandoned` and calls `reset_race_event`); rename the file if Supabase assigns another version.
+2. Simulator/emulator pass of the flows, merge PR #30, confirm Cloudflare deploy, reinstall release on Luke's iPhone.
+
 **Claude · Mac · `claude/qa-mobile-pass` (PR → `main`) · 2026-12-13 00:25 PST · Mobile QA pass, horn fix, real-time race on Course 1**
 
 ### Done
