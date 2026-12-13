@@ -1,4 +1,21 @@
-# RaceDay handoff · 2026-12-12
+# RaceDay handoff · 2026-12-13
+
+**Claude · cloud · `claude/project-thread-qo52up` (from `integration/raceday` 4ba40f0) · 2026-12-12 19:10 PST · Push notifications plan (no code yet)**
+
+### Done
+- Wrote [PUSH_NOTIFICATIONS_PLAN](PUSH_NOTIFICATIONS_PLAN.md): FCM for iOS + Android sent from the club Worker (FCM HTTP v1), `push_outbox` + Database Webhook + Worker cron, nine ported triggers plus weather and overdue check-in alerts, per-club setup. Estimate ~14-16 agent hours.
+- Started an Android emulator setup on the Mac (Google Play arm64 image, AVD `raceday_pixel`) via Remote Control; results go in the next checkpoint.
+
+### Checks
+- Docs only. No Flutter, Worker or Supabase checks run.
+
+### Next steps
+1. Owner decides Option A vs B and the Firebase project question, then build in two branches (Worker + schema; Flutter client).
+2. Do not re-add Firebase packages before that decision.
+
+---
+
+## Previous checkpoint
 
 **Antigravity · Mac · `main` & `integration/raceday` · 2026-12-12 18:22 PST · Pure Cloudflare + Supabase, Firebase completely removed, merged to `main`**
 
