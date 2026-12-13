@@ -115,3 +115,6 @@ cloudflare/.wrangler/
 android/key.properties
 *.jks
 *.keystore
+
+# Per-club Firebase push dart-defines (client ids, kept out of Git)
+push.*.json

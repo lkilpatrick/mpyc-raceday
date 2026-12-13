@@ -1,4 +1,37 @@
-# RaceDay handoff · 2026-12-12
+# RaceDay handoff · 2026-12-13
+
+**Claude · cloud · `claude/project-thread-qo52up` (PR #25 → `integration/raceday`) · 2026-12-12 19:55 PST · Push notifications built (Option A, owner-approved); not deployed**
+
+### Done
+- Owner chose FCM for iOS + Android ([plan](PUSH_NOTIFICATIONS_PLAN.md), [setup runbook](PUSH_SETUP.md)).
+- Supabase migration `20261213033740_push_notifications.sql` (applied to live 2026-12-13 03:37 UTC, Luke-approved; repo file renamed to match the remote version): `push_tokens` app_version/last_seen_at, `register_push_token` RPC, `notification_preferences`, `push_outbox`, audience helpers, triggers on fleet_broadcasts / fleet_notifications / race_events.course_id / boat_crew_assignments / event_crew_slots / incidents / maintenance_requests.assigned_to / weather_alerts, `enqueue_race_reminders`, service-role-only `claim_push_batch` / `complete_push`, board `push_outbox_summary`, pg_net ping to the Worker via Vault secrets.
+- Worker `cloudflare/src/push.js`: WebCrypto RS256 service-account JWT, FCM HTTP v1 fan-out, dead-token pruning, `POST /api/push/dispatch` (bearer secret), `scheduled` handler; cron `* * * * *` in wrangler.jsonc and club builds. No-op until secrets are set.
+- Flutter: `firebase_core` 5.1 + `firebase_messaging` 17.0 (push only); `lib/core/push/` (config from dart-defines, safe route parsing, PushService), `PushListener` in `main_mobile.dart` (register on sign-in, deleteToken on sign-out, tap → go_router, foreground snack bar). MPYC builds default to the existing `mpyc-raceday` Firebase project (owner confirmed it is set up for notifications, 2026-12-12 19:22 PST); other clubs pass FIREBASE_* defines.
+- Native: Android POST_NOTIFICATIONS + default channel; iOS `Runner.entitlements` (aps-environment development, CODE_SIGN_ENTITLEMENTS in all 3 configs), UIBackgroundModes remote-notification.
+
+### Checks (cloud container · Flutter 3.38.5 · Node 22)
+- `flutter analyze`: no issues. `flutter test`: 378 passed (6 new). Packages: domain 32, ui 5, backend_supabase 8.
+- Worker `npm test`: 24 passed (6 new). Edge tests: 5 passed.
+- `flutter build web --release -t lib/main_web.dart`: passed.
+- SQL in PGlite with Supabase stubs (auth, vault, pg_net, storage): push_test 21/21, rls_test 31/31, viewer_mode_test 10/10.
+- Mac at 3b66432: Android debug APK passed; `pod install` passed (needs LANG=en_US.UTF-8 with CocoaPods 1.17); xcodebuild for a booted iPhone 18 Pro passed (generic `flutter build ios --simulator` hits the known Xcode 27 arch issue); app opens to sign-in on the API 36 emulator with push off. Since then FirebaseInitProvider is removed from the manifest (Dart init only) to drop the "no default options" warning; re-check the APK.
+
+### Console setup done (2026-12-12 19:25-19:30 PST, via Luke's Mac Chrome; no secret values here)
+- Firebase project `mpyc-raceday` (sender 856196031997): FCM v1 enabled; apps `org.sailsc.raceday` registered for Android and iOS. MPYC builds default to these client values (`lib/core/push/push_config.dart`).
+- GCP service account `raceday-push-sender@mpyc-raceday.iam.gserviceaccount.com`, role Firebase Cloud Messaging API Admin only. JSON key is on Luke's Mac at `~/Downloads/mpyc-raceday-9635ea012161.json` (never commit or paste it).
+- Apple team Pitter Patter Diving LLC (`S3KNRH23V4`, owner-approved): App ID `org.sailsc.raceday` with Push Notifications + Time Sensitive Notifications; APNs auth key "RaceDay APNs", Key ID `5HL9WHCX25`, sandbox + production, file `~/Downloads/AuthKey_5HL9WHCX25.p8` (Apple will not re-download it; keep a backup).
+
+### Next steps (in order)
+1. Done: APNs key `5HL9WHCX25` (team `S3KNRH23V4`) uploaded to both development and production slots for iOS app `org.sailsc.raceday` in Firebase (verified 19:34 PST).
+2. Done 2026-12-13: migration applied to live Supabase (Luke approved). pg_net 0.20.4 present. Vault secrets `push_dispatch_url` / `push_dispatch_secret` not set yet, so delivery relies on the Worker cron until they are.
+   - Worker deployed 2026-12-13 from f0d092f (Mac, mpyc-raceday-cf-trial clone, branch push-deploy): mpyc-raceday-trial version 932d30a0-0a95-41db-b5fb-4c0f00a6938a, cron `* * * * *` registered, /api/health ok, dispatch returns 401 unauthenticated. Worker secrets FCM_SERVICE_ACCOUNT_JSON / SUPABASE_SERVICE_ROLE_KEY / PUSH_DISPATCH_SECRET set 2026-12-13 (Luke asked; dispatch secret on the Mac at ~/.raceday-push-dispatch-secret). BUT the `main` deploy workflow (.github/workflows/cloudflare-deploy.yml) redeployed main three times after 932d30a0, so the live Worker lacks push code (dispatch 404, cron errors "no scheduled()") until PR 25 lands on main.
+3. Done (secrets set). Original note: Worker secrets on `mpyc-raceday-trial` from `cloudflare/` on the Mac: `npx wrangler secret put FCM_SERVICE_ACCOUNT_JSON < ~/Downloads/mpyc-raceday-9635ea012161.json`, `SUPABASE_SERVICE_ROLE_KEY` (owner pastes), `PUSH_DISPATCH_SECRET` (new random string). Then deploy the Worker from the merged branch so the cron and `/api/push/dispatch` exist. Optional instant ping: Vault secrets `push_dispatch_url` = `https://mpyc-raceday.app/api/push/dispatch` and `push_dispatch_secret` (PUSH_SETUP.md step 3).
+4. End-to-end test: Android emulator `google_apis_playstore` image (separate Android thread set one up on the Mac) and iOS Simulator; sign in, allow notifications, insert a `fleet_broadcasts` row, watch `push_outbox` and Worker logs.
+5. Follow-ups: FID migration (getToken deprecated in firebase_messaging 17), add `com.apple.developer.usernotifications.time-sensitive` entitlement if time-sensitive interruption level is wanted, preferences screen, overdue water check-in alert rule.
+
+---
+
+## Previous checkpoint
 
 **Antigravity · Razer PC · `main` & `integration/raceday` · 2026-12-12 19:55 PST · Demo overtaking & 2px trails**
 

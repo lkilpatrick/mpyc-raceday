@@ -3,6 +3,7 @@
 import { entryResponse } from "./entry.js";
 
 import { fetchAllStations, pickPrimary } from "./weather.js";
+import { handleDispatch, scheduledPush } from "./push.js";
 
 const WEATHER_CACHE_SECONDS = 60;
 
@@ -95,11 +96,16 @@ export default {
           headers: { "cache-control": "public, max-age=30" },
         });
       }
+      case "/api/push/dispatch":
+        return handleDispatch(request, env, ctx, json);
       case "/api/weather":
         if (env.CLUB_SLUG && env.CLUB_SLUG !== "mpyc") return json({ stations: [] });
         return weather(request, env, ctx);
       default:
         return json({ error: "Not found" }, { status: 404 });
     }
+  },
+  async scheduled(controller, env, ctx) {
+    ctx.waitUntil(scheduledPush(controller, env).catch((e) => console.error("push cron", e.message)));
   },
 };
