@@ -406,9 +406,10 @@ if (query.get("demo") === "1") {
   // Explicit demo only. The real feed is never read, even between loops.
   const { Race, demoTime } = await import("./race.mjs");
   let race = new Race();
+  let demoOffsetMs = 0;
   const device = Number(query.get("device")) - 1;
   function showDemo() {
-    const now = demoTime(Date.now());
+    const now = demoTime(Date.now() + demoOffsetMs);
     if (now < race.time) race = new Race();
     race.advance(now);
     render(race.devices[spectator === 2 ? 13 : 12].frame);
@@ -419,6 +420,12 @@ if (query.get("demo") === "1") {
       $("device").textContent = [actor.name, actor.os, actor.role, "Simulator: " + actor.state].join(" \u00b7 ");
     }
   }
+  $("restart").hidden = false;
+  $("restart").onclick = () => {
+    demoOffsetMs = -Date.now();
+    race = new Race();
+    showDemo();
+  };
   showDemo();
   setInterval(showDemo, 300);
 } else {

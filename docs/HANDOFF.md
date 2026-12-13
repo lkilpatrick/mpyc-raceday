@@ -1,5 +1,13 @@
 # RaceDay handoff · 2026-12-12
 
+**Antigravity · Razer PC · `main` & `integration/raceday` · 2026-12-12 19:45 PST · Demo merged to `main` & deployed**
+
+- Merged `origin/integration/raceday` and `origin/main` (preserving `AGENTS.md` / Mac Android emulator docs from PR #26), added a **Restart** button to `/watch/?demo=1` (`web/watch/index.html`, `screen.css`, `screen.mjs`) that resets the simulated demo clock to `−01:00` before Class A start, and pushed both `integration/raceday` and `main`.
+- Checks: `flutter analyze` clean, `flutter test` (`372/372`), Worker `npm test` (`18/18`), `npm run build:web` passed with `.env` CARTO key.
+- Deployed Cloudflare Worker Version ID `759a6610-19bf-4d0c-b82e-1bd7e9eb1d91` to `mpyc-raceday.app` (also triggered `.github/workflows/cloudflare-deploy.yml` on `main`).
+
+---
+
 **Claude Code · Razer PC · `integration/raceday` · 2026-12-12 · `/watch/` demo look, 10 boats**
 
 - `web/watch/race.mjs`: 10 boats (added Tern, Wildcat, Saltwind, Halcyon; classes `AAABBBAABB`). Devices 1-14 keep their order and boats so the 14 simulator sign-ins and `club_access.dart` mapping still match. Skippers of boats 7-10 are devices 15-18. Each boat has its own lane and tack width, and frames carry the whole track from the start gun plus `entries`.
