@@ -41,6 +41,22 @@ only launches from Xcode or `flutter run` on iOS 14+).
 The first launch may say "Untrusted Developer": Settings → General → VPN &
 Device Management → the developer certificate → Trust.
 
+If the install fails with "integrity could not be verified" and
+`0xe8008014 (The executable contains an invalid signature)` on
+`Flutter.framework`, the build reused output from an earlier
+`flutter build ios --no-codesign`: Flutter's build cache keeps the ad hoc
+signed `Flutter.framework` and does not sign it again. Clear the iOS build
+output and build again:
+
+```sh
+rm -rf build/ios
+```
+
+A plain `xcodebuild` of the workspace (without `flutter build`) also leaves
+the plugin frameworks unsigned (`0xe800801c`, "No code signature found");
+build through `flutter run` / `flutter build ios`, or from Xcode after a
+`flutter build ios --config-only`.
+
 ## What to try on the phone that the simulator cannot show
 
 - **Horn detection** (RC → Start Sequence → Listen for Horn): a real horn
