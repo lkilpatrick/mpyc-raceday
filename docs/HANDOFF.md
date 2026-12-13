@@ -2,9 +2,19 @@
 
 ## Codex | Razer PC | RBAC verification
 
-WIP on feature/rbac-verification. Owner approved tested deployment and one
-live MPYC account per role with unique passwords including a second full admin.
-Migration 20261213030000 was the only pending change in the dry run.
+With owner approval, deployed migration 20261213030000 and Worker
+f6d25e3d-3cdc-40dc-8141-78ad856e5e96. Release JS matched. Six new live
+single-role accounts, seven active grants including two full Web Admins.
+All 14 simulator accounts still have zero grants. Credentials are local
+to the Razer Windows user under LocalAppData/RaceDay/RoleTests only.
+These are live privileges. Revoke the test grants when testing ends.
+All six sign-ins, role reads, directory visibility and admin-only applicant
+list passed against MPYC. Chrome showed the web dashboard for the three
+web roles and mobile-only notice for the remaining three. Dashboard links
+and sidebar now use the route guard. Chrome retest passed for all three web
+roles, including direct /members denial for Club Board and RC Chair.
+No main push or mobile distribution.
+
 Flutter pub get, analysis, 369 app tests, 45 package tests, 18 Worker tests,
 5 Edge tests, Android debug and release web builds passed. No iOS on Razer.
 Isolated PGlite with stub Auth/Vault passed signup, public race, Clubspot,

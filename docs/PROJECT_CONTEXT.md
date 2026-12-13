@@ -4,10 +4,18 @@
 Function and the web Sync Dashboard. No key is needed for sample preview.
 
 The MPYC public display is /watch/. For a looping demo use /watch/?demo=1.
-Live Auth test devices are simulation-only. See cloudflare/README.md.
-
+The 14 simulator accounts are simulation-only. See cloudflare/README.md.
+Six separate Role Test profiles have real MPYC permissions, including one
+additional Web Admin. Identify these by the admin-set raceday_role_fixture
+Auth marker. Never treat this marker as authorization or a simulator flag.
 
 Member is the default for approved accounts. Signup alone grants no club access.
+Web Admin has all dashboard routes, Club Board has reports, and RC Chair has
+race operations and maintenance. All three have dashboard, calendar and
+profile access. Skipper, Crew and Member use the mobile app. Current RC duty
+can grant event privileges without granting dashboard access. Use
+lib/routing/route_access.dart for web screens and the Supabase policies
+for data access. See supabase/tests/active_membership_test.sql.
 
 [MPYC web login](https://mpyc-raceday.app/?web=1) runs on the mpyc-raceday-trial Worker. The bare domain detects mobile visitors.
 

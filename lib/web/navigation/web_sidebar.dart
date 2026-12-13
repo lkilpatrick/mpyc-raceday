@@ -1,15 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:mpyc_raceday/core/theme.dart';
 import 'package:mpyc_raceday/features/auth/data/models/member.dart';
+import 'package:mpyc_raceday/routing/route_access.dart';
 
-/// Which roles can see this nav item.
-/// If null, all authenticated users with web dashboard access can see it.
 class WebNavItem {
   const WebNavItem({
     required this.label,
     required this.route,
     required this.icon,
-    this.requiredRoles,
     this.section,
     this.isSubItem = false,
   });
@@ -17,16 +15,13 @@ class WebNavItem {
   final String label;
   final String route;
   final IconData icon;
-  final List<MemberRole>? requiredRoles;
   final String? section;
 
   /// Indented under the item above it (e.g. Checklists > History).
   final bool isSubItem;
 
-  bool isVisibleTo(List<MemberRole> userRoles) {
-    if (requiredRoles == null) return true;
-    return userRoles.any((r) => requiredRoles!.contains(r) || r == MemberRole.webAdmin);
-  }
+  bool isVisibleTo(List<MemberRole> userRoles) =>
+      hasWebRouteAccess(route, userRoles);
 }
 
 const List<WebNavItem> webNavItems = [
@@ -44,82 +39,74 @@ const List<WebNavItem> webNavItems = [
     label: 'Race Events',
     route: '/race-events',
     icon: Icons.flag,
-    requiredRoles: [MemberRole.webAdmin, MemberRole.rcChair],
   ),
   WebNavItem(
     label: 'Event Check-Ins',
     route: '/event-checkins',
     icon: Icons.how_to_reg,
-    requiredRoles: [MemberRole.webAdmin, MemberRole.rcChair],
     isSubItem: true,
   ),
   WebNavItem(
     label: 'Crew Management',
     route: '/crew-management',
     icon: Icons.group,
-    requiredRoles: [MemberRole.webAdmin, MemberRole.rcChair],
   ),
   WebNavItem(
     label: 'Courses',
     route: '/courses',
     icon: Icons.map,
-    requiredRoles: [MemberRole.webAdmin, MemberRole.rcChair],
+  ),
+  WebNavItem(
+    label: 'Fleet & Boats',
+    route: '/fleet-management',
+    icon: Icons.sailing,
   ),
   WebNavItem(
     label: 'Fleet Broadcasts',
     route: '/fleet-broadcasts',
     icon: Icons.campaign,
-    requiredRoles: [MemberRole.webAdmin, MemberRole.rcChair],
   ),
   WebNavItem(
     label: 'Checklists',
     route: '/checklists-admin',
     icon: Icons.checklist_rtl,
-    requiredRoles: [MemberRole.webAdmin, MemberRole.rcChair],
   ),
   WebNavItem(
     label: 'Completion History',
     route: '/checklists-history',
     icon: Icons.history,
-    requiredRoles: [MemberRole.webAdmin, MemberRole.rcChair],
     isSubItem: true,
   ),
   WebNavItem(
     label: 'Compliance',
     route: '/checklists-compliance',
     icon: Icons.fact_check,
-    requiredRoles: [MemberRole.webAdmin, MemberRole.rcChair],
     isSubItem: true,
   ),
   WebNavItem(
     label: 'Incidents & Protests',
     route: '/incidents',
     icon: Icons.report,
-    requiredRoles: [MemberRole.webAdmin, MemberRole.rcChair],
   ),
   WebNavItem(
     label: 'Racing Rules',
     route: '/rules-reference',
     icon: Icons.gavel,
-    requiredRoles: [MemberRole.webAdmin, MemberRole.rcChair],
   ),
   WebNavItem(
     label: 'Situation Advisor',
     route: '/situation-advisor',
     icon: Icons.psychology,
-    requiredRoles: [MemberRole.webAdmin, MemberRole.rcChair],
   ),
   WebNavItem(
     label: 'Current Weather',
     route: '/weather-logs',
     icon: Icons.cloud,
-    requiredRoles: [MemberRole.webAdmin, MemberRole.rcChair],
   ),
   WebNavItem(
     label: 'Weather Analytics',
     route: '/weather-analytics',
     icon: Icons.insights,
-    requiredRoles: [MemberRole.webAdmin, MemberRole.rcChair],
     isSubItem: true,
   ),
 
@@ -128,28 +115,24 @@ const List<WebNavItem> webNavItems = [
     label: 'Maintenance',
     route: '/maintenance',
     icon: Icons.build,
-    requiredRoles: [MemberRole.webAdmin, MemberRole.rcChair],
     section: 'Fleet Maintenance',
   ),
   WebNavItem(
     label: 'Manage Requests',
     route: '/maintenance-manage',
     icon: Icons.build_circle,
-    requiredRoles: [MemberRole.webAdmin, MemberRole.rcChair],
     isSubItem: true,
   ),
   WebNavItem(
     label: 'Schedule',
     route: '/maintenance-schedule',
     icon: Icons.event_repeat,
-    requiredRoles: [MemberRole.webAdmin, MemberRole.rcChair],
     isSubItem: true,
   ),
   WebNavItem(
     label: 'Maintenance Reports',
     route: '/maintenance-reports',
     icon: Icons.bar_chart,
-    requiredRoles: [MemberRole.webAdmin, MemberRole.rcChair],
     isSubItem: true,
   ),
 
@@ -158,7 +141,6 @@ const List<WebNavItem> webNavItems = [
     label: 'Reports',
     route: '/reports',
     icon: Icons.assessment,
-    requiredRoles: [MemberRole.webAdmin, MemberRole.clubBoard],
     section: 'Reports',
   ),
 
@@ -167,26 +149,17 @@ const List<WebNavItem> webNavItems = [
     label: 'Members',
     route: '/members',
     icon: Icons.badge,
-    requiredRoles: [MemberRole.webAdmin],
     section: 'Administration',
-  ),
-  WebNavItem(
-    label: 'Fleet & Boats',
-    route: '/fleet-management',
-    icon: Icons.sailing,
-    requiredRoles: [MemberRole.webAdmin],
   ),
   WebNavItem(
     label: 'Sync Dashboard',
     route: '/sync-dashboard',
     icon: Icons.sync,
-    requiredRoles: [MemberRole.webAdmin],
   ),
   WebNavItem(
     label: 'System Settings',
     route: '/system-settings',
     icon: Icons.settings,
-    requiredRoles: [MemberRole.webAdmin],
   ),
 
   // All web users

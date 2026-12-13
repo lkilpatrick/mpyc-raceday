@@ -6,7 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 
+import '../../../../routing/route_access.dart';
 import '../../../../shared/utils/web_utils.dart';
+import '../../../auth/data/auth_providers.dart' show currentRolesProvider;
 import '../../../courses/data/models/course_config.dart';
 import '../../../courses/data/models/mark_distance.dart';
 import '../../../courses/presentation/courses_providers.dart';
@@ -90,6 +92,12 @@ class AdminDashboardPage extends ConsumerWidget {
       ],
     ),
     _NavSection(
+      title: 'Reports',
+      items: [
+        _NavItem(Icons.assessment, 'Reports', '/reports', 'View club reports'),
+      ],
+    ),
+    _NavSection(
       title: 'Administration',
       items: [
         _NavItem(
@@ -116,6 +124,16 @@ class AdminDashboardPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final roles = ref.watch(currentRolesProvider);
+    bool canOpen(String route) => hasWebRouteAccess(route, roles);
+    final sections = _sections
+        .map(
+          (section) => _NavSection(
+            title: section.title,
+            items: section.items.where((item) => canOpen(item.route)).toList(),
+          ),
+        )
+        .where((section) => section.items.isNotEmpty);
     final weatherAsync = ref.watch(liveWeatherProvider);
     final stationsAsync = ref.watch(allStationsWeatherProvider);
     final eventsAsync = ref.watch(upcomingEventsProvider);
@@ -146,9 +164,13 @@ class AdminDashboardPage extends ConsumerWidget {
               final wide = constraints.maxWidth > 900;
               final children = <Widget>[
                 _WeatherCard(weather: weatherAsync, stations: stationsAsync),
-                _NextRaceCard(eventsAsync: eventsAsync),
+                _NextRaceCard(
+                  eventsAsync: eventsAsync,
+                  canViewAll: canOpen('/race-events'),
+                ),
                 _FeaturedCourseCard(
                   coursesAsync: allCourses,
+                  canViewAll: canOpen('/courses'),
                   distancesAsync: distancesAsync,
                 ),
               ];
@@ -192,7 +214,7 @@ class AdminDashboardPage extends ConsumerWidget {
           const SizedBox(height: 32),
 
           // ── Quick Navigation ──
-          for (final section in _sections) ...[
+          for (final section in sections) ...[
             Text(
               section.title,
               style: TextStyle(
@@ -675,7 +697,8 @@ class _CompassPainter extends CustomPainter {
 // ═══════════════════════════════════════════════════════════════════
 
 class _NextRaceCard extends StatelessWidget {
-  const _NextRaceCard({required this.eventsAsync});
+  const _NextRaceCard({required this.eventsAsync, required this.canViewAll});
+  final bool canViewAll;
   final AsyncValue<List<RaceEvent>> eventsAsync;
 
   @override
@@ -810,17 +833,18 @@ class _NextRaceCard extends StatelessWidget {
                       ),
                     ),
                     const Spacer(),
-                    InkWell(
-                      onTap: () => context.go('/race-events'),
-                      child: Text(
-                        'View all →',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Theme.of(context).primaryColor,
-                          fontWeight: FontWeight.w600,
+                    if (canViewAll)
+                      InkWell(
+                        onTap: () => context.go('/race-events'),
+                        child: Text(
+                          'View all →',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Theme.of(context).primaryColor,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
-                    ),
                   ],
                 ),
                 if (upcoming.length > 1) ...[
@@ -906,8 +930,10 @@ class _NextRaceCard extends StatelessWidget {
 class _FeaturedCourseCard extends StatefulWidget {
   const _FeaturedCourseCard({
     required this.coursesAsync,
+    required this.canViewAll,
     required this.distancesAsync,
   });
+  final bool canViewAll;
   final AsyncValue<List<CourseConfig>> coursesAsync;
   final AsyncValue<List<MarkDistance>> distancesAsync;
 
@@ -1105,20 +1131,21 @@ class _FeaturedCourseCardState extends State<_FeaturedCourseCard> {
                 ..._buildTurnList(featured),
 
                 const SizedBox(height: 8),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: InkWell(
-                    onTap: () => context.go('/courses'),
-                    child: Text(
-                      'View all courses →',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Theme.of(context).primaryColor,
-                        fontWeight: FontWeight.w600,
+                if (widget.canViewAll)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: InkWell(
+                      onTap: () => context.go('/courses'),
+                      child: Text(
+                        'View all courses →',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Theme.of(context).primaryColor,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ),
-                ),
               ],
             ],
           ),

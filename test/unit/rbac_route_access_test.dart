@@ -191,23 +191,34 @@ void main() {
     });
   });
 
-  group('Sidebar agrees with the route table', () {
-    test('no nav item is shown to a role its route would lock out', () {
-      for (final item in webNavItems) {
-        final routeRoles = webRouteRoles[item.route];
-        if (routeRoles == null) continue; // route open to every web user
-        final shownTo = item.requiredRoles;
-        expect(
-          shownTo,
-          isNotNull,
-          reason: '${item.route} is restricted but shown to everyone',
-        );
-        expect(
-          routeRoles.toSet().containsAll(shownTo!),
-          isTrue,
-          reason: '${item.route}: sidebar shows it to roles the route denies',
-        );
-      }
+  test('sidebar entries match the permissions of each role', () {
+    Set<String> visible(MemberRole role) => {
+      for (final item in webNavItems)
+        if (item.isVisibleTo([role])) item.route,
+    };
+    final all = webNavItems.map((item) => item.route).toSet();
+    expect(visible(MemberRole.webAdmin), all);
+    expect(visible(MemberRole.clubBoard), {
+      '/dashboard',
+      '/season-calendar',
+      '/settings',
+      '/reports',
     });
+    expect(
+      visible(MemberRole.rcChair),
+      all.difference({
+        '/members',
+        '/sync-dashboard',
+        '/system-settings',
+        '/reports',
+      }),
+    );
+    for (final role in [
+      MemberRole.member,
+      MemberRole.skipper,
+      MemberRole.crew,
+    ]) {
+      expect(visible(role), isEmpty);
+    }
   });
 }
