@@ -32,7 +32,7 @@ abstract class RcRaceRepository {
   Future<void> markStarted(
     String eventId, {
     required DateTime startTime,
-    String method = 'start_sequence',
+    String method = 'manual', // race_events.start_method allows horn | manual
   });
 
   /// Individual recall (RRS 29.1) notifications to the listed boats.

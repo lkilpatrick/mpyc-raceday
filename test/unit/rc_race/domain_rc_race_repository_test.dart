@@ -43,4 +43,44 @@ void main() {
       'courseNumber': '12',
     });
   });
+
+  test('start sequence publishes a start_method the database accepts', () async {
+    // race_events.start_method is checked: only 'horn' or 'manual'.
+    final events = _Events();
+    final repo = DomainRcRaceRepository(
+      clubId: 'club',
+      events: events,
+      courses: _Unused(),
+      broadcasts: _Unused(),
+    );
+    await repo.markStarted('e1', startTime: DateTime(2026, 6, 3, 18, 30));
+    expect(events.startMethod, anyOf('horn', 'manual'));
+    expect(events.status, d.RaceSessionStatus.running);
+    await repo.markStarted('e1', startTime: DateTime(2026), method: 'horn');
+    expect(events.startMethod, 'horn');
+  });
 }
+
+class _Events extends Fake implements d.RaceEventRepository {
+  String? startMethod;
+  d.RaceSessionStatus? status;
+
+  @override
+  Future<void> updateSession(
+    String eventId, {
+    d.RaceSessionStatus? status,
+    String? courseId,
+    Map<String, d.FleetCourse>? fleetCourses,
+    DateTime? startedAt,
+    String? startMethod,
+    bool? checkinsClosed,
+    String? abandonedReason,
+    bool? clubspotReady,
+    String? vhfChannel,
+  }) async {
+    this.status = status;
+    this.startMethod = startMethod;
+  }
+}
+
+class _Unused extends Fake implements d.CourseRepository, d.BroadcastRepository {}

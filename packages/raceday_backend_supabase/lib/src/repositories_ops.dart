@@ -440,9 +440,15 @@ class SupabaseTrackingRepository extends SupabaseRepo
         .eq('event_id', eventId)
         .eq('boat_key', boatKey);
     if (until != null) q = q.lte('recorded_at', iso(until)!);
-    final rows = await q.order('recorded_at');
-    return rows
-        .map(
+    const pageSize = 500;
+    final points = <TrackPoint>[];
+    for (var offset = 0; ; offset += pageSize) {
+      final rows = await q
+          .order('recorded_at', ascending: true)
+          .order('id', ascending: true)
+          .range(offset, offset + pageSize - 1);
+      points.addAll(
+        rows.map(
           (r) => TrackPoint(
             lat: dbl(r['lat'])!,
             lon: dbl(r['lon'])!,
@@ -451,8 +457,10 @@ class SupabaseTrackingRepository extends SupabaseRepo
             heading: dbl(r['heading']),
             accuracyM: dbl(r['accuracy_m']),
           ),
-        )
-        .toList();
+        ),
+      );
+      if (rows.length < pageSize) return points;
+    }
   }
 
   @override

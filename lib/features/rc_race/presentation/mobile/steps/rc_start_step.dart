@@ -6,7 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:noise_meter/noise_meter.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import '../../../../demo/demo_gps_service.dart';
 import '../../../../timing/data/models/timing_models.dart';
+import '../../../../timing/domain/horn_detector.dart';
 import '../../../../timing/presentation/timing_providers.dart';
 import '../../../data/models/race_session.dart';
 import '../../rc_race_providers.dart';
@@ -33,8 +35,9 @@ class _RcStartStepState extends ConsumerState<RcStartStep> {
   bool _hornDetected = false;
   bool _micPermissionDenied = false;
 
-  // Horn detection threshold — requires a loud horn blast > 100 dB
-  static const _hornThresholdDb = 100.0;
+  // Horn detection: a sustained near-full-scale mic level (see HornDetector).
+  static const _hornThresholdDb = HornDetector.defaultThresholdDb;
+  final _detector = HornDetector();
 
   @override
   void dispose() {
@@ -59,6 +62,7 @@ class _RcStartStepState extends ConsumerState<RcStartStep> {
     setState(() {
       _listening = true;
       _hornDetected = false;
+      _detector.reset();
       _listenSecondsLeft = 120;
       _currentDb = 0;
       _peakDb = 0;
@@ -82,14 +86,14 @@ class _RcStartStepState extends ConsumerState<RcStartStep> {
     try {
       _noiseSub = _noiseMeter!.noise.listen((reading) {
         if (!mounted) return;
-        final db = reading.meanDecibel;
+        final db = HornDetector.sanitize(reading.meanDecibel);
         setState(() {
           _currentDb = db;
           if (db > _peakDb) _peakDb = db;
         });
 
         // Check for horn
-        if (db >= _hornThresholdDb && !_hornDetected) {
+        if (_detector.add(db, DateTime.now()) && !_hornDetected) {
           setState(() => _hornDetected = true);
           HapticFeedback.heavyImpact();
           _stopListening();
@@ -141,6 +145,10 @@ class _RcStartStepState extends ConsumerState<RcStartStep> {
             startTime: now,
             method: method,
           );
+
+      if (widget.session.isDemo) {
+        DemoGpsService.shared.startStreaming(widget.session.id);
+      }
 
       if (mounted) {
         unawaited(HapticFeedback.heavyImpact());
@@ -246,7 +254,7 @@ class _RcStartStepState extends ConsumerState<RcStartStep> {
                   ClipRRect(
                     borderRadius: BorderRadius.circular(8),
                     child: LinearProgressIndicator(
-                      value: (_currentDb / 120).clamp(0, 1),
+                      value: HornDetector.meterFraction(_currentDb),
                       minHeight: 20,
                       backgroundColor: Colors.grey.shade200,
                       valueColor: AlwaysStoppedAnimation(

@@ -70,6 +70,29 @@ export default {
         }
         return json(null, {status:503, headers});
       }
+      case "/api/replays": {
+        if (request.method !== "GET") return new Response(null, {status: 405});
+        const headers = {"cache-control": "no-store"};
+        const id = url.searchParams.get("race");
+        if (id !== null && !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) {
+          return json(null, {status: 400, headers});
+        }
+        try {
+          const response = await fetch(new URL("/rest/v1/rpc/public_race_replays", env.SUPABASE_URL), {
+            method: "POST",
+            body: JSON.stringify(id === null ? {} : {p_event: id}),
+            headers: {apikey: env.SUPABASE_PUBLISHABLE_KEY, "Content-Type": "application/json"},
+            signal: AbortSignal.timeout(8000),
+          });
+          if (response.ok) {
+            const data = response.status === 204 ? null : await response.json();
+            return json(data, {status: data == null && id !== null ? 404 : 200, headers});
+          }
+        } catch {
+          // The public snapshot is the only source for this endpoint.
+        }
+        return json(null, {status: 503, headers});
+      }
       case "/api/health":
         return json({
           ok: true,

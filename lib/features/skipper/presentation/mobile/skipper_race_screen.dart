@@ -8,9 +8,11 @@ import 'package:raceday_domain/data.dart' show CheckinStatus;
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../../../core/backend_providers.dart';
+import '../../../../core/location_stream.dart';
 import '../../../../core/race_day_providers.dart';
 
 import '../../../auth/data/auth_providers.dart';
+import '../../../race_mode/application/race_location_settings.dart';
 import '../../../race_mode/application/race_track_recorder.dart';
 import '../../../race_mode/data/models/race_track.dart';
 import '../widgets/weather_header.dart';
@@ -87,7 +89,7 @@ class _SkipperRaceScreenState extends ConsumerState<SkipperRaceScreen> {
     _positionSub?.cancel();
     _elapsedTimer?.cancel();
     WakelockPlus.disable();
-    unawaited(_recorder?.flush());
+    unawaited(_recorder?.dispose());
     super.dispose();
   }
 
@@ -107,10 +109,9 @@ class _SkipperRaceScreenState extends ConsumerState<SkipperRaceScreen> {
     unawaited(WakelockPlus.enable());
     setState(() => _trackingActive = true);
 
-    _positionSub = Geolocator.getPositionStream(
-      locationSettings: const LocationSettings(
-        accuracy: LocationAccuracy.bestForNavigation,
-        distanceFilter: 5,
+    _positionSub = positionUpdates(
+      settings: buildRaceLocationSettings(
+        notificationText: 'Recording boat position during race',
       ),
     ).listen(_onPosition);
 
@@ -255,7 +256,7 @@ class _SkipperRaceScreenState extends ConsumerState<SkipperRaceScreen> {
     _elapsedTimer?.cancel();
     WakelockPlus.disable();
     setState(() => _trackingActive = false);
-    unawaited(_rec?.flush());
+    unawaited(_rec?.dispose());
   }
 
   Future<void> _updateCheckinStatus(String status) async {

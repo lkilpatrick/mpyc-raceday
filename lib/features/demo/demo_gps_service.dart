@@ -15,6 +15,12 @@ class DemoGpsService {
     : _tracking = tracking,
       _clubId = clubId;
 
+  /// One simulation per app. It outlives the screen that started it, so the
+  /// fleet keeps sailing while the race committee records finishes.
+  static final DemoGpsService shared = DemoGpsService();
+
+  static const _tick = Duration(seconds: 3);
+
   d.TrackingRepository? _tracking;
   String? _clubId;
   Timer? _streamTimer;
@@ -37,6 +43,44 @@ class DemoGpsService {
   final _rand = Random();
   final Map<String, _BoatSimState> _states = {};
   List<(double, double)> _courseWaypoints = const [];
+  String? _eventId;
+
+  /// True when boats sail a real course once and stop at its finish. The
+  /// fallback loop never finishes.
+  bool _finishes = false;
+
+  /// The marks of a course in sailing order. The start line is at mark 1
+  /// unless the sequence names its own start, and the last entry is the
+  /// finish, so nothing is appended after it.
+  static List<(double, double)> courseWaypoints(
+    List<dynamic> sequence,
+    Map<String, (double, double)> marks,
+  ) {
+    final points = <(double, double)>[];
+    final legs = sequence.whereType<Map>().toList();
+    final hasStart = legs.isNotEmpty && legs.first['isStart'] == true;
+    if (!hasStart && marks['1'] != null) points.add(marks['1']!);
+    for (final leg in legs) {
+      final mark = marks[leg['markCode'] as String?];
+      if (mark != null) points.add(mark);
+    }
+    return points;
+  }
+
+  /// Moves a point [knots] for one tick on [headingDeg], in true distance.
+  static (double, double) advance(
+    double lat,
+    double lon,
+    double headingDeg,
+    double knots, {
+    Duration tick = _tick,
+  }) {
+    final metres = knots * 1852 / 3600 * tick.inMilliseconds / 1000;
+    final rad = headingDeg * pi / 180;
+    final dLat = metres * cos(rad) / 111320;
+    final dLon = metres * sin(rad) / (111320 * cos(lat * pi / 180));
+    return (lat + dLat, lon + dLon);
+  }
 
   Future<String?> _resolveClubId() async {
     if (_clubId != null && _clubId!.isNotEmpty) return _clubId;
@@ -87,16 +131,7 @@ class DemoGpsService {
             .maybeSingle();
         final seq = courseRow?['sequence'] as List?;
         if (seq != null) {
-          if (byCode['1'] != null) points.add(byCode['1']!);
-          for (final leg in seq) {
-            if (leg is Map) {
-              final code = leg['markCode'] as String?;
-              if (code != null && byCode[code] != null) {
-                points.add(byCode[code]!);
-              }
-            }
-          }
-          if (byCode['1'] != null) points.add(byCode['1']!);
+          points.addAll(courseWaypoints(seq, byCode));
         }
       }
 
@@ -107,6 +142,7 @@ class DemoGpsService {
       }
       if (points.length >= 2) {
         _courseWaypoints = points;
+        _finishes = true;
       }
     } catch (_) {
       // Fall back to default coordinates if offline.
@@ -118,8 +154,11 @@ class DemoGpsService {
 
   /// Start streaming mock GPS for all 6 demo boats around the real course marks.
   void startStreaming(String eventId) {
-    if (_running) return;
+    if (_running && _eventId == eventId) return;
+    if (_running) stopStreaming();
     _running = true;
+    _eventId = eventId;
+    _finishes = false;
     unawaited(_initAndStart(eventId));
   }
 
@@ -143,7 +182,7 @@ class DemoGpsService {
 
     await _emitTick(eventId, storePoints: false);
 
-    _streamTimer = Timer.periodic(const Duration(seconds: 3), (_) {
+    _streamTimer = Timer.periodic(_tick, (_) {
       unawaited(_advanceAllBoats(eventId));
     });
   }
@@ -151,6 +190,7 @@ class DemoGpsService {
   /// Stop streaming.
   void stopStreaming() {
     _running = false;
+    _eventId = null;
     _streamTimer?.cancel();
     _streamTimer = null;
     _states.clear();
@@ -173,7 +213,7 @@ class DemoGpsService {
 
     for (final boat in _demoBoats) {
       final state = _states[boat.boatKey];
-      if (state == null) continue;
+      if (state == null || state.finished) continue;
 
       final wp = waypoints[state.waypointIndex % waypoints.length];
       final targetLat = wp.$1;
@@ -193,21 +233,32 @@ class DemoGpsService {
       final gust = (_rand.nextDouble() - 0.3) * 1.5;
       state.speedKnots = (baseSpeed + gust).clamp(2.0, 8.0);
 
-      final drift = (_rand.nextDouble() - 0.5) * 0.0001;
-      final speedFactor = state.speedKnots * 0.00009;
-      final headingRad = state.heading * pi / 180;
-      state.lat += cos(headingRad) * speedFactor + drift;
-      state.lon += sin(headingRad) * speedFactor + drift;
+      final next = advance(
+        state.lat,
+        state.lon,
+        state.heading,
+        state.speedKnots,
+      );
+      state.lat = next.$1;
+      state.lon = next.$2;
 
+      // About 50 m: close enough to count as rounding the mark.
       final distToWp = sqrt(
         pow(state.lat - targetLat, 2) + pow(state.lon - targetLon, 2),
       );
-      if (distToWp < 0.001) {
+      if (distToWp < 0.0005) {
         state.waypointIndex++;
+        if (_finishes && state.waypointIndex >= waypoints.length) {
+          state.finished = true;
+          state.speedKnots = 0;
+        }
       }
     }
 
     await _emitTick(eventId, storePoints: true);
+    if (_states.isNotEmpty && _states.values.every((s) => s.finished)) {
+      stopStreaming();
+    }
   }
 
   Future<void> _emitTick(String eventId, {required bool storePoints}) async {
@@ -232,7 +283,7 @@ class DemoGpsService {
         heading: state.heading,
         accuracyM: 5.0,
         source: 'demo',
-        status: 'racing',
+        status: state.finished ? 'finished' : 'racing',
         updatedAt: now,
       );
 
@@ -297,4 +348,5 @@ class _BoatSimState {
   double heading;
   double speedKnots;
   int waypointIndex;
+  bool finished = false;
 }

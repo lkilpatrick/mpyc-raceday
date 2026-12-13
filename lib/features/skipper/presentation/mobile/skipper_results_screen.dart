@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:raceday_domain/data.dart';
 
@@ -153,6 +154,15 @@ class _RaceResultCard extends StatelessWidget {
           ],
         ),
         children: [
+          if (status == 'finalized')
+            TextButton.icon(
+              onPressed: () => context.push(Uri(
+                path: '/race-replay/$eventId',
+                queryParameters: {'name': name},
+              ).toString()),
+              icon: const Icon(Icons.replay),
+              label: const Text('Race Replay'),
+            ),
           if (raceStartId == null || raceStartId!.isEmpty)
             const Padding(
               padding: EdgeInsets.all(16),
@@ -311,7 +321,8 @@ class _FinishList extends ConsumerWidget {
                       SizedBox(
                         width: 50,
                         child: Text(
-                          letterScore.toUpperCase(),
+                          // FIN like the RC review; "FINISHED" wraps here.
+                          isFinished ? 'FIN' : letterScore.toUpperCase(),
                           style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.bold,

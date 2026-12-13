@@ -1,5 +1,14 @@
 # RaceDay decision log
 
+## Public season replay archive
+
+Keep the three fictional December tracks as MPYC Worker assets.
+On live data, RC chairs and web admins explicitly publish finalized
+events. Store a separate snapshot, with per-race boat aliases and
+20-second positions confined to the race window. Remove the snapshot
+on unpublication or reopening. Public catalog reads require no
+session. Keep the live broadcast and its delay independent.
+
 ## Active membership and role changes
 
 A suspended roster record retains roles for an administrator to restore by

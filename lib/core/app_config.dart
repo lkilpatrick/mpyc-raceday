@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show kReleaseMode;
+
 /// Build-time configuration, supplied with `--dart-define` or
 /// `--dart-define-from-file=.env`.
 ///
@@ -59,14 +61,27 @@ abstract final class AppConfig {
     defaultValue: 'supabase',
   );
   static bool get useSupabase => backend == 'supabase';
+  static bool _isLoopbackHttp(String value) {
+    final uri = Uri.tryParse(value);
+    return uri?.scheme == 'http' &&
+        (uri?.host == '127.0.0.1' || uri?.host == 'localhost');
+  }
+
   static void validate() {
+    final localDevelopment =
+        !kReleaseMode &&
+        _isLoopbackHttp(supabaseUrl) &&
+        _isLoopbackHttp(siteUrl);
     if (!useSupabase ||
         clubName.trim().isEmpty ||
         shortName.trim().isEmpty ||
         !RegExp(r'^[a-z0-9-]+$').hasMatch(clubSlug) ||
         !supabasePublishableKey.startsWith('sb_publishable_') ||
-        !RegExp(r'^https://[a-z0-9]+\.supabase\.co$').hasMatch(supabaseUrl) ||
-        Uri.tryParse(siteUrl)?.scheme != 'https' ||
+        (!localDevelopment &&
+            (!RegExp(
+                  r'^https://[a-z0-9]+\.supabase\.co$',
+                ).hasMatch(supabaseUrl) ||
+                Uri.tryParse(siteUrl)?.scheme != 'https')) ||
         (clubSlug != 'mpyc' &&
             (supabaseUrl.contains('gcwmbckpxspesswvxmeh') ||
                 siteUrl.contains('mpyc-raceday-trial') ||

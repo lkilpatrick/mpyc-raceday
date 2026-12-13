@@ -20,6 +20,7 @@ const result = spawnSync("flutter", [
 ], { cwd: "..", stdio: "inherit", shell: process.platform === "win32" });
 if (result.status !== 0) throw result.error ?? new Error("Flutter build failed");
 cpSync(output, site, {recursive:true, filter: path =>
+  basename(path) !== "december-replays.json" &&
   !/^(?:\.env|service-account|splash|icons|favicon\.png|burgee\.png)|\.(?:csv|xlsx?|key|pem|map)$/i.test(basename(path))});
 const index = resolve(site,"index.html");
 const html = readFileSync(index,"utf8").replaceAll("MPYC Race Day", club.CLUB_SHORT_NAME + " Race Day")

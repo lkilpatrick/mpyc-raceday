@@ -6,6 +6,8 @@ import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:mpyc_raceday/core/race_day_providers.dart';
 import 'package:mpyc_raceday/features/app_mode/application/mode_access.dart';
+import 'package:mpyc_raceday/features/courses/data/models/course_config.dart'
+    show courseLabel;
 import 'package:mpyc_raceday/features/race_mode/presentation/race_replay_viewer.dart';
 import 'package:mpyc_raceday/features/rc_race/presentation/rc_live_providers.dart';
 import 'package:mpyc_raceday/shared/widgets/race_map_view.dart';
@@ -410,7 +412,7 @@ class _NextEventCard extends ConsumerWidget {
                           size: 14, color: Colors.grey.shade500),
                       const SizedBox(width: 4),
                       Text(
-                        'Course ${courseNumber ?? ''} — $courseName',
+                        courseLabel(courseNumber, courseName),
                         style: TextStyle(
                             fontSize: 13, color: Colors.grey.shade700),
                       ),

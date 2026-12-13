@@ -402,7 +402,11 @@ $("full").onclick = () =>
     ? document.exitFullscreen()
     : document.documentElement.requestFullscreen();
 const query = new URLSearchParams(location.search);
-if (query.get("demo") === "1") {
+if (query.get("replays") === "1") {
+  $("archive-link").hidden = true;
+  const { mountReplays } = await import("./replays.mjs");
+  mountReplays({ $, chart, element, clock, color }, query.get("race"));
+} else if (query.get("demo") === "1") {
   // Explicit demo only. The real feed is never read, even between loops.
   const { Race, demoTime } = await import("./race.mjs");
   let race = new Race();

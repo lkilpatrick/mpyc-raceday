@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:raceday_domain/data.dart';
 
 import 'backend_providers.dart';
+import 'clock.dart';
 
 /// Shared read models for the skipper, crew, viewer and home screens.
 ///
@@ -29,13 +30,14 @@ Stream<T> _withClub<T>(Ref ref, Stream<T> Function(String clubId) build) {
 }
 
 /// Today's events for the club, earliest first.
-final todaysEventsProvider = StreamProvider.autoDispose<List<RaceEvent>>(
-  (ref) => _withClub(
+final todaysEventsProvider = StreamProvider.autoDispose<List<RaceEvent>>((ref) {
+  refreshAtMidnight(ref);
+  return _withClub(
     ref,
     (clubId) =>
         ref.watch(raceEventRepositoryProvider).watchTodaysEvents(clubId),
-  ),
-);
+  );
+});
 
 /// The first of today's events, or null when there is no racing today.
 final todaysEventProvider = Provider.autoDispose<AsyncValue<RaceEvent?>>(
@@ -203,9 +205,7 @@ final nextEventProvider = StreamProvider.autoDispose<RaceEvent?>((ref) {
 });
 
 /// The next [3] events from now on.
-final nextEventsProvider = StreamProvider.autoDispose<List<RaceEvent>>((
-  ref,
-) {
+final nextEventsProvider = StreamProvider.autoDispose<List<RaceEvent>>((ref) {
   final now = DateTime.now();
   return _withClub(
     ref,
@@ -223,7 +223,9 @@ final pastEventsProvider = Provider.autoDispose<AsyncValue<List<RaceEvent>>>((
   final now = DateTime.now();
   return ref
       .watch(recentEventsProvider)
-      .whenData((e) => e.where((x) => x.eventDate.isBefore(now)).take(2).toList());
+      .whenData(
+        (e) => e.where((x) => x.eventDate.isBefore(now)).take(2).toList(),
+      );
 });
 
 /// The latest fleet broadcasts, newest first.
@@ -252,6 +254,8 @@ Future<String?> resolveStoredFileUrl(FileStorage storage, String stored) async {
 }
 
 /// [resolveStoredFileUrl] for widgets.
-final storedFileUrlProvider = FutureProvider.autoDispose.family<String?, String>(
-  (ref, stored) => resolveStoredFileUrl(ref.watch(fileStorageProvider), stored),
-);
+final storedFileUrlProvider = FutureProvider.autoDispose
+    .family<String?, String>(
+      (ref, stored) =>
+          resolveStoredFileUrl(ref.watch(fileStorageProvider), stored),
+    );

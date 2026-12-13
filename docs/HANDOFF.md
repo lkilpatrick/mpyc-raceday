@@ -2,14 +2,15 @@
 
 ## Current state (read this first)
 
-**Claude · cloud · `claude/project-thread-8ns78k` · 2026-12-12 20:15 PST · Handoff readiness review of `main` at `9d766cc`**
+**Claude · cloud · `claude/project-thread-8ns78k` · 2026-12-13 10:00 PST · Handoff readiness review, refreshed against `main` at `cfe75a5`**
 
 Entries below this section are a history log. Where an older entry disagrees
 with this section, this section wins.
 
 ### What is live
-- `main` == `integration/raceday` at `9d766cc`. CI is green on it (Flutter CI,
-  Backend tests, Deploy to Cloudflare).
+- `main` at `cfe75a5` (Codex's December replay release). CI is green on it (Flutter
+  CI, Backend tests, Deploy to Cloudflare). `integration/raceday` is one HANDOFF-only
+  commit ahead (`32a3970`).
 - **Every push to `main` deploys production.** `.github/workflows/cloudflare-deploy.yml`
   builds web and runs `wrangler deploy` to Worker `mpyc-raceday-trial`, which serves
   https://mpyc-raceday.app. It overwrites any manual or branch deploy. The GitHub
@@ -29,6 +30,10 @@ with this section, this section wins.
   `PUSH_DISPATCH_SECRET` are set.
 - `/watch/` public display uses the real CARTO basemap; the key is stamped in at
   build time by `cloudflare/build-web.js` and is on `main`.
+- Since the first review (2026-12-13 morning): active-race background GPS on Android
+  and iOS, mobile QA fixes (PR #28), public replay archive at `/watch/?replays=1`,
+  December demo fixtures in a separate local Supabase stack ([DECEMBER_DEMO](DECEMBER_DEMO.md)),
+  iPhone signing guide ([IOS_DEVICE_TESTING](IOS_DEVICE_TESTING.md)).
 - Toolchain: Flutter 3.38.5 (CI pin). On the Mac use `mise exec flutter@3.38.5 --`;
   Homebrew Flutter 3.50.1 cannot resolve the locked dependencies.
 
@@ -40,7 +45,8 @@ with this section, this section wins.
    (without them the cron delivers within a minute). See [PUSH_SETUP](PUSH_SETUP.md).
 2. **`getToken` deprecation** (agent): `lib/core/push/push_service.dart` still calls
    `FirebaseMessaging.getToken()`, deprecated in firebase_messaging 17 (FID migration).
-3. **iOS device signing / TestFlight and Android release signing / Play** (Luke):
+3. **iOS device signing / TestFlight and Android release signing / Play** (Luke;
+   first steps in [IOS_DEVICE_TESTING](IOS_DEVICE_TESTING.md)):
    App ID `org.sailsc.raceday` on all platforms; Apple team `S3KNRH23V4`.
 4. **Clubspot** (Luke): supply the live API key and club ID in System Settings, then
    run the first real roster preview ([CLUBSPOT](CLUBSPOT.md)).
@@ -61,23 +67,20 @@ with this section, this section wins.
     `supabase/README.md` still describe the migration period.
 
 ### Branches and PRs (2026-12-13)
-- Open PR: [#22](https://github.com/lkilpatrick/mpyc-raceday/pull/22) (draft,
-  `claude/project-thread-pdaw3c` → `claude/project-thread-rdgny5`). Its work is on
-  `main`; close it.
-- Fully merged into `main` (0 commits ahead), safe to delete:
-  `claude/android-mac-emulator`, `claude/ios-setup-and-fixes`,
-  `claude/project-thread-hnvh09`, `claude/project-thread-p7tbod`,
-  `claude/project-thread-pdaw3c`, `claude/project-thread-rdgny5`,
-  `feature/clubspot-roster`, `feature/public-race-display`, `feature/rbac-verification`.
-- Squash-merged (shows commits ahead but content is on `main`):
-  `claude/project-thread-qo52up` (PR #25), `docs/agent-handoff` (AGENTS.md bootstrap).
+- PR #22 closed as superseded and 11 merged branches deleted with owner approval
+  (`claude/android-mac-emulator`, `claude/ios-setup-and-fixes`,
+  `claude/project-thread-{hnvh09,p7tbod,pdaw3c,rdgny5,qo52up}`, `docs/agent-handoff`,
+  `feature/{clubspot-roster,public-race-display,rbac-verification}`). Restore any of
+  them from its PR page or the reflog if needed.
+- Merged, still present: `claude/qa-mobile-pass` (PR #28), `feature/december-demo`,
+  `feature/public-december-replays`.
 - `integration/raceday`: equal to `main`. Antigravity has pushed both together;
   new work should use a fresh branch and a PR into `main`.
 - Local leftovers on the Mac: worktrees `~/Developer/personal/raceday-push-e2e` and
   `../raceday-android`, clone `~/Developer/personal/mpyc-raceday-cf-trial`.
 
 ### Checks for this review
-- Docs-only change. Relied on CI for `9d766cc` (all three workflows green). No
+- Docs-only change. Relied on CI for `9d766cc` and `cfe75a5` (all workflows green). No
   local Flutter or Worker runs.
 - Secret scan of tracked files and history: no private keys, service-account JSON,
   `.env` files or Supabase secret keys. Only public Firebase client API keys and a
@@ -86,6 +89,93 @@ with this section, this section wins.
 ---
 
 ## History
+## Codex | Razer PC | Public season replay archive
+
+The public archive at /watch/?replays=1 contains the three completed
+December fixtures as static assets. It also reads opt-in snapshots
+from the active club's Supabase project. RC chairs and web admins
+publish or remove replays in finalized event details. Anonymous
+visitors can browse by season, play or step 20 seconds. The live feed
+retains the five-minute delay. No live race or other demo rows were
+added by the static asset export.
+Local PostgreSQL checked unpublished and reopened race denial,
+anonymized snapshots, access control and removal. Chrome checked all
+three guest demos on desktop and phone viewports. The initial looping
+demo still opens without a session.
+
+## Codex | Razer PC | Main release, December 13
+
+Reconciled the December demo and replay work with main at 9e106e0.
+The active-race GPS streams keep background settings and use Android's
+platform GPS provider with the existing fallback. A regression test checks
+that both Android providers retain the foreground notification settings.
+The MPYC Supabase migration dry run was up to date. December fixtures
+stay in the separate local Supabase demo stack. The combined checkout
+passed Flutter analysis, 401 app tests, 46 package tests, 25 Worker tests
+and the Android debug build.
+GitHub main deployed 2d07147 to Cloudflare Worker version
+f364e5ee-8b50-417e-98a2-a93d797d4d1d. The public demo and health endpoint
+responded, and the live bundle includes both replay step controls.
+Chrome verified admin sign-in, Season Calendar and the replay empty state.
+The three completed December fixtures remain available in the Razer demo.
+
+## Codex | Razer PC | December demo and race replay
+
+Fast-forwarded feature/december-demo into integration/raceday on December 13.
+The [local demo runbook](DECEMBER_DEMO.md)
+covers the separate Docker Supabase project and December fixtures.
+The seed ran twice with three completed races, four December-only
+future dates and 436 track points per completed race. The backend
+confirmed a 20-second interval for each boat. The calendar and event
+detail panel link to replay, and the shared web/mobile viewer can
+step 20 seconds in either direction. The mobile course preview already
+existed at c6f20f0. The expanded chart now draws the leg to the configured
+finish mark, with a Course 29 regression test. Added mobile Past Races
+under Results. Verified all three replays in Chrome and full calendar,
+fleet boat and checklist template CRUD against local Supabase, including
+immediate removal from the visible lists. The checklist keeps the assigned
+database ID after creating the row. Track reads sort chronologically and
+page through long sessions.
+Checks passed for 382 app tests, 46 package tests, 25 Worker tests,
+Android debug and web release. Final checklist change passed analysis,
+local web profile build and browser CRUD. The live weather endpoint is
+unavailable in the local static server. iOS runtime checks require the Mac.
+The Razer demo is available at http://127.0.0.1:8175/ with credentials in
+the local project directory. Fixtures belong to the local stack.
+
+**Antigravity · Razer PC · `integration/raceday` · 2026-12-12 20:11 PST · Active-race background GPS tracking (20s DB flush)**
+
+- Added `lib/features/race_mode/application/race_location_settings.dart` (`buildRaceLocationSettings`) so active race tracking in both `SkipperRaceScreen` and `RaceModeScreen` continues in the background while a race is running and stops on finish/DNF/dispose:
+  - **Android:** `AndroidSettings` with `intervalDuration: 5s` and `ForegroundNotificationConfig` (`enableWakeLock: true`, `setOngoing: true`), plus `android.permission.WAKE_LOCK` in `android/app/src/main/AndroidManifest.xml` (alongside existing `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_LOCATION`).
+  - **iOS:** `AppleSettings` (`ActivityType.otherNavigation`, `pauseLocationUpdatesAutomatically: false`, `allowBackgroundLocationUpdates: true`, `showBackgroundLocationIndicator: true`), plus `location` in `UIBackgroundModes` and `NSLocationAlwaysAndWhenInUseUsageDescription` in `ios/Runner/Info.plist`.
+- Updated `RaceTrackRecorder` (`flushEvery = 20s`) with a pending-buffer timer and `dispose()` so buffered points flush to `track_points` + `live_positions` within 20 seconds even when stationary or in slow air, without leaking timers when stopped.
+- Checks on Razer PC: `flutter analyze` (`No issues found!`), `flutter test` (`381/381`, +3 new unit tests in `test/unit/skipper/skipper_checkin_and_tracking_test.dart`), `flutter build apk --debug -t lib/main_mobile.dart` passed; iOS simulator build not run here (macOS required).
+
+---
+
+**Claude · Mac · `claude/qa-mobile-pass` (PR → `main`) · 2026-12-13 00:25 PST · Mobile QA pass, horn fix, real-time race on Course 1**
+
+### Done
+- iPhone 18 Pro simulator (signed in as Luke, web_admin) walked through Onshore, RC, Skipper tabs and the RC race flow. Android emulator: signed-out screens only (sign-in, Create account, Forgot password, Watch race, Course 29 demo); the signed-in pass waits for Luke to sign in there.
+- Horn: both "Listen for Horn" screens waited for 100 dB but noise_meter tops out near 90.3 dB, so detection could never fire. New `HornDetector` (80 dB held 300 ms). Verified in the simulator: a 2 s tone through the Mac speakers into the Mac mic auto-started the 5-minute sequence (with the threshold temporarily at 65 dB, since laptop speakers peak around 80 dB here; restored to 80 before commit).
+- Real-time race: Demo Race Day, Course 1 (1 → X → 1, 1.2 nm, the shortest course using marks 1 and X), manual 5-4-1-0 sequence, gun 23:59:56 PST, six demo boats sailing at real speed, finishes recorded 14:15–17:20, scored and finalized.
+- Fixes (see PR): horn threshold; demo fleet now real speed, follows the course once, stops at the finish and outlives the start screen; start-sequence gun wrote an invalid `start_method` so races never went to running for other modes; fleet broadcast popups threw (no Navigator) and never showed; DB timestamps shown in UTC; today's-race providers did not roll over at midnight; Race Timing → Record Finishes back arrow left a black screen; course picker ignored live wind; offline banner under the status bar with debug underline; start clock wrapped; compass needle over the label; home wind arrow direction; home stats overflow; "S_SW"/"1 marks"/"Course 1 — Course 1"/"FINISHE D" labels.
+- iOS device: `flutter build ios --release --no-codesign` passes. Signing steps that need the owner are in [IOS_DEVICE_TESTING](IOS_DEVICE_TESTING.md).
+
+### Checks (Mac · Flutter 3.38.5)
+- `flutter analyze`: no issues. `flutter test`: all pass (also under `TZ=UTC`). Packages domain, ui, backend_supabase: pass.
+- Not run: Worker `npm test` and Edge tests (no Worker or Edge changes).
+
+### Live data touched (test event only)
+- Demo Race Day `14b236ef…`: event_date moved to 2026-12-13 after the race crossed midnight; course set to Course 1; one manual fix of session_status/started_at during the race (the bug above); results finalized. race_starts rows from the horn test (one postponed) and the race. Demo live_positions/track_points for the six DEMO boats.
+
+### Next steps
+1. Luke signs in on the Android emulator; then the signed-in Android pass and the push end-to-end test.
+2. Owner signs into Xcode and registers his iPhone (guide above), then `flutter run --release -d <iphone>`; test horn detection with a real horn.
+3. Delete or reset the Demo Race Day test data when testing ends.
+4. Follow-ups noticed, not fixed: `connectivity_plus` reports offline in the simulator after a hot restart; "Race 1 of 3" counts postponed starts; demo live_positions keep status `racing` after the boat stops (status only goes over the broadcast channel); boats and marks are both red pins on Apple Maps.
+
+---
 
 **Antigravity · Razer PC · `main` & `integration/raceday` · 2026-12-12 20:01 PST · Plain blue burgee across app**
 

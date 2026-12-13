@@ -140,7 +140,7 @@ class DomainChecklistsRepository implements ChecklistsRepository {
   }
 
   @override
-  Future<void> saveTemplate(Checklist checklist) =>
+  Future<String> saveTemplate(Checklist checklist) =>
       repo.saveChecklist(templateToDomain(checklist));
 
   @override

@@ -638,6 +638,10 @@ class _FleetManagementPageState extends ConsumerState<FleetManagementPage>
     await ref
         .read(boatCheckinRepositoryProvider)
         .deleteFleetDefinition(fleet.id);
+    if (mounted) {
+      ref.invalidate(fleetDefinitionsProvider);
+      ref.invalidate(fleetProvider);
+    }
   }
 
   Future<void> _seedDefaultFleets() async {
@@ -678,5 +682,6 @@ class _FleetManagementPageState extends ConsumerState<FleetManagementPage>
     );
     if (confirm != true) return;
     await ref.read(boatCheckinRepositoryProvider).deleteBoat(boat.id);
+    if (mounted) ref.invalidate(fleetProvider);
   }
 }

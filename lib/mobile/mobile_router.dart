@@ -422,6 +422,11 @@ final GoRouter mobileRouter = GoRouter(
     ),
     // ── Race Replay & Delayed Live ──
     GoRoute(
+      path: '/race-results-history',
+      builder: (context, state) =>
+          const ViewerGate(child: SkipperResultsScreen()),
+    ),
+    GoRoute(
       path: '/race-replay/:eventId',
       builder: (context, state) {
         final eventId = state.pathParameters['eventId']!;

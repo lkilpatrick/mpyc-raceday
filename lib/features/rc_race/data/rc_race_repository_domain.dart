@@ -130,7 +130,7 @@ class DomainRcRaceRepository implements RcRaceRepository {
   Future<void> markStarted(
     String eventId, {
     required DateTime startTime,
-    String method = 'start_sequence',
+    String method = 'manual', // race_events.start_method allows horn | manual
   }) => events.updateSession(
     eventId,
     status: d.RaceSessionStatus.running,

@@ -45,29 +45,50 @@ class _NetworkStatusBannerState extends State<NetworkStatusBanner> {
 
   @override
   Widget build(BuildContext context) {
+    // This sits above the app's Navigator: there is no Material or
+    // DefaultTextStyle here, and the banner must clear the status bar itself.
+    final topInset = MediaQuery.paddingOf(context).top;
     return Column(
       children: [
-        AnimatedContainer(
+        AnimatedSize(
           duration: const Duration(milliseconds: 300),
-          height: _isOffline ? 28 : 0,
-          color: Colors.grey.shade800,
           child: _isOffline
-              ? const Center(
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.cloud_off, size: 14, color: Colors.white70),
-                      SizedBox(width: 6),
-                      Text(
-                        'You are offline — changes will sync when reconnected',
-                        style: TextStyle(color: Colors.white70, fontSize: 11),
-                      ),
-                    ],
+              ? Material(
+                  color: Colors.grey.shade800,
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(8, topInset + 4, 8, 6),
+                    child: const Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.cloud_off, size: 14, color: Colors.white70),
+                        SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            'You are offline — changes will sync when reconnected',
+                            style: TextStyle(
+                              color: Colors.white70,
+                              fontSize: 11,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 )
-              : const SizedBox.shrink(),
+              : const SizedBox(width: double.infinity),
         ),
-        Expanded(child: widget.child),
+        Expanded(
+          // The banner already covers the status bar, so the page below
+          // must not pad for it again.
+          child: _isOffline
+              ? MediaQuery.removePadding(
+                  context: context,
+                  removeTop: true,
+                  child: widget.child,
+                )
+              : widget.child,
+        ),
       ],
     );
   }
