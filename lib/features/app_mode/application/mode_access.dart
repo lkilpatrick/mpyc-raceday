@@ -89,6 +89,7 @@ class RaceDayStatus {
 /// race today.
 
 final todaysRacesProvider = StreamProvider<List<RaceDayStatus>>((ref) {
+  refreshAtMidnight(ref);
   final club = ref.watch(backend.currentClubProvider).value;
   if (club == null) return Stream.value(const []);
   return ref
