@@ -71,7 +71,8 @@ are migrated. Account creation never imports Firebase passwords.
 From the cloudflare directory run `npm run simulate` with Node 22 or newer.
 This starts an isolated preview on the Razer loopback interface. There is no
 database setup for the demo. A prior Flutter web build is needed only for
-the login page. The simulator files stay outside the deployed static assets.
+the login page. The local control server stays outside the deployed static assets.
+The hosted demo shares the fictional race engine from web/watch/race.mjs.
 
 - http://127.0.0.1:8789/sim/ controls playback and individual devices.
 - http://127.0.0.1:8789/watch/ opens the clubhouse screen.
@@ -91,7 +92,23 @@ start flags and an Android official records finishes. Two spectator clients
 poll on different schedules. OS labels identify scenarios, not OS emulators.
 These are line honors, without handicap scoring.
 
-### Real broadcast (requires a separate approved release)
+### Clubhouse demo
+
+Use /watch/?demo=1 for the public, looping Course 29 display. It follows
+the browser wall clock at 10x and renders five simulated minutes behind.
+The cycle includes a prestart and two simulated minutes of final standings.
+The demo never calls the real feed. /watch/ remains the opt-in real race.
+Only the loopback simulator provides interactive playback and outage controls.
+
+Fourteen Supabase Auth test accounts have admin-set app metadata
+raceday_test_device (1 through 14) and raceday_test_role. Device order is
+six skippers, four crew, start and finish RC, then two viewers. They receive
+a simulation-only screen after login. A database trigger blocks club membership
+and the approval queue excludes these identities. Use Auth admin tools to
+rotate or disable them, never check credentials into Git. Device labels on
+the fictional demo are public and do not authorize real operations.
+
+### Real broadcast
 
 Use the public_race migration and the Worker with the matching Flutter build.
 Select a course before enabling Public broadcast in web event details.

@@ -89,10 +89,13 @@ class _ClubAccessState extends ConsumerState<ClubAccess> {
     } else {
       final user = ref.watch(backend.authUserProvider);
       final id = user.value?.id;
+      final device = user.value?.testDevice;
       if (user.isLoading) {
         page = const CircularProgressIndicator();
       } else if (id == null || user.hasError) {
         page = const AccountForm();
+      } else if (device != null) {
+        page = _TestAccess(device: device);
       } else {
         final member = ref.watch(currentUserProvider);
         final current = member.value;
@@ -167,6 +170,49 @@ class _ClubAccessState extends ConsumerState<ClubAccess> {
           ),
         ),
       ),
+    );
+  }
+}
+
+Uri _displayUrl(String path) =>
+    (kIsWeb ? Uri.base : Uri.parse(AppConfig.siteUrl)).resolve(path);
+
+class _TestAccess extends StatelessWidget {
+  const _TestAccess({required this.device});
+  final int device;
+
+  @override
+  Widget build(BuildContext context) {
+    final role = switch (device) {
+      >= 1 && <= 6 => 'Skipper',
+      >= 7 && <= 10 => 'Crew',
+      11 => 'RC start boat',
+      12 => 'RC finish boat',
+      _ => 'Spectator',
+    };
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Icon(Icons.sailing, size: 56),
+        Text(
+          'Course 29 simulation',
+          style: Theme.of(context).textTheme.headlineSmall,
+        ),
+        const SizedBox(height: 12),
+        Text('Device $device / $role'),
+        const Text('Test access only. No club records or real race controls.'),
+        const SizedBox(height: 20),
+        FilledButton(
+          onPressed: () => launchUrl(
+            _displayUrl(
+              '/watch/?demo=1&device=$device&screen=${device == 14 ? 2 : 1}',
+            ),
+            webOnlyWindowName: '_self',
+          ),
+          child: const Text('Open simulated race'),
+        ),
+        const _Logout(),
+      ],
     );
   }
 }
@@ -402,6 +448,14 @@ class _AccountFormState extends ConsumerState<AccountForm> {
                     }
                   },
                 ),
+                if (AppConfig.clubSlug == 'mpyc')
+                  TextButton(
+                    onPressed: () => launchUrl(
+                      _displayUrl('/watch/?demo=1'),
+                      webOnlyWindowName: '_self',
+                    ),
+                    child: const Text('Play Course 29 demo'),
+                  ),
                 TextButton(
                   onPressed: busy ? null : () => select(AccountAction.signup),
                   child: const Text('Create account'),

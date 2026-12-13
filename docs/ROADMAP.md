@@ -1,7 +1,9 @@
 # RaceDay migration roadmap
 
+- [x] Set up a looping public Course 29 demo and 14 restricted test identities.
+
 - [x] Build and locally test Course 29 spectator simulation with 14 devices.
-- [ ] Verify real broadcast in staging with RC controls and handset uploads before seeking release approval.
+- [ ] Verify real broadcast in staging with RC controls and handset uploads before the first real event.
 
 - [x] Deploy Member approval default and clearer email limit errors.
 - [x] Configure custom SMTP (Resend) and verify first admin login.

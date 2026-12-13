@@ -3,7 +3,7 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { Race, end } from "./race.js";
+import { Race, end } from "../../web/watch/race.mjs";
 import { entryResponse } from "../src/entry.js";
 const port = Number(process.env.PORT || 8789);
 const base = "http://127.0.0.1:" + port;

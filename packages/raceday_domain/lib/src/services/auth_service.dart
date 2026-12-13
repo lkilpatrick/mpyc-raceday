@@ -2,7 +2,13 @@ import 'package:meta/meta.dart';
 
 @immutable
 class AuthUser {
-  const AuthUser({required this.id, this.email, this.displayName});
+  const AuthUser({
+    required this.id,
+    this.email,
+    this.displayName,
+    this.testDevice,
+  });
+  final int? testDevice;
 
   final String id;
   final String? email;

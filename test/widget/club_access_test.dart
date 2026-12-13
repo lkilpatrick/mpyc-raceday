@@ -20,6 +20,25 @@ class _RecoveryAuth extends Fake implements d.AuthService {
 }
 
 void main() {
+  testWidgets('test device signs into simulation only', (tester) async {
+    const device = d.AuthUser(id: 'sim', testDevice: 11);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          backend.authUserProvider.overrideWith((ref) => Stream.value(device)),
+          currentUserProvider.overrideWith(
+            (ref) => throw StateError('Must not look up membership'),
+          ),
+        ],
+        child: const ClubAccess(child: Text('private')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Device 11 / RC start boat'), findsOneWidget);
+    expect(find.text('Open simulated race'), findsOneWidget);
+    expect(find.text('private'), findsNothing);
+  });
+
   testWidgets(
     'expired callback bypasses stalled session and offers another link',
     (tester) async {

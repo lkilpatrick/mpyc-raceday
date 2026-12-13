@@ -289,6 +289,7 @@ async function poll() {
     if (!r.ok) throw Error();
     const frame = await r.json();
     if (!frame) throw Error("idle");
+    $("demoLink").hidden = true;
     render(frame);
     if (frame.demo) ms = 300;
   } catch (error) {
@@ -304,6 +305,7 @@ async function poll() {
     ])
       $(id).replaceChildren();
     $("title").textContent = "Race tracker";
+    $("demoLink").hidden = error.message !== "idle" || location.hostname !== "mpyc-raceday.app";
     $("notice").hidden = false;
     $("notice").textContent =
       error.message === "idle"
@@ -317,4 +319,26 @@ $("full").onclick = () =>
   document.fullscreenElement
     ? document.exitFullscreen()
     : document.documentElement.requestFullscreen();
-poll();
+const query = new URLSearchParams(location.search);
+if (query.get("demo") === "1") {
+  // Explicit demo only. The real feed is never read, even between loops.
+  const { Race, demoTime } = await import("./race.mjs");
+  let race = new Race();
+  const device = Number(query.get("device")) - 1;
+  function showDemo() {
+    const now = demoTime(Date.now());
+    if (now < race.time) race = new Race();
+    race.advance(now);
+    render(race.devices[spectator === 2 ? 13 : 12].frame);
+    $("mode").textContent = "Demo \u00b7 10\u00d7";
+    const actor = race.devices[device];
+    if (actor) {
+      $("device").hidden = false;
+      $("device").textContent = [actor.name, actor.os, actor.role, "Simulator: " + actor.state].join(" \u00b7 ");
+    }
+  }
+  showDemo();
+  setInterval(showDemo, 300);
+} else {
+  poll();
+}

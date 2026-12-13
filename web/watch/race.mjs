@@ -1,4 +1,4 @@
-// Local-only virtual devices. All times are seconds on the same simulated clock.
+// Fictional virtual devices. All times are seconds on the same simulated clock.
 export const marks = [
   { code: "MY1", lat: 36.611483, lon: -121.876817 },
   { code: "C", lat: 36.614917, lon: -121.89575 },
@@ -241,4 +241,10 @@ export class Race {
       starts: [...this.starts].filter((f) => cutoff >= (f === "A" ? 300 : 480)),
     };
   }
+}
+
+// Same wall-clock phase on all screens, including a prestart and a results hold.
+export function demoTime(nowMs) {
+  const first = 540;
+  return first + (Math.floor(nowMs / 100) % (end + 120 - first));
 }

@@ -6,6 +6,7 @@ import 'package:supabase/supabase.dart' hide AuthUser, FunctionsClient;
 AuthUser _user(User u) => AuthUser(
   id: u.id,
   email: u.email,
+  testDevice: u.appMetadata['raceday_test_device'] as int?,
   displayName:
       (u.userMetadata?['display_name'] ?? u.userMetadata?['full_name'])
           as String?,

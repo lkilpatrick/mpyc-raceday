@@ -66,6 +66,7 @@ a{display:block;text-align:center;border-radius:12px;background:#fff;color:#1036
 <h1>MPYC Race Day<br>for ${platform}</h1>
 <p>Coming soon to ${store}. In the meantime, you can sign in or create an account on the web.</p>
 <a href="/watch/" style="margin-bottom:.75rem;background:#70efda">Watch race · 5 min delay</a>
+<a href="/watch/?demo=1" style="margin-bottom:.75rem">Play Course 29 demo</a>
 <a href="/?web=1">Continue on the web &rarr;</a>
 </section></main></body></html>`;
 }

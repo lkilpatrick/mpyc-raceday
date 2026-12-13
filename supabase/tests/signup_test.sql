@@ -50,6 +50,16 @@ begin
   perform public.assign_club_roles(club,applicant,'{}');
   perform set_config('request.jwt.claims',json_build_object('sub',applicant,'role','authenticated')::text,true);
   if exists(select from public.my_memberships()) then raise exception 'revocation'; end if;
+  execute 'reset role';
+  update auth.users set raw_app_meta_data='{"raceday_test_device":11}'::jsonb where id=applicant;
+  perform set_config('request.jwt.claims',json_build_object('sub',admin_id,'role','authenticated')::text,true);
+  execute 'set local role authenticated';
+  if exists(select from public.club_accounts(club) where account_id=applicant)
+    then raise exception 'simulation applicant listed'; end if;
+  begin
+    perform public.assign_club_roles(club,applicant,'{rc_chair}');
+    raise exception 'simulation access granted';
+  exception when insufficient_privilege then null; end;
   raise exception 'SIGNUP TESTS PASSED (rollback)';
 end
 $test$;

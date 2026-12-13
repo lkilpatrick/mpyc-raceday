@@ -1,5 +1,13 @@
 # RaceDay decision log
 
+## Course 29 demo and test roles
+
+The owner selected unique passwords for 14 restricted live Auth users.
+Server-managed device metadata maps these users to simulation roles only.
+Reject real memberships for these users and exclude them from club approvals.
+The anonymous demo is a separate mode with a synthetic clock. It never loads
+real tracking data or publishes real positions. Interactive controls stay local.
+
 ## Public race display
 
 A public spectator has no membership or direct GPS table access. An RC chair or

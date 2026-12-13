@@ -1,5 +1,15 @@
 # RaceDay handoff · 2026-12-12
 
+## Codex | Razer PC | Course 29 release
+
+Owner authorized merge into integration/raceday and deployment. Supabase
+migrations 20261213010000 and 20261213010100 applied. All 14 test accounts
+created with unique passwords and verified via the Auth API, each with zero
+club memberships. No credentials in Git. See cloudflare/README.md.
+Flutter analyze clean, 369 Flutter tests, 45 package tests and 18 Node
+tests passed. Release web and Android debug builds passed, isolated PGlite
+signup and public race tests passed. iOS build requires the Mac.
+
 ## Codex | Razer PC | feature/public-race-display | Local only
 
 Based on c010a9a (Mac). Owner requested local build and testing only.

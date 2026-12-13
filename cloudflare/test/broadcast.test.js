@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Race, boats, end, marks, position } from "../simulator/race.js";
+import { Race, boats, demoTime, end, marks, position } from "../../web/watch/race.mjs";
 import worker from "../src/index.js";
 
 test("six independent trackers, four crew, two officials and two viewers", () => {
@@ -110,4 +110,16 @@ test("public endpoint ignores client timestamps, IDs and credentials and fails c
   const failed = await worker.fetch(request, env);
   assert.equal(failed.status, 503);
   assert.equal(await failed.json(), null);
+});
+
+
+test("hosted demo loops from delayed prestart through all six results", () => {
+  const period = (end + 120 - 540) * 100;
+  assert.equal(demoTime(0), 540);
+  assert.equal(demoTime(period), 540);
+  assert.equal(demoTime(1000), 550);
+  const race = new Race();
+  race.advance(demoTime(period - 1));
+  assert.equal(race.devices[12].frame.results.length, 6);
+  assert.equal(race.devices[13].frame.results.length, 6);
 });

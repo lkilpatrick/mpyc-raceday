@@ -1,6 +1,8 @@
 # MPYC RaceDay
 
-Local spectator work uses web/watch, cloudflare/simulator and an opt-in public Supabase function. See cloudflare/README.md.
+The MPYC public display is /watch/. For a looping demo use /watch/?demo=1.
+Live Auth test devices are simulation-only. See cloudflare/README.md.
+
 
 Member is the default for approved accounts. Signup alone grants no club access.
 

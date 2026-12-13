@@ -1,3 +1,9 @@
+#demoLink, #device {
+  color: var(--mint);
+  font-weight: 650;
+  line-height: 1.6;
+}
+#demoLink:not([hidden]) {display:inline-block;margin-top:1rem}
 * {
   box-sizing: border-box;
 }
