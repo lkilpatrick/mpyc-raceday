@@ -32,7 +32,7 @@ The **web dashboard** gives RC Chairs, Club Board members, and Admins full contr
 | **57** courses across 6 wind groups | **13** race marks mapped and diagrammed |
 | **4** fleet classes (Santana 22, Shields, PHRF A, PHRF B) | **5** user roles with granular access |
 | **4** mobile modes (RC, Skipper, Crew, Onshore) | **11+** weather stations (NOAA, CO-OPS, WU, Ambient) |
-| **Real-time** Firestore sync across all devices | **1-minute** weather updates from NOAA |
+| **Real-time** Supabase sync across all devices | **1-minute** weather updates from NOAA |
 
 ---
 
@@ -97,7 +97,7 @@ Follow the racing from the dock, the clubhouse, or anywhere — no login require
 
 ### Shared Features (All Modes)
 
-- **Mode Switcher** — Tap the mode indicator bar at the top of any screen to switch between RC, Skipper, Crew, and Onshore modes. Mode persists to Firestore. Each mode has fully isolated bottom nav routes to prevent shell/standalone route conflicts.
+- **Mode Switcher** — Tap the mode indicator bar at the top of any screen to switch between RC, Skipper, Crew, and Onshore modes. Mode persists to the member profile in Supabase. Each mode has fully isolated bottom nav routes to prevent shell/standalone route conflicts.
 - **Racing Rules Reference** — Complete Racing Rules of Sailing database with search, quick reference chips, browse by Part/Section, bookmarks, recent lookups, and adjustable text size.
 - **Situation Advisor** — Step-by-step guide through crossing, overtaking, mark rounding, start line, tacking/gybing, and obstruction encounters with applicable rules and explanations.
 - **Profile** — View your roles, member number, membership status, emergency contact, notification preferences, and Clubspot member portal link.
@@ -174,7 +174,7 @@ The command center for race management, accessible to RC Chairs, Club Board, and
 
 ### Weather System
 - **Multi-Source Weather** — Data from 11+ stations: NOAA (KMRY, KOAR), CO-OPS (Monterey Harbor), Weather Underground (8 PWS), AmbientWeather (club station).
-- **1-Minute Updates** — Cloud Function fetches fresh data every 60 seconds.
+- **1-Minute Updates** — the Worker `/api/weather` route serves data cached for 60 seconds.
 - **Per-Event Weather Logs** — Historical weather data tied to each race event.
 - **Station Map** — All weather stations plotted on an interactive map.
 - **Fallback Logic** — If the primary station goes stale, the system automatically falls back to the best available source.
@@ -218,116 +218,75 @@ The command center for race management, accessible to RC Chairs, Club Board, and
 │         GoRouter Navigation (mobile shell + web shell)        │
 └────────────────────────┬─────────────────────────────────────┘
                          │
-              ┌──────────▼──────────┐
-              │   Firebase Backend   │
-              │  ┌────────────────┐  │
-              │  │   Firestore    │  │  25+ collections: members, race_events,
-              │  │                │  │  courses, marks, weather, incidents,
-              │  │                │  │  race_tracks, crew_chats, boat_checkins,
-              │  │                │  │  maintenance_requests, fleets, notices...
-              │  ├────────────────┤  │
-              │  │ Cloud Functions│  │  Weather fetch (11 stations, 1 min),
-              │  │                │  │  Clubspot sync, SMS/email/push
-              │  ├────────────────┤  │
-              │  │   Storage      │  │  Boat photos, attachments
-              │  ├────────────────┤  │
-              │  │  Auth / FCM    │  │  Verification code login, push
-              │  └────────────────┘  │
-              └─────────────────────┘
+              ┌──────────▼──────────┐        ┌──────────────────────────┐
+              │  Supabase (per club) │        │ Cloudflare Worker (per   │
+              │  Auth (email)        │        │ club): web assets,       │
+              │  Postgres + RLS      │◄──────►│ /api/weather, /api/race, │
+              │  Realtime, Storage   │        │ /api/push/dispatch, cron │
+              │  Edge: clubspot-     │        └────────────┬─────────────┘
+              │  roster              │                     │ FCM HTTP v1
+              └─────────────────────┘          ┌──────────▼──────────┐
+                                               │ Firebase Cloud       │
+                                               │ Messaging (push only)│
+                                               └─────────────────────┘
 ```
 
 ### Tech Stack
 
-- **Flutter 3.x** — Dart, Material 3, single codebase for Android, iOS, and Web
-- **Firebase** — Firestore, Auth, Cloud Functions, Hosting, Storage, FCM
-- **Riverpod 3.x** — reactive state management with StreamProviders
-- **GoRouter** — declarative routing with mode-specific shell routes (RC, Skipper, Crew, Onshore each with unique tab paths)
+- **Flutter 3.38.5** (CI pin) — Dart, Material 3, single codebase for Android, iOS, and Web
+- **Supabase** — Auth, Postgres with row-level security, Realtime, Storage (`supabase/`)
+- **Cloudflare Workers** — hosts the web build and server routes, deployed from `main` (`cloudflare/`)
+- **Firebase Cloud Messaging** — push notifications only (`lib/core/push/`, `cloudflare/src/push.js`)
+- **Riverpod 3.x** — reactive state management
+- **GoRouter** — declarative routing with separate web and mobile shells
 - **Geolocator** — high-accuracy GPS tracking for race mode and check-ins
-- **NOAA / CO-OPS / Weather Underground / AmbientWeather** — multi-source weather via Cloud Functions
-- **Clubspot API** — member sync, score push, member portal sessions, billing data
+- **NOAA / CO-OPS / AmbientWeather** — weather via the Worker `/api/weather`
+- **Clubspot API** — roster staging via the `clubspot-roster` Edge Function
 - **Wakelock Plus** — keeps screen on during race timing and GPS tracking
 
 ---
 
 ## Getting Started
 
+Agents: read [AGENTS.md](AGENTS.md) and [docs/HANDOFF.md](docs/HANDOFF.md) first.
+
 ### Prerequisites
-- Flutter SDK ≥ 3.38 (Dart ≥ 3.10)
-- Node.js 22 (required by Cloud Functions)
-- Firebase CLI (`npm install -g firebase-tools`)
-- Access to the `mpyc-raceday` Firebase project
+- Flutter SDK 3.38.5 exactly (newer stable cannot resolve the locked dependencies; on the Mac use `mise exec flutter@3.38.5 --`)
+- Node.js 22 (Worker and tests)
+- Wrangler (via `npm install` in `cloudflare/`) for local Worker runs
 
 ### Setup
 
 ```bash
 flutter pub get
-npm ci --prefix functions
-firebase login
-firebase use mpyc-raceday
+cp .env.example .env    # public client values only; see comments in the file
 ```
-
-Confirm the selected project before running any Firebase command:
-
-```bash
-firebase use
-```
-
-It must print `mpyc-raceday`. Deployment commands below also pass `--project mpyc-raceday` explicitly to prevent accidental deployment to another Firebase project.
 
 ### Environment
 
-`CARTO_BASEMAPS_API_KEY` is required for unwatermarked CARTO raster basemaps. It is supplied at compile time via `--dart-define-from-file=.env` and is embedded in client builds, so it must be domain/app restricted in CARTO. Without it, the app falls back to the standard unkeyed CARTO tile URL. Never pass `CLUBSPOT_API_KEY` to a web build with `--dart-define`; compile-time web values are included in the public JavaScript bundle.
-
-Optional Clubspot-backed Cloud Functions read `CLUBSPOT_API_KEY` and `CLUBSPOT_CLUB_ID` from their deployed runtime environment. The repository does not contain production values. Confirm those variables are configured before using or redeploying member sync and score submission functions.
-
-Optional weather station API keys are stored in the Firestore `weather/config` document:
-- `wuApiKey` — Weather Underground API key
-- `ambientAppKey` + `ambientApiKey` — AmbientWeather REST API keys
-
-### Seed Data
-
-Seed scripts write to Firestore. Confirm the intended project and credentials before running one:
-
-```bash
-firebase use
-node scripts/seed_courses.js
-```
+`.env` holds compile-time client values (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `CLUB_SLUG`, `CARTO_BASEMAPS_API_KEY`, …) passed with `--dart-define-from-file=.env`. Everything in it ships in the client bundle, so never put server secrets there. Server secrets (Supabase service-role key, FCM service account, push dispatch secret, Ambient weather keys) are Worker secrets set with `wrangler secret put`; the Clubspot key lives in Supabase Vault via System Settings.
 
 ### Run Locally
 
-The current local demo runs the Flutter frontend locally while using the configured `mpyc-raceday` Firebase production services. A fully isolated emulator mode is not configured yet.
-
 ```bash
-flutter run -d chrome --dart-define=CARTO_BASEMAPS_API_KEY=<restricted-carto-key>
+flutter run -d chrome -t lib/main_web.dart --dart-define-from-file=.env
+flutter run -d <device-id> -t lib/main_mobile.dart --dart-define-from-file=.env
 ```
 
-For the mobile app on an Android device or emulator:
+Local runs talk to the configured Supabase project (production for MPYC). The public race simulator runs fully offline: `cd cloudflare && npm run simulate`, then open http://127.0.0.1:8789/sim/.
+
+### Tests
 
 ```bash
-cp .env.example .env
-flutter run -d <android-device-id> --dart-define-from-file=.env
-```
-
-For a browser-independent local URL:
-
-```bash
-flutter run -d web-server --web-hostname 127.0.0.1 --web-port 7357
-```
-
-Build the Firebase Hosting artifact with:
-
-```bash
-flutter build web --release
+flutter analyze && flutter test
+(cd packages/raceday_domain && dart test)   # see .github/workflows/flutter-ci.yml for all packages
+(cd cloudflare && npm test)
+node --test supabase/functions/tests/*.test.mjs
 ```
 
 ### Deploy
 
-```bash
-flutter build web --release
-firebase deploy --only hosting --project mpyc-raceday
-firebase deploy --only functions --project mpyc-raceday
-firebase deploy --only firestore --project mpyc-raceday
-```
+Pushing to `main` deploys production through `.github/workflows/cloudflare-deploy.yml` and requires owner approval. Supabase migrations in `supabase/migrations` are applied to the live project separately, also with owner approval. Per-club deployment: [cloudflare/README.md](cloudflare/README.md).
 
 ---
 
@@ -339,7 +298,7 @@ lib/
 ├── features/
 │   ├── admin/                  # Web dashboard, member management, system settings
 │   ├── app_mode/               # Mobile mode system (RC, Skipper, Crew, Onshore)
-│   │   ├── data/               #   AppMode enum, provider, Firestore persistence
+│   │   ├── data/               #   AppMode enum, provider, profile persistence
 │   │   └── presentation/       #   Mode switcher, RC timing, spectator (4 live cards),
 │   │       └── mobile/         #   leaderboard, mode nav config
 │   ├── skipper/                # Skipper mode: home, check-in, race, results, incidents
@@ -366,11 +325,14 @@ lib/
 ├── mobile/                     # Mobile shell (mode-aware), router, bottom nav
 ├── shared/                     # Shared models, services, widgets, web utils
 ├── web/                        # Web shell, router, sidebar, scaffold
-├── firebase_options.dart
-└── main.dart
+├── bootstrap.dart
+├── main_web.dart
+└── main_mobile.dart
 
-functions/src/                  # Cloud Functions
-scripts/                        # Seed scripts (courses, admin, calendar)
+packages/                       # raceday_domain, raceday_backend_supabase, raceday_ui
+cloudflare/                     # Worker (web hosting, API routes, push, cron)
+supabase/                       # Migrations, SQL tests, Edge Functions
+scripts/                        # Course seed generator and distance recalculation
 assets/
 ├── courses_seed.json           # 57 courses, 13 marks, 56 distances, 6 wind groups, 4 fleets
 ├── racing_rules.json           # Complete Racing Rules of Sailing reference
@@ -379,14 +341,14 @@ assets/
 
 ---
 
-## Cloud Functions
+## Server Code
 
-| Function | Trigger | Description |
-|----------|---------|-------------|
-| `scheduledWeatherFetch` | Every 1 min | Fetches from NOAA, CO-OPS, Weather Underground, and AmbientWeather → writes to `weather/stations/observations/*` and `weather/mpyc_station` |
-| `syncClubspotMembers` | Daily / manual | Syncs member data from Clubspot API → `members` collection (preserves roles and local fields) |
-| `sendVerificationCode` | HTTPS callable | Multi-field lookup (signal #, membership #, email) → sends verification code for mobile login |
-| `pushScoresToClubspot` | HTTPS callable | Pushes finish times to Clubspot Scores API |
+| Component | Where | Description |
+|-----------|-------|-------------|
+| `/api/weather` | `cloudflare/src/weather.js` | NWS + NOAA CO-OPS (+ Ambient when keys are set), edge-cached 60 s |
+| `/api/race` | `cloudflare/src/index.js` | Delayed public race feed for `/watch/` |
+| `/api/push/dispatch` + cron | `cloudflare/src/push.js` | Drains Supabase `push_outbox` and sends via FCM |
+| `clubspot-roster` | `supabase/functions/clubspot-roster` | Stages Clubspot members for admin approval |
 
 ---
 
@@ -394,15 +356,12 @@ assets/
 
 ### Weather (Multi-Source)
 ```
-NOAA / CO-OPS / WU / Ambient → Cloud Function (1 min) → Firestore → StreamProvider → UI
-                                                        ↓
-                                              Fallback: if primary stale >90s,
-                                              copies best available to mpyc_station
+NOAA / CO-OPS / Ambient → Worker /api/weather (edge cache 60 s) → app polls → UI
 ```
 
 ### Race Mode GPS Tracking
 ```
-Phone GPS (high accuracy, 5m filter) → TrackPoint list → "Finish" → Upload to Firestore race_tracks
+Phone GPS (high accuracy, 5m filter) → TrackPoint list → "Finish" → Upload to Supabase race_tracks
                                                                       ↓
                                                           Tagged with: event, course, date,
                                                           boat name, sail #, class, stats
@@ -415,31 +374,28 @@ Encounter type → Sub-questions → Applicable rules → "File Protest"
                                           Auto-captures: GPS position, weather snapshot,
                                           today's event + course, timestamp
                                                       ↓
-                                          Creates incident in Firestore with status: protestFiled
+                                          Creates incident in Supabase with status: protestFiled
 ```
 
 ### Notifications
 ```
-App action → Firestore trigger → Cloud Function → SMS (sms collection) / Email (mail collection) / FCM Push
+App action → Postgres trigger → push_outbox → Worker (cron or pg_net ping) → FCM → device
 ```
 
 ### Clubspot Integration
 ```
-Clubspot API ←→ Cloud Functions ←→ Firestore
-  Members (daily sync) →  members collection
-  Scores (race results) ← finish_records → POST /v1/scores
-  Member Portal         ← POST /v1/member-portal/sessions
+Clubspot API → clubspot-roster Edge Function → staged roster → admin approval → memberships
+(Score push and member-portal sessions are not ported yet.)
 ```
 
 ---
 
 ## Scripts
 
-| Script | Usage | Description |
-|--------|-------|-------------|
-| `scripts/seed_courses.js` | `node scripts/seed_courses.js` | Seeds marks, distances, wind groups, fleets, and 57 courses |
-| `scripts/seed_admin_local.js` | `SEED_ADMIN_PASSWORD=... node scripts/seed_admin_local.js` | Creates a test admin in the local emulators only |
-| `scripts/seed_calendar.js` | `node scripts/seed_calendar.js` | Imports race calendar from CSV |
+| Script | Description |
+|--------|-------------|
+| `scripts/supabase/generate_course_seed.py` | Generates the Supabase course seed from `assets/courses_seed.json` |
+| `scripts/recalc_distances.js` | Recalculates course leg distances |
 
 ---
 

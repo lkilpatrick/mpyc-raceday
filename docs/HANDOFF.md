@@ -1,5 +1,110 @@
 # RaceDay handoff · 2026-12-13
 
+## Current state (read this first)
+
+**Claude · cloud · `claude/project-thread-8ns78k` · 2026-12-13 10:05 PST · Handoff readiness review, refreshed against `main` at `cfe75a5`**
+
+Entries below this section are a history log. Where an older entry disagrees
+with this section, this section wins.
+
+### What is live
+- `main` at `cfe75a5` (Codex's December replay release). CI is green on it (Flutter
+  CI, Backend tests, Deploy to Cloudflare). `integration/raceday` is one HANDOFF-only
+  commit ahead (`32a3970`).
+- **Every push to `main` deploys production.** `.github/workflows/cloudflare-deploy.yml`
+  builds web and runs `wrangler deploy` to Worker `mpyc-raceday-trial`, which serves
+  https://mpyc-raceday.app. It overwrites any manual or branch deploy. The GitHub
+  secrets it needs (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`,
+  `CARTO_BASEMAPS_API_KEY`) are set; the run on `9d766cc` succeeded.
+- Backend: one Supabase project per club (MPYC: `gcwmbckpxspesswvxmeh`) for Auth,
+  Postgres with RLS, Realtime and Storage; one Cloudflare Worker per club for web
+  assets, `/api/weather`, `/api/race`, `/api/health`, `/api/push/dispatch` and a
+  one-minute cron. Supabase Edge Function `clubspot-roster` handles roster staging.
+- Firebase: only Firebase Cloud Messaging remains, for push on iOS and Android (verified on real devices)
+  (`firebase_core` + `firebase_messaging`, `lib/core/push/`, Worker `src/push.js`).
+  No Firestore, Firebase Auth, Functions, Hosting or Storage. MPYC builds default
+  to Firebase project `mpyc-raceday` (sender `856196031997`); the client values in
+  `lib/core/push/push_config.dart` are public Firebase app config, not secrets.
+- Push migration `20261213033740_push_notifications` is applied to live Supabase.
+  Worker secrets `FCM_SERVICE_ACCOUNT_JSON`, `SUPABASE_SERVICE_ROLE_KEY` and
+  `PUSH_DISPATCH_SECRET` are set.
+- `/watch/` public display uses the real CARTO basemap; the key is stamped in at
+  build time by `cloudflare/build-web.js` and is on `main`.
+- Since the first review (2026-12-13 morning): active-race background GPS on Android
+  and iOS, mobile QA fixes (PR #28), public replay archive at `/watch/?replays=1`,
+  December demo fixtures in a separate local Supabase stack ([DECEMBER_DEMO](DECEMBER_DEMO.md)),
+  iPhone signing guide ([IOS_DEVICE_TESTING](IOS_DEVICE_TESTING.md)).
+- Toolchain: Flutter 3.38.5 (CI pin). On the Mac use `mise exec flutter@3.38.5 --`;
+  Homebrew Flutter 3.50.1 cannot resolve the locked dependencies.
+
+### Devices and testing (2026-12-13)
+- PR #28 (mobile QA fixes) is merged and deployed to production.
+- Luke's iPhone is signed, registered and running a release build; push verified on
+  the real iPhone and on Android. Reinstall: plug in the phone and run
+  `flutter run --release -d 00008160-0010552018834036 -t lib/main_mobile.dart --dart-define-from-file=.env`.
+  Signing steps: [IOS_DEVICE_TESTING](IOS_DEVICE_TESTING.md). If an install fails with a
+  code signature error on `Flutter.framework`, delete `build/ios` and rebuild (a stale
+  unsigned build cache, documented in PR #29).
+- Android release APK (smoke-tested) is on the Mac in
+  `~/Developer/personal/mpyc-raceday-builds/`.
+- Mac Android emulator: AVD `RaceDay_Pixel_API36` (Play image, FCM works).
+
+### Work in progress (not yet on `main`)
+- [PR #30](https://github.com/lkilpatrick/mpyc-raceday/pull/30) `claude/race-abandon-fixes`
+  (Claude cloud thread "Fix race cancel and postpone bugs"): cancel / abandon /
+  postpone / recall bugs, check-in screen contrast, and a full race Cancel & reset.
+  Merge and deploy follow when Luke approves. Don't edit the race flow screens in
+  parallel.
+- [PR #29](https://github.com/lkilpatrick/mpyc-raceday/pull/29) `claude/ios-device-signing`:
+  docs only (IOS_DEVICE_TESTING.md), ready to merge.
+
+### Open items (owner = who must act)
+1. **Release signing and stores** (Luke): iOS distribution signing and TestFlight;
+   Android release signing and Play. App ID `org.sailsc.raceday`, Apple team `S3KNRH23V4`.
+2. **Clubspot** (Luke): supply the live API key and club ID in System Settings, then
+   run the first real roster preview ([CLUBSPOT](CLUBSPOT.md)).
+3. **Weather** (Luke): Worker lacks `AMBIENT_APP_KEY` / `AMBIENT_API_KEY`, so the MPYC
+   station falls back to KMRY.
+4. **Test data cleanup** (Luke approves, agent runs): delete the `Demo Race Day`
+   event and its demo boats' tracks, and revoke the six Role Test accounts' live
+   grants (one is an extra Web Admin). The 14 simulator accounts have zero grants.
+5. **Email round trip** (agent + Luke): verify signup confirmation and password reset.
+6. **On-water test** (Luke): horn detection and background GPS on the real iPhone.
+7. **`getToken` deprecation** (agent): `lib/core/push/push_service.dart` still calls
+   `FirebaseMessaging.getToken()`, deprecated in firebase_messaging 17 (FID migration).
+   Optional: Vault secrets `push_dispatch_url` / `push_dispatch_secret` for instant
+   push instead of the one-minute cron ([PUSH_SETUP](PUSH_SETUP.md)).
+8. **Real race broadcast** (agent): verify `/api/race` with RC controls and handset
+   uploads before the first real event.
+9. **Refactor follow-ups** (agent): colour tokens per feature, Notifier controllers,
+   mobile `StatefulShellRoute`, RC widget tests, per-club branding from `club_settings`.
+10. **Other clubs** (agent, when Luke asks): non-MPYC builds stop at the accounts
+    and approvals page; `club_access.dart` only opens the full app for `mpyc`.
+11. **QA follow-ups** from PR #28: `connectivity_plus` offline after hot restart in the
+    simulator; "Race 1 of 3" counts postponed starts; boats and marks share red pins
+    on Apple Maps.
+
+### Branches and PRs (2026-12-13)
+- PR #22 closed as superseded. These 11 branches are fully merged and approved for
+  deletion, but the cloud session cannot delete remote branches; run from any clone:
+  `git push origin --delete claude/android-mac-emulator claude/ios-setup-and-fixes claude/project-thread-hnvh09 claude/project-thread-p7tbod claude/project-thread-pdaw3c claude/project-thread-rdgny5 claude/project-thread-qo52up docs/agent-handoff feature/clubspot-roster feature/public-race-display feature/rbac-verification`
+- Also merged: `claude/qa-mobile-pass` (PR #28), `feature/december-demo`,
+  `feature/public-december-replays`.
+- `integration/raceday` tracks `main` (Codex and Antigravity push both). New work
+  should use a fresh branch and a PR into `main`.
+- Local leftovers on the Mac: worktrees `~/Developer/personal/raceday-push-e2e` and
+  `../raceday-android`, clone `~/Developer/personal/mpyc-raceday-cf-trial`.
+
+### Checks for this review
+- Docs-only change. Relied on CI for `9d766cc` and `cfe75a5` (all workflows green). No
+  local Flutter or Worker runs.
+- Secret scan of tracked files and history: no private keys, service-account JSON,
+  `.env` files or Supabase secret keys. Only public Firebase client API keys and a
+  test-generated PEM in `cloudflare/test/push.test.js`.
+
+---
+
+## History
 ## Codex | Razer PC | Public season replay archive
 
 The public archive at /watch/?replays=1 contains the three completed
@@ -97,7 +202,7 @@ the local project directory. Fixtures belong to the local stack.
 
 ---
 
-**Claude · cloud · `claude/project-thread-qo52up` (PR #25 → `integration/raceday`) · 2026-12-12 19:55 PST · Push notifications built (Option A, owner-approved); not deployed**
+**Claude · cloud · `claude/project-thread-qo52up` (PR #25, merged to `main` as `25e4d87` and deployed) · 2026-12-12 19:55 PST · Push notifications (Option A, owner-approved)**
 
 ### Done
 - Owner chose FCM for iOS + Android ([plan](PUSH_NOTIFICATIONS_PLAN.md), [setup runbook](PUSH_SETUP.md)).
@@ -604,29 +709,9 @@ from the cloud container.
 
 ## Resume from either machine
 
-Fetch origin and inspect `origin/integration/raceday` before resuming.
-Use the existing Razer worktree at `C:/developer/mpyc-raceday-integration`.
-On Mac, preserve unpushed work and create a separate worktree if needed.
-
-```sh
-git fetch origin
-git worktree add --track -b integration/raceday ../mpyc-raceday-integration origin/integration/raceday
-```
-
-Next on Mac, run `flutter pub get` and
-`flutter build ios --simulator -t lib/main_mobile.dart` on this branch.
-See [project context](PROJECT_CONTEXT.md) for remaining dependencies.
-Mac follow-up includes iOS simulator, signing, device and service registration.
-
-## GitHub snapshot · all five PRs open
-
-| PR | Branch | Head | Base | Scope |
-| --- | --- | --- | --- | --- |
-| [#21](https://github.com/lkilpatrick/mpyc-raceday/pull/21) | `claude/project-thread-rdgny5` | `c0ab40c` | main | Flutter architecture, race engine, UI and mode gating |
-| [#22](https://github.com/lkilpatrick/mpyc-raceday/pull/22) | `claude/project-thread-pdaw3c` | `297f98d` | #21 | Supabase schema, repositories, viewer delay, RC timing and race flow |
-| [#2](https://github.com/lkilpatrick/mpyc-raceday/pull/2) | `claude/project-thread-p7tbod` | `7b22db3` | main | Roles, web fixes, Android identity and signing |
-| [#23](https://github.com/lkilpatrick/mpyc-raceday/pull/23) | `claude/ios-setup-and-fixes` | `4b892a1` | main | iOS build setup and shared simulator fixes |
-| [#24](https://github.com/lkilpatrick/mpyc-raceday/pull/24) | `claude/project-thread-hnvh09` | `4086470` | main | Cloudflare web hosting and weather trial |
+Superseded. Work from `main` (see Current state above); the Razer worktree
+`C:/developer/mpyc-raceday-integration` and the five-PR snapshot that used to be
+here describe 2026-12-12 and are no longer accurate.
 
 ## Template for the next checkpoint
 

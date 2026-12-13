@@ -31,32 +31,26 @@ offline behavior and location privacy when changing backends.
 | Mac | Xcode, iOS simulator and devices, macOS, web and backend |
 | [GitHub](https://github.com/lkilpatrick/mpyc-raceday) | Branches, pull requests and shared checkpoints |
 
-## Integration branch
+## Branches
 
-The five PRs listed in [HANDOFF](HANDOFF.md) are combined on
-`integration/raceday`. The Razer worktree is `C:/developer/mpyc-raceday-integration`.
-The main checkout still has local Firebase Hosting cache changes.
-The native project IDs match the Flutter Firebase options for Android and iOS.
-Supabase Auth is the default on web and mobile. One Worker and one Supabase
-project serve each club. The root access gate waits for a verified session
-and approved club roles. An explicit BACKEND=firebase build is available for
-legacy MPYC testing. Legacy screens still require Firestore permissions that
-a Supabase login alone cannot provide. See [club deployment](../cloudflare/README.md).
+`main` is the integration branch and deploys production on every push.
+`integration/raceday` was used to combine PRs #2, #21-#24 on 2026-12-12 and now
+matches `main`. Start new work on a fresh branch with a PR into `main`.
 
 ## Where to look
 
-| Area | Baseline on main at 8c8c289 | Development direction |
-| --- | --- | --- |
-| Flutter | `lib/main.dart`, features under `lib/features` | #21 adds mobile/web entrypoints, shared race logic in `packages/raceday_domain` and branding in `packages/raceday_ui` |
-| Identity and data | Firebase Auth, Firestore rules and indexes, Storage | #22 adds Supabase Auth, Postgres, club-scoped row-level security and Realtime. Storage migration remains to verify |
-| Server operations | `functions/src/index.js` handles Clubspot, verification, reminders, notifications and weather | #24 trials a Worker for health and weather. Inventory remaining functions before retiring Firebase |
-| Web delivery | `firebase.json` and `.github/workflows/firebase-deploy.yml` | #24 serves Flutter assets with SPA fallback. Check cache headers and CARTO configuration |
-| Native identity | Platform configuration differs by branch | #2 Android and #23 iOS target `org.sailsc.raceday`. Verify signing, service registrations and existing install upgrades |
+| Area | Where |
+| --- | --- |
+| Entry points | `lib/main_web.dart` (web dashboard), `lib/main_mobile.dart` (phone app), `lib/bootstrap.dart`, `lib/core/app_config.dart` (club config from dart-defines; `BACKEND` defaults to `supabase`) |
+| Features | `lib/features/<feature>/{data,domain,application,presentation}` |
+| Shared packages | `packages/raceday_domain` (race engine, models, repository interfaces), `packages/raceday_backend_supabase` (Supabase repositories), `packages/raceday_ui` (theme and club branding) |
+| Routing and access | `lib/routing/route_access.dart` (web roles), `lib/features/app_mode/application/mode_access.dart` (phone modes) |
+| Database | `supabase/migrations` (file names match remote versions), `supabase/tests/*.sql`, `supabase/README.md` |
+| Server | `cloudflare/src` (Worker: assets, weather, public race, push dispatch and cron), `supabase/functions/clubspot-roster` |
+| Push | `lib/core/push/`, `cloudflare/src/push.js`, [PUSH_SETUP](PUSH_SETUP.md). Firebase Cloud Messaging is the only Firebase dependency |
+| Native identity | `org.sailsc.raceday` on Android and iOS |
 
-On the integration branch read `lib/bootstrap.dart`, `lib/core/app_config.dart` and
-`supabase/README.md`. Firebase still initializes. The build flag
-`--dart-define=BACKEND=supabase` selects migrated features only. Confirm the
-configured environment before running connected tests. The SQL migrations,
-seed and tests in Git describe intended state. Check deployed state separately.
+The SQL migrations, seed and tests in Git describe intended state. Check the
+deployed Supabase project and Worker separately before relying on them.
 
 See [current work](HANDOFF.md), [decisions](DECISIONS.md) and [roadmap](ROADMAP.md).
