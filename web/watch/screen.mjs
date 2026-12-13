@@ -16,8 +16,14 @@ const clock = (t) =>
 const MAP_W = 920;
 const MAP_H = 650;
 const TILE_SIZE = 256;
+// cloudflare/build-web.js replaces this placeholder with the restricted CARTO
+// client key. Left as is (local preview), tiles load unkeyed and watermarked.
+const CARTO_KEY = "__CARTO_BASEMAPS_API_KEY__";
+const CARTO_QUERY = CARTO_KEY.startsWith("__")
+  ? ""
+  : `?key=${encodeURIComponent(CARTO_KEY)}`;
 const CARTO_TILE = (z, x, y) =>
-  `https://basemaps.cartocdn.com/rastertiles/voyager/${z}/${x}/${y}.png`;
+  `https://basemaps.cartocdn.com/rastertiles/voyager/${z}/${x}/${y}.png${CARTO_QUERY}`;
 
 // Exact Web Mercator projection so real CARTO tiles align pixel-for-pixel with
 // real GPS course marks and boat tracks.

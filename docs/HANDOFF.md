@@ -26,6 +26,15 @@
 
 ## Previous checkpoint
 
+**Claude Code · Razer PC · `integration/raceday` · 2026-12-12 · CARTO key for `/watch/` demo**
+
+- `/watch/` requested CARTO tiles without `?key=`, so the live demo showed "API KEY REQUIRED" watermarks.
+- `web/watch/screen.mjs` now has a `__CARTO_BASEMAPS_API_KEY__` placeholder. `cloudflare/build-web.js` stamps the key into `build/web/watch/screen.mjs` after the Flutter build and fails if the placeholder is missing. The key never enters git.
+- Checks: `npm run build:web` with the `.env` key passed and staged `watch/screen.mjs` holds the key. Worker `npm test` passed.
+- With owner approval, deployed Worker version `03ec3b42-a1e6-499a-81dd-b13ad817c15b` to mpyc-raceday.app. Live `/watch/screen.mjs` carries the key and a keyed tile returns 200 PNG.
+
+---
+
 **Antigravity · Mac · `main` & `integration/raceday` · 2026-12-12 18:22 PST · Pure Cloudflare + Supabase, Firebase completely removed, merged to `main`**
 
 ### Done (since `ded3b96`)
