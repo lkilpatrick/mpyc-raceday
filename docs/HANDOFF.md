@@ -2,7 +2,8 @@
 
 ## Codex | Razer PC | December demo and race replay
 
-Completed on feature/december-demo. The [local demo runbook](DECEMBER_DEMO.md)
+Fast-forwarded feature/december-demo into integration/raceday on December 13.
+The [local demo runbook](DECEMBER_DEMO.md)
 covers the separate Docker Supabase project and December fixtures.
 The seed ran twice with three completed races, four December-only
 future dates and 436 track points per completed race. The backend
@@ -11,7 +12,7 @@ detail panel link to replay, and the shared web/mobile viewer can
 step 20 seconds in either direction. The mobile course preview already
 existed at c6f20f0. The expanded chart now draws the leg to the configured
 finish mark, with a Course 29 regression test. Added mobile Past Races
-under Results. Verified all three replays in Chrome and full calendar
+under Results. Verified all three replays in Chrome and full calendar,
 fleet boat and checklist template CRUD against local Supabase, including
 immediate removal from the visible lists. The checklist keeps the assigned
 database ID after creating the row. Track reads sort chronologically and
