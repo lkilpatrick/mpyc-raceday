@@ -3,7 +3,7 @@
 **Claude · Mac · `claude/race-abandon-fixes` (PR #30 → `main`) · 2026-12-13 10:30 PST · WIP: race cancel/postpone/abandon, Cancel & reset, check-in contrast**
 
 ### Done
-- Merged `integration/raceday` (December demo fixtures, replay, background race GPS). GPS conflict: `positionUpdates(settings:)` now takes `buildRaceLocationSettings` so Android keeps the LocationManager fallback and gets the foreground-service notification.
+- Picked up the December demo work (main already merged it; this branch took main's GPS conflict resolution).
 - `RaceControl` (`lib/features/rc_race/application/race_control.dart`) owns start, general recall, postponement, abandon, undo abandon, reset and Cancel & reset. The start sequence controller queues these after its race start writes (ordering matters: a late start must never reopen an abandoned race).
 - Abandon (sequence screen or RC flow): session abandoned, `race_starts.is_abandoned`, demo fleet stopped, fleet broadcast (push unless demo). Recall/postpone after the gun clears `started_at` (`clearStart`). Sequences halt when the race is abandoned, finalized or reset elsewhere. FinishRecorder refuses void starts.
 - Cancel & reset: RC flow banner menu, Review step, web event panel. Abandons a race in progress, then `reset_race_event` RPC wipes the run. Demo races reseed sample check-ins.
@@ -38,6 +38,35 @@
 2. Owner signs into Xcode and registers his iPhone (guide above), then `flutter run --release -d <iphone>`; test horn detection with a real horn.
 3. Delete or reset the Demo Race Day test data when testing ends.
 4. Follow-ups noticed, not fixed: `connectivity_plus` reports offline in the simulator after a hot restart; "Race 1 of 3" counts postponed starts; demo live_positions keep status `racing` after the boat stops (status only goes over the broadcast channel); boats and marks are both red pins on Apple Maps.
+## Codex | Razer PC | Public season replay archive
+
+The public archive at /watch/?replays=1 contains the three completed
+December fixtures as static assets. It also reads opt-in snapshots
+from the active club's Supabase project. RC chairs and web admins
+publish or remove replays in finalized event details. Anonymous
+visitors can browse by season, play or step 20 seconds. The live feed
+retains the five-minute delay. No live race or other demo rows were
+added by the static asset export.
+Local PostgreSQL checked unpublished and reopened race denial,
+anonymized snapshots, access control and removal. Chrome checked all
+three guest demos on desktop and phone viewports. The initial looping
+demo still opens without a session.
+
+## Codex | Razer PC | Main release, December 13
+
+Reconciled the December demo and replay work with main at 9e106e0.
+The active-race GPS streams keep background settings and use Android's
+platform GPS provider with the existing fallback. A regression test checks
+that both Android providers retain the foreground notification settings.
+The MPYC Supabase migration dry run was up to date. December fixtures
+stay in the separate local Supabase demo stack. The combined checkout
+passed Flutter analysis, 401 app tests, 46 package tests, 25 Worker tests
+and the Android debug build.
+GitHub main deployed 2d07147 to Cloudflare Worker version
+f364e5ee-8b50-417e-98a2-a93d797d4d1d. The public demo and health endpoint
+responded, and the live bundle includes both replay step controls.
+Chrome verified admin sign-in, Season Calendar and the replay empty state.
+The three completed December fixtures remain available in the Razer demo.
 
 ## Codex | Razer PC | December demo and race replay
 
@@ -70,6 +99,30 @@ the local project directory. Fixtures belong to the local stack.
   - **iOS:** `AppleSettings` (`ActivityType.otherNavigation`, `pauseLocationUpdatesAutomatically: false`, `allowBackgroundLocationUpdates: true`, `showBackgroundLocationIndicator: true`), plus `location` in `UIBackgroundModes` and `NSLocationAlwaysAndWhenInUseUsageDescription` in `ios/Runner/Info.plist`.
 - Updated `RaceTrackRecorder` (`flushEvery = 20s`) with a pending-buffer timer and `dispose()` so buffered points flush to `track_points` + `live_positions` within 20 seconds even when stationary or in slow air, without leaking timers when stopped.
 - Checks on Razer PC: `flutter analyze` (`No issues found!`), `flutter test` (`381/381`, +3 new unit tests in `test/unit/skipper/skipper_checkin_and_tracking_test.dart`), `flutter build apk --debug -t lib/main_mobile.dart` passed; iOS simulator build not run here (macOS required).
+
+---
+
+**Claude · Mac · `claude/qa-mobile-pass` (PR → `main`) · 2026-12-13 00:25 PST · Mobile QA pass, horn fix, real-time race on Course 1**
+
+### Done
+- iPhone 18 Pro simulator (signed in as Luke, web_admin) walked through Onshore, RC, Skipper tabs and the RC race flow. Android emulator: signed-out screens only (sign-in, Create account, Forgot password, Watch race, Course 29 demo); the signed-in pass waits for Luke to sign in there.
+- Horn: both "Listen for Horn" screens waited for 100 dB but noise_meter tops out near 90.3 dB, so detection could never fire. New `HornDetector` (80 dB held 300 ms). Verified in the simulator: a 2 s tone through the Mac speakers into the Mac mic auto-started the 5-minute sequence (with the threshold temporarily at 65 dB, since laptop speakers peak around 80 dB here; restored to 80 before commit).
+- Real-time race: Demo Race Day, Course 1 (1 → X → 1, 1.2 nm, the shortest course using marks 1 and X), manual 5-4-1-0 sequence, gun 23:59:56 PST, six demo boats sailing at real speed, finishes recorded 14:15–17:20, scored and finalized.
+- Fixes (see PR): horn threshold; demo fleet now real speed, follows the course once, stops at the finish and outlives the start screen; start-sequence gun wrote an invalid `start_method` so races never went to running for other modes; fleet broadcast popups threw (no Navigator) and never showed; DB timestamps shown in UTC; today's-race providers did not roll over at midnight; Race Timing → Record Finishes back arrow left a black screen; course picker ignored live wind; offline banner under the status bar with debug underline; start clock wrapped; compass needle over the label; home wind arrow direction; home stats overflow; "S_SW"/"1 marks"/"Course 1 — Course 1"/"FINISHE D" labels.
+- iOS device: `flutter build ios --release --no-codesign` passes. Signing steps that need the owner are in [IOS_DEVICE_TESTING](IOS_DEVICE_TESTING.md).
+
+### Checks (Mac · Flutter 3.38.5)
+- `flutter analyze`: no issues. `flutter test`: all pass (also under `TZ=UTC`). Packages domain, ui, backend_supabase: pass.
+- Not run: Worker `npm test` and Edge tests (no Worker or Edge changes).
+
+### Live data touched (test event only)
+- Demo Race Day `14b236ef…`: event_date moved to 2026-12-13 after the race crossed midnight; course set to Course 1; one manual fix of session_status/started_at during the race (the bug above); results finalized. race_starts rows from the horn test (one postponed) and the race. Demo live_positions/track_points for the six DEMO boats.
+
+### Next steps
+1. Luke signs in on the Android emulator; then the signed-in Android pass and the push end-to-end test.
+2. Owner signs into Xcode and registers his iPhone (guide above), then `flutter run --release -d <iphone>`; test horn detection with a real horn.
+3. Delete or reset the Demo Race Day test data when testing ends.
+4. Follow-ups noticed, not fixed: `connectivity_plus` reports offline in the simulator after a hot restart; "Race 1 of 3" counts postponed starts; demo live_positions keep status `racing` after the boat stops (status only goes over the broadcast channel); boats and marks are both red pins on Apple Maps.
 
 ---
 

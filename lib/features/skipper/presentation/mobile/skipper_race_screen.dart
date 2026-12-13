@@ -110,11 +110,8 @@ class _SkipperRaceScreenState extends ConsumerState<SkipperRaceScreen> {
     setState(() => _trackingActive = true);
 
     _positionSub = positionUpdates(
-      accuracy: LocationAccuracy.bestForNavigation,
-      distanceFilter: 5,
-      settings: ({required forceLocationManager}) => buildRaceLocationSettings(
+      settings: buildRaceLocationSettings(
         notificationText: 'Recording boat position during race',
-        forceLocationManager: forceLocationManager,
       ),
     ).listen(_onPosition);
 

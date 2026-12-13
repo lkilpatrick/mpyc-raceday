@@ -153,13 +153,10 @@ class _RaceModeScreenState extends ConsumerState<RaceModeScreen> {
 
     // Start GPS stream — active-race background updates every ~5s, DB flush 20s
     _positionSub = positionUpdates(
-      accuracy: LocationAccuracy.bestForNavigation,
-      distanceFilter: 5,
-      settings: ({required forceLocationManager}) => buildRaceLocationSettings(
+      settings: buildRaceLocationSettings(
         notificationText: _eventName.isEmpty
             ? 'Recording boat position during race'
             : '$_eventName · Recording boat position',
-        forceLocationManager: forceLocationManager,
       ),
     ).listen(_onPosition);
   }

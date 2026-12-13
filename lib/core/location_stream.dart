@@ -16,11 +16,8 @@ import 'package:geolocator/geolocator.dart';
 Stream<Position> positionUpdates({
   LocationAccuracy accuracy = LocationAccuracy.high,
   int distanceFilter = 0,
+  LocationSettings? settings,
   @visibleForTesting bool? android,
-  /// Builds the platform settings instead of the plain defaults, for example
-  /// to add Android's foreground-service notification for background race
-  /// tracking. Android calls it once per provider it tries.
-  LocationSettings Function({required bool forceLocationManager})? settings,
   @visibleForTesting
   Stream<Position> Function(LocationSettings settings)? source,
 }) {
@@ -29,40 +26,44 @@ Stream<Position> positionUpdates({
   final open =
       source ??
       (LocationSettings s) => Geolocator.getPositionStream(locationSettings: s);
-  if (!isAndroid) {
-    return open(
-      settings?.call(forceLocationManager: false) ??
-          LocationSettings(accuracy: accuracy, distanceFilter: distanceFilter),
-    );
-  }
+  final requested =
+      settings ??
+      LocationSettings(accuracy: accuracy, distanceFilter: distanceFilter);
+  if (!isAndroid) return open(requested);
+  final androidSettings = requested is AndroidSettings ? requested : null;
 
   late final StreamController<Position> out;
   StreamSubscription<Position>? sub;
   var fellBack = false;
 
   void listen({required bool forceLocationManager}) {
-    sub = open(
-      settings?.call(forceLocationManager: forceLocationManager) ??
+    sub =
+        open(
           AndroidSettings(
-            accuracy: accuracy,
-            distanceFilter: distanceFilter,
+            accuracy: requested.accuracy,
+            distanceFilter: requested.distanceFilter,
+            timeLimit: requested.timeLimit,
+            intervalDuration: androidSettings?.intervalDuration,
+            foregroundNotificationConfig:
+                androidSettings?.foregroundNotificationConfig,
+            useMSLAltitude: androidSettings?.useMSLAltitude ?? false,
             forceLocationManager: forceLocationManager,
           ),
-    ).listen(
-      out.add,
-      onError: (Object e, StackTrace st) {
-        if (!fellBack && e is! PermissionDeniedException) {
-          fellBack = true;
-          unawaited(sub?.cancel());
-          listen(forceLocationManager: false);
-        } else {
-          out.addError(e, st);
-        }
-      },
-      onDone: () {
-        if (!out.isClosed) unawaited(out.close());
-      },
-    );
+        ).listen(
+          out.add,
+          onError: (Object e, StackTrace st) {
+            if (!fellBack && e is! PermissionDeniedException) {
+              fellBack = true;
+              unawaited(sub?.cancel());
+              listen(forceLocationManager: false);
+            } else {
+              out.addError(e, st);
+            }
+          },
+          onDone: () {
+            if (!out.isClosed) unawaited(out.close());
+          },
+        );
   }
 
   out = StreamController<Position>(

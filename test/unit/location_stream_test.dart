@@ -34,6 +34,45 @@ void main() {
     expect(opened, [true, false]);
   });
 
+  test(
+    'both Android providers keep foreground race tracking settings',
+    () async {
+      final settings = AndroidSettings(
+        accuracy: LocationAccuracy.bestForNavigation,
+        distanceFilter: 5,
+        intervalDuration: const Duration(seconds: 5),
+        foregroundNotificationConfig: const ForegroundNotificationConfig(
+          notificationTitle: 'Race GPS',
+          notificationText: 'Tracking boat',
+          enableWakeLock: true,
+        ),
+      );
+      final received = <AndroidSettings>[];
+      final stream = positionUpdates(
+        android: true,
+        settings: settings,
+        source: (value) {
+          final android = value as AndroidSettings;
+          received.add(android);
+          return android.forceLocationManager
+              ? Stream.error(const LocationServiceDisabledException())
+              : Stream.value(_pos(36.6));
+        },
+      );
+      await stream.first;
+      expect(received.map((s) => s.forceLocationManager), [true, false]);
+      for (final picked in received) {
+        expect(picked.intervalDuration, settings.intervalDuration);
+        expect(
+          picked.foregroundNotificationConfig,
+          settings.foregroundNotificationConfig,
+        );
+        expect(picked.accuracy, settings.accuracy);
+        expect(picked.distanceFilter, settings.distanceFilter);
+      }
+    },
+  );
+
   test('a permission error is passed on, not retried', () async {
     var opens = 0;
     final stream = positionUpdates(

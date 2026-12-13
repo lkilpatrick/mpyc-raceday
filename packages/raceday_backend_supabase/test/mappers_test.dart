@@ -65,7 +65,6 @@ void main() {
     ).getTrack('race', 'boat');
     expect(offsets, [0, 500]);
     expect(points.length, 501);
-    // Timestamps come back in local time (see ts()); same instant.
     expect(points.first.recordedAt.isAtSameMomentAs(first), isTrue);
     expect(points.last.recordedAt.difference(first).inSeconds, 10000);
   });
