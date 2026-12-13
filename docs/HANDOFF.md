@@ -12,7 +12,11 @@ added by the static asset export.
 Local PostgreSQL checked unpublished and reopened race denial,
 anonymized snapshots, access control and removal. Chrome checked all
 three guest demos on desktop and phone viewports. The initial looping
-demo still opens without a session.
+demo still opens without a session. Main cfe75a5 deployed Worker
+bf2aa769-9866-42ee-8237-96136f880e21 and MPYC migration 20261213180000
+is applied. All three guest replays and the looping demo passed in live
+Chrome. The public catalog and delayed feed returned 200. A known
+unpublished event returned 404. No existing races were published.
 
 ## Codex | Razer PC | Main release, December 13
 
