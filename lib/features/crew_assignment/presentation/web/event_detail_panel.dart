@@ -43,6 +43,8 @@ class _EventDetailPanelState extends ConsumerState<EventDetailPanel>
   @override
   Widget build(BuildContext context) {
     final detailAsync = ref.watch(eventDetailProvider(widget.eventId));
+    final finalized = ref.watch(sessionByIdProvider(widget.eventId)).value?.status ==
+        RaceSessionStatus.finalized;
 
     return SizedBox(
       width: 720,
@@ -104,6 +106,8 @@ class _EventDetailPanelState extends ConsumerState<EventDetailPanel>
                               label: const Text('Race Replay'),
                             ),
                           BroadcastButton(eventId: widget.eventId),
+                          if (finalized)
+                            BroadcastButton(eventId: widget.eventId, replay: true),
                           Chip(label: Text(event.seriesName)),
                           Chip(label: Text(eventStatusLabel(event.status))),
                           Chip(

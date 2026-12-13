@@ -9,6 +9,22 @@ four checklist templates, three signed-off checklists, four maintenance
 requests, three resolved incidents, and four broadcasts and weather
 observations per past race.
 
+## Public archive
+
+[Past race replays](https://mpyc-raceday.app/watch/?replays=1) on MPYC
+contains the three fictional replays as static files. Guests can select
+a season and race, play, scrub, or step by 20 seconds. The looping demo
+has its own link on the same page. The deployment fixtures contain only
+the three completed demo races and their course and boat data.
+
+To publish a recorded race, open its event details after finalizing it
+and choose **Public replay** as an RC chair or web administrator. The
+archive retains a snapshot of the course marks and anonymous boat
+tracks. It lists races by their season, or by year if unassigned. The
+same control removes a replay. Reopening or cancelling the race also
+withdraws it from the archive. The live viewer still uses its separate
+five-minute-delayed feed.
+
 ## Start an isolated Supabase stack on Windows
 
 Run these commands in PowerShell from the repository root with Docker

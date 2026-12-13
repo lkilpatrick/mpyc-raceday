@@ -448,14 +448,36 @@ class _AccountFormState extends ConsumerState<AccountForm> {
                     }
                   },
                 ),
-                if (AppConfig.clubSlug == 'mpyc')
-                  TextButton(
-                    onPressed: () => launchUrl(
-                      _displayUrl('/watch/?demo=1'),
-                      webOnlyWindowName: '_self',
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Flexible(
+                      child: TextButton(
+                        onPressed: () => launchUrl(
+                          _displayUrl('/watch/?replays=1'),
+                          webOnlyWindowName: '_self',
+                        ),
+                        child: const Text(
+                          'Past race replays',
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
                     ),
-                    child: const Text('Play Course 29 demo'),
-                  ),
+                    if (AppConfig.clubSlug == 'mpyc')
+                      Flexible(
+                        child: TextButton(
+                          onPressed: () => launchUrl(
+                            _displayUrl('/watch/?demo=1'),
+                            webOnlyWindowName: '_self',
+                          ),
+                          child: const Text(
+                            'Play Course 29 demo',
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
                 TextButton(
                   onPressed: busy ? null : () => select(AccountAction.signup),
                   child: const Text('Create account'),

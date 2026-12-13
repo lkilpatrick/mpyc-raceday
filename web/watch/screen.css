@@ -321,3 +321,28 @@ body:has(#mode:not(.sim)) .id {
     font-size: 1.2rem;
   }
 }
+
+#watch-links { margin-bottom: 0.9rem; }
+#watch-links a { color: var(--mint); font-weight: 650; }
+#replay-picker:not([hidden]) {
+  display: grid;
+  gap: 0.35rem;
+  margin-bottom: 1rem;
+}
+#replay-picker select {
+  max-width: 100%;
+  padding: 0.45rem;
+  border-radius: 0.35rem;
+  color: inherit;
+  background: #193348;
+}
+#replay-controls:not([hidden]) {
+  padding: 0.65rem clamp(0.75rem, 3vw, 2rem);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+#replay-time { flex: 1; min-width: 4rem; accent-color: var(--mint); }
+#replay-controls button { font-size: 0.9rem; min-height: 2.5rem; }
+#replay-controls button:disabled { opacity: 0.45; cursor: default; }

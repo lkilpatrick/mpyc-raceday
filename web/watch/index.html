@@ -15,7 +15,7 @@
         ><b id="club">Race Day</b></a
       >
       <span id="mode">Public broadcast</span
-      ><span class="delay">5 min delay</span>
+      ><span class="delay" id="delay">5 min delay</span>
       <button id="restart" type="button" hidden title="Restart demo from -01:00">
         Restart
       </button>
@@ -46,12 +46,32 @@
           ></svg>
           <div id="notice" role="status">Checking for a broadcast…</div>
         </div>
+        <div id="replay-controls" hidden>
+          <label for="replay-time">Race time</label>
+          <input id="replay-time" type="range" min="0" max="0" value="0" step="20" />
+          <output id="replay-end" for="replay-time">00:00</output>
+          <div>
+            <button id="replay-back" type="button" aria-label="Back 20 seconds">?20 s</button>
+            <button id="replay-play" type="button">Play 20?</button>
+            <button id="replay-forward" type="button" aria-label="Forward 20 seconds">+20 s</button>
+          </div>
+        </div>
         <footer>
           <span id="course"></span
           ><span>For viewing only · Not for navigation</span>
         </footer>
       </section>
       <aside>
+        <nav id="watch-links" aria-label="Race viewing">
+          <a id="archive-link" href="?replays=1">Past race replays</a>
+          <a id="live-link" href="./" hidden>Live public viewer</a>
+        </nav>
+        <div id="replay-picker" hidden>
+          <label for="replay-season">Season</label>
+          <select id="replay-season"></select>
+          <label for="replay-race">Race</label>
+          <select id="replay-race"></select>
+        </div>
         <div class="fleet">
           <h2 id="listTitle">Fleet</h2>
           <span id="count"></span>

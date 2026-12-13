@@ -3,8 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mpyc_raceday/core/backend_providers.dart';
 
 class BroadcastButton extends ConsumerStatefulWidget {
-  const BroadcastButton({required this.eventId, super.key});
+  const BroadcastButton({
+    required this.eventId,
+    this.replay = false,
+    super.key,
+  });
   final String eventId;
+  final bool replay;
 
   @override
   ConsumerState<BroadcastButton> createState() => _BroadcastButtonState();
@@ -18,18 +23,24 @@ class _BroadcastButtonState extends ConsumerState<BroadcastButton> {
     try {
       final db = ref.read(supabaseClientProvider);
       final event = widget.eventId;
-      final active =
-          await db.rpc('manage_race_broadcast', params: {'p_event': event})
-              as bool;
+      final replay = widget.replay;
+      final rpc = replay ? 'manage_race_replay' : 'manage_race_broadcast';
+      final active = await db.rpc(rpc, params: {'p_event': event}) as bool;
       if (!mounted) return;
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
           title: Text(
-            active ? 'Stop public broadcast?' : 'Broadcast this race?',
+            replay
+                ? (active ? 'Remove public replay?' : 'Publish race replay?')
+                : (active ? 'Stop public broadcast?' : 'Broadcast this race?'),
           ),
           content: Text(
-            active
+            replay
+                ? (active
+                      ? 'This race will disappear from the public archive.'
+                      : 'Anyone can see the race name, season, course marks and anonymized boat positions after you publish.')
+                : active
                 ? 'Spectator screens will clear on the next refresh.'
                 : 'Anyone can see the event name and current course marks immediately. Anonymous boat positions collected from now on are delayed at least five minutes. This replaces any other broadcast and expires in 12 hours.',
           ),
@@ -40,21 +51,28 @@ class _BroadcastButtonState extends ConsumerState<BroadcastButton> {
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, true),
-              child: Text(active ? 'Stop broadcast' : 'Start broadcast'),
+              child: Text(
+                replay
+                    ? (active ? 'Remove replay' : 'Publish replay')
+                    : (active ? 'Stop broadcast' : 'Start broadcast'),
+              ),
             ),
           ],
         ),
       );
       if (confirmed != true || !mounted) return;
-      await db.rpc(
-        'manage_race_broadcast',
-        params: {'p_event': event, 'p_enable': !active},
-      );
+      await db.rpc(rpc, params: {'p_event': event, 'p_enable': !active});
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              active ? 'Broadcast stopped.' : 'Broadcast started at /watch/.',
+              replay
+                  ? (active
+                        ? 'Replay removed.'
+                        : 'Replay published in Past race replays.')
+                  : (active
+                        ? 'Broadcast stopped.'
+                        : 'Broadcast started at /watch/.'),
             ),
           ),
         );
@@ -62,9 +80,11 @@ class _BroadcastButtonState extends ConsumerState<BroadcastButton> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Text(
-              'Could not manage the broadcast. Check your RC or administrator access.',
+              widget.replay
+                  ? 'Could not manage the replay. Check your access and make sure the finalized race has recorded positions.'
+                  : 'Could not manage the broadcast. Check your RC or administrator access.',
             ),
           ),
         );
@@ -77,7 +97,7 @@ class _BroadcastButtonState extends ConsumerState<BroadcastButton> {
   @override
   Widget build(BuildContext context) => ActionChip(
     avatar: const Icon(Icons.cast, size: 18),
-    label: const Text('Public broadcast'),
+    label: Text(widget.replay ? 'Public replay' : 'Public broadcast'),
     onPressed: busy ? null : manage,
   );
 }

@@ -1,5 +1,19 @@
 # RaceDay handoff · 2026-12-13
 
+## Codex | Razer PC | Public season replay archive
+
+The public archive at /watch/?replays=1 contains the three completed
+December fixtures as static assets. It also reads opt-in snapshots
+from the active club's Supabase project. RC chairs and web admins
+publish or remove replays in finalized event details. Anonymous
+visitors can browse by season, play or step 20 seconds. The live feed
+retains the five-minute delay. No live race or other demo rows were
+added by the static asset export.
+Local PostgreSQL checked unpublished and reopened race denial,
+anonymized snapshots, access control and removal. Chrome checked all
+three guest demos on desktop and phone viewports. The initial looping
+demo still opens without a session.
+
 ## Codex | Razer PC | Main release, December 13
 
 Reconciled the December demo and replay work with main at 9e106e0.
