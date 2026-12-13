@@ -1,5 +1,38 @@
 # RaceDay handoff · 2026-12-12
 
+**Antigravity · Mac · `integration/raceday` · 2026-12-12 16:28 PST · iOS Simulator build & Apple Maps verified**
+
+### Done (since `6482282`)
+- **Mac Flutter toolchain:** Installed CI-pinned Flutter `3.38.5` via `mise` (`~/.local/share/mise/installs/flutter/3.38.5/bin/flutter`; Homebrew `3.50.1` still fails `flutter pub get` on `freezed`/`test` SDK pins).
+- **iOS CocoaPods & Xcode 27.2 fixes:**
+  - Updated `ios/Podfile` `post_install` to enforce `IPHONEOS_DEPLOYMENT_TARGET >= 15.0` across all pod targets (Xcode 27.2 errors on pod targets `< 15.0` such as `DKImagePickerController`, `google_maps_flutter_ios`, `SwiftyGif`, `Flutter`, etc.).
+  - Ran `pod install --project-directory=ios` (24 pods installed cleanly, including `apple_maps_flutter 0.0.1` and `google_maps_flutter_ios 0.0.1`), updated `ios/Podfile.lock`, and dropped stale pre-Supabase Firebase SwiftPM `Package.resolved` files under `ios/Runner.xcodeproj` and `ios/Runner.xcworkspace`.
+- **iOS Simulator build, launch & native Apple Maps verification (`iPhone 18 Pro`, iOS 27.2):**
+  - Built and launched `lib/main_mobile.dart --dart-define=BACKEND=supabase` on `iPhone 18 Pro` (`0BFA98FA-61F8-4794-9075-8795D50CAF74`): Supabase initialized cleanly (`Supabase init completed`), login screen rendered cleanly, zero `GMSServices` / Google Maps iOS API key errors at startup.
+  - Added and ran `integration_test/ios_map_smoke_test.dart` on `iPhone 18 Pro` and visually verified native `AppleMap` (MapKit) rendering Monterey Bay, MPYC start/course marks, and blue course polyline with zero API key and zero runtime errors.
+- **Xcode 27.2 + Flutter 3.38.5 note:** Generic `flutter build ios --simulator` (`ARCHS="arm64 x86_64"`) hits a Flutter 3.38.5 `UnpackDarwin.thinFramework` bug on Xcode 27.2 where `lipo -verify_arch arm64 x86_64` exits 1 (`-verify_arch requires exactly one input file`; fixed in newer Flutter SDKs). Targeting a booted arm64 simulator directly (`flutter run -d <UDID>`, `flutter test integration_test/... -d <UDID>`, or `xcodebuild -destination id=<UDID>`) sets `ARCHS=arm64` and succeeds cleanly.
+
+### Checks run (Mac · Flutter 3.38.5 · Xcode 27.2 · CocoaPods 1.17.0)
+- `flutter pub get`: passed.
+- `pod install --project-directory=ios`: passed (24 pods).
+- `flutter analyze`: passed (`No issues found!`).
+- `flutter test`: passed (`368/368`).
+- Package tests: `raceday_domain` (`32/32`), `raceday_ui` (`5/5`), `raceday_backend_supabase` (`8/8`).
+- Cloudflare `node --test test/weather.test.js`: passed (`6/6`).
+- `xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner -configuration Debug -destination id=0BFA98FA-61F8-4794-9075-8795D50CAF74 build`: passed (`** BUILD SUCCEEDED **`).
+- `flutter test integration_test/ios_map_smoke_test.dart -d 0BFA98FA-61F8-4794-9075-8795D50CAF74`: passed (`1/1`); live `AppleMap` Monterey Bay screenshot visually verified.
+- Skipped: signed-in walkthrough of all 4 mobile modes on iOS Simulator (requires owner sign-in credentials on Simulator); generic `flutter build ios --simulator` (blocked by Xcode 27.2 `lipo -verify_arch` multi-arch bug in Flutter 3.38.5); physical iOS device signing / TestFlight; no push to `main` or production deploy.
+
+### Next steps
+1. Sign in on the `iPhone 18 Pro` iOS Simulator (`flutter run -d 0BFA98FA-61F8-4794-9075-8795D50CAF74 -t lib/main_mobile.dart --dart-define=BACKEND=supabase`) and walk all 4 modes (Onshore → Live, RC → Home, Skipper, Crew) to confirm live Supabase data + Apple Maps in every screen.
+2. Walk every web page on `https://mpyc-raceday.app/?web=1` signed in as admin (including `/reports`) and test a real signup confirmation + password reset email round trip.
+3. Configure iOS physical-device signing / Bundle ID / TestFlight when ready for device testing.
+4. Port remaining server functions to Worker routes/cron (`send-crew-notification`, push sender for `weather_alerts`/`broadcasts`, Clubspot member sync writer).
+
+---
+
+## Previous checkpoint (`6482282`)
+
 **Antigravity · Razer PC · `integration/raceday` · 2026-12-12 16:10 PST · HANDOFF TO CLAUDE (MAC) FOR iOS**
 
 ### Done (since `6b7e13e`)

@@ -43,6 +43,10 @@ post_install do |installer|
     # permission_handler compiles every permission out unless it is enabled
     # here; without these, requests return "denied" with no system prompt.
     target.build_configurations.each do |config|
+      # Keep pod deployment targets at or above the app minimum (15.0) for Xcode 27+.
+      if config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'].to_f < 15.0
+        config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.0'
+      end
       config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] ||= ['$(inherited)']
       config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] += [
         'PERMISSION_MICROPHONE=1',
