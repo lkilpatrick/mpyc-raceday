@@ -11,7 +11,7 @@ import 'package:mpyc_raceday/features/rc_race/presentation/rc_race_providers.dar
 
 /// In-memory race session (one race_events row) that behaves like the
 /// Supabase repository and the database guards in
-/// 20261213180000_race_abandonment.sql:
+/// 20261213175753_race_abandonment.sql:
 /// a start only lands on a startable race, clearing a start only works
 /// from start pending or running, and an abandoned race stays abandoned
 /// until it is reopened on purpose.

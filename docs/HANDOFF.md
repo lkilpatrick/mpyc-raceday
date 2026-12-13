@@ -14,7 +14,7 @@
 - `supabase/tests/race_abandonment_test.sql`: 17/17 on a throwaway `supabase/postgres:17.4.1.054` container with all migrations (needs stubs: realtime.messages/topic(), auth.users email_confirmed_at/deleted_at, storage columns, auth.uid() reading request.jwt.claims). rls/active_membership/clubspot SQL tests fail there on vault/auth-stub gaps unrelated to this change.
 
 ### Next steps
-1. Apply `20261213180000_race_abandonment` to production Supabase before the app ships (the app writes `is_abandoned` and calls `reset_race_event`); rename the file if Supabase assigns another version.
+1. Done 2026-12-13 09:57 PST: `20261213175753_race_abandonment` applied to production (Luke approved).
 2. Simulator/emulator pass of the flows, merge PR #30, confirm Cloudflare deploy, reinstall release on Luke's iPhone.
 
 **Claude · Mac · `claude/qa-mobile-pass` (PR → `main`) · 2026-12-13 00:25 PST · Mobile QA pass, horn fix, real-time race on Course 1**
