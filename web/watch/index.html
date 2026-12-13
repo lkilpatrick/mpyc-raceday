@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Race Day · Spectator display</title>
+    <link rel="stylesheet" href="screen.css" />
+  </head>
+  <body>
+    <header>
+      <a href="/?web=1" title="Race Day home"
+        ><svg viewBox="0 0 40 40" width="42" aria-hidden="true">
+          <path fill="#76edd5" d="M2 30 23 2v28z" />
+          <path fill="#fff" d="M26 10v20h11zM2 33h36l-6 5H8z" /></svg
+        ><b id="club">Race Day</b></a
+      >
+      <span id="mode">Public broadcast</span
+      ><span class="delay">5 min delay</span>
+      <button id="full" aria-label="Toggle full screen" title="Full screen">
+        ⛶
+      </button>
+    </header>
+    <main>
+      <section>
+        <div class="top">
+          <div>
+            <small id="kicker">SPECTATOR DISPLAY</small>
+            <h1 id="title">Race tracker</h1>
+          </div>
+          <div class="time">
+            <small id="timerTitle">RACE CLOCK</small><b id="timer">--:--</b>
+          </div>
+        </div>
+        <div id="chart">
+          <svg
+            id="map"
+            viewBox="0 0 920 650"
+            role="img"
+            aria-label="Race course and delayed boat tracks"
+            xmlns="http://www.w3.org/2000/svg"
+          ></svg>
+          <div id="notice" role="status">Checking for a broadcast…</div>
+        </div>
+        <footer>
+          <span id="course"></span
+          ><span>For viewing only · Not for navigation</span>
+        </footer>
+      </section>
+      <aside>
+        <div class="fleet">
+          <h2 id="listTitle">Fleet</h2>
+          <span id="count"></span>
+        </div>
+        <div id="board"></div>
+        <div id="note"></div>
+      </aside>
+    </main>
+    <script type="module" src="screen.mjs"></script>
+  </body>
+</html>

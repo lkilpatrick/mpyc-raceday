@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Race Day · Simulation control</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: auto;
+        padding: clamp(12px, 2vw, 38px);
+        max-width: 1700px;
+        font: 15px system-ui;
+        background: #071521;
+        color: #eef4ff;
+        font-variant-numeric: tabular-nums;
+      }
+      header,
+      nav,
+      .stats,
+      .device {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      header {
+        justify-content: space-between;
+      }
+      h1 {
+        font-size: clamp(22px, 2.5vw, 38px);
+        margin: 0.2em 0;
+        letter-spacing: -0.04em;
+      }
+      small,
+      label {
+        color: #a7bfd0;
+      }
+      strong,
+      a {
+        color: #72efda;
+      }
+      strong {
+        letter-spacing: 0.1em;
+        font-size: 12px;
+      }
+      a {
+        font-weight: 600;
+        text-decoration: none;
+      }
+      nav {
+        border-block: 1px solid #29465b;
+        margin: 16px 0;
+        padding: 14px 0;
+      }
+      button,
+      select {
+        border-radius: 8px;
+        border: 1px solid #38586b;
+        color: white;
+        background: #122e42;
+        font: inherit;
+        padding: 7px 12px;
+        cursor: pointer;
+      }
+      button:hover,
+      button:focus {
+        border-color: #65e9d4;
+      }
+      #pause {
+        background: #70efda;
+        color: #071521;
+        font-weight: 700;
+      }
+      .stats {
+        gap: 24px;
+        margin: 18px 0;
+      }
+      .stats b {
+        display: block;
+        font-size: 22px;
+      }
+      #seek {
+        flex: 1;
+        min-width: 130px;
+        accent-color: #70efda;
+      }
+      main {
+        display: grid;
+        grid-template-columns: 1.2fr 1fr;
+        gap: 1.6rem;
+      }
+      iframe {
+        width: 100%;
+        aspect-ratio: 1.65;
+        border: 1px solid #29465b;
+        border-radius: 12px;
+      }
+      .device {
+        padding: 9px 0;
+        border-bottom: 1px solid #20394d;
+        gap: 8px;
+      }
+      .device span {
+        width: 16%;
+        color: #82e7d8;
+        font-size: 13px;
+      }
+      .device b {
+        width: 24%;
+      }
+      .device small {
+        flex: 1;
+        font-size: 13px;
+      }
+      .device button {
+        font-size: 12px;
+        padding: 5px 9px;
+        color: #70efda;
+      }
+      .device button[aria-pressed="false"] {
+        color: #ffb276;
+      }
+      p {
+        color: #acc2cf;
+        line-height: 1.5;
+      }
+      #log {
+        font-size: 14px;
+        line-height: 1.7;
+        white-space: pre-wrap;
+      }
+      @media (max-width: 950px) {
+        main {
+          display: block;
+        }
+        .stats {
+          gap: 14px;
+        }
+        .device b {
+          font-size: 13px;
+        }
+        .device {
+          gap: 5px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div>
+        <strong>LOCAL SIMULATION / MPYC</strong>
+        <h1>Course 29 · MY1 → C → X</h1>
+      </div>
+      <a href="/watch/" target="_blank">Open clubhouse screen ↗</a
+      ><a href="/watch/?screen=2" target="_blank">Open second screen ↗</a>
+    </header>
+    <nav>
+      <button id="pause">Pause</button><button id="restart">Restart</button>
+      <select id="speed" aria-label="Simulation speed">
+        <option>1</option>
+        <option>5</option>
+        <option>10</option>
+        <option>30</option>
+        <option>60</option></select
+      >×
+      <input id="seek" aria-label="Race time" type="range" min="0" max="2200" />
+      <button id="start">Class A start</button
+      ><button id="finish">Show results</button>
+      <label><input type="checkbox" id="loop" /> Loop</label>
+    </nav>
+    <div class="stats" id="stats"></div>
+    <main>
+      <div>
+        <iframe src="/watch/" title="Delayed clubhouse feed"></iframe>
+        <p>
+          Class A starts at 05:00, class B at 08:00. Each screen trails the
+          simulation by five minutes. The race clock starts at the Class A gun.
+          Toggle any phone to interrupt its connection. Seeking resets all
+          connections and replays from the beginning.
+        </p>
+        <strong>RACE LOG</strong>
+        <div id="log"></div>
+      </div>
+      <div>
+        <strong>DEVICE ACTIVITY</strong>
+        <div id="devices"></div>
+      </div>
+    </main>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const clock = (t) =>
+        t < 0
+          ? "Buffering"
+          : String(Math.floor(t / 60)).padStart(2, "0") +
+            ":" +
+            String(t % 60).padStart(2, "0");
+      let end,
+        drag = false;
+      async function update(action, value = 0) {
+        const r = await fetch(
+          "/sim/control?action=" + action + "&value=" + value,
+          { method: action ? "POST" : "GET" },
+        );
+        const s = await r.json();
+        end = s.end;
+        $("pause").textContent = s.paused ? "Resume" : "Pause";
+        $("loop").checked = s.loop;
+        $("speed").value = s.speed;
+        if (!drag) {
+          $("seek").max = end + 120;
+          $("seek").value = s.time;
+        }
+        $("stats").innerHTML = [
+          ["Simulation", clock(s.time)],
+          ["Public feed", clock(s.time - 300)],
+          ["Race clock", s.time < 600 ? "Prestart" : clock(s.time - 600)],
+          ["Online", s.devices.filter((d) => d.online).length + " / 14"],
+          ["Finished", s.results.length + " / 6"],
+          ["Class A / B", "3 + 3"],
+        ]
+          .map(
+            ([l, v]) => "<div><small>" + l + "</small><b>" + v + "</b></div>",
+          )
+          .join("");
+        s.devices.forEach((d, i) => {
+          let row = $("d" + i);
+          if (!row) {
+            row = document.createElement("div");
+            row.id = "d" + i;
+            row.className = "device";
+            row.innerHTML =
+              "<span>" +
+              d.role +
+              "</span><b>" +
+              d.name +
+              "</b><small></small><button></button>";
+            row.lastChild.onclick = () => update("device", i);
+            $("devices").append(row);
+          }
+          row.querySelector("small").textContent =
+            d.os + " · " + d.state + " (" + d.events + ")";
+          row.lastChild.textContent = d.online ? "Online" : "Offline";
+          row.lastChild.setAttribute("aria-pressed", d.online);
+        });
+        $("log").textContent = s.log
+          .map((e) => clock(e.time) + "    " + e.name + " · " + e.state)
+          .join("\n");
+      }
+      $("pause").onclick = () => update("pause");
+      $("loop").onchange = () => update("loop");
+      $("start").onclick = () => update("seek", 300);
+      $("finish").onclick = () => update("seek", end + 8);
+      $("restart").onclick = () => update("seek", 0);
+      $("speed").onchange = (e) => update("speed", e.target.value);
+      $("seek").oninput = () => (drag = true);
+      $("seek").onchange = (e) => {
+        drag = false;
+        update("seek", e.target.value);
+      };
+      update();
+      setInterval(() => update(), 500);
+    </script>
+  </body>
+</html>

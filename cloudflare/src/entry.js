@@ -65,6 +65,7 @@ a{display:block;text-align:center;border-radius:12px;background:#fff;color:#1036
 <header><img src="/icons/Icon-192.png" width="48" height="48" alt="">Monterey Peninsula Yacht Club</header>
 <h1>MPYC Race Day<br>for ${platform}</h1>
 <p>Coming soon to ${store}. In the meantime, you can sign in or create an account on the web.</p>
+<a href="/watch/" style="margin-bottom:.75rem;background:#70efda">Watch race · 5 min delay</a>
 <a href="/?web=1">Continue on the web &rarr;</a>
 </section></main></body></html>`;
 }

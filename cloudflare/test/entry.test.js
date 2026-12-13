@@ -21,6 +21,7 @@ for (const [agent, store, target] of [
     assert.equal(result.headers.get("Vary"), "User-Agent");
     const html = await result.text();
     assert.ok(html.includes(store));
+    assert.ok(html.includes('href="/watch/"'));
     assert.ok(html.includes('href="/?web=1"'));
     assert.equal((await visit(agent, "/", {}, "HEAD")).body, null);
     assert.equal((await visit(agent, "/", {IOS_APP_ID:"invalid", ANDROID_PACKAGE_ID:"a.b&c"})).status, 200);

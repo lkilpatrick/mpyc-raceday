@@ -10,6 +10,7 @@ import '../../../timing/presentation/timing_providers.dart';
 import '../../domain/crew_assignment_repository.dart';
 import '../crew_assignment_formatters.dart';
 import '../crew_assignment_providers.dart';
+import 'broadcast_button.dart';
 
 class EventDetailPanel extends ConsumerStatefulWidget {
   const EventDetailPanel({super.key, required this.eventId});
@@ -88,6 +89,7 @@ class _EventDetailPanelState extends ConsumerState<EventDetailPanel>
                       Wrap(
                         spacing: 8,
                         children: [
+                          BroadcastButton(eventId: widget.eventId),
                           Chip(label: Text(event.seriesName)),
                           Chip(label: Text(eventStatusLabel(event.status))),
                           Chip(

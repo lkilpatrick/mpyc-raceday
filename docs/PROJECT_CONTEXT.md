@@ -1,5 +1,7 @@
 # MPYC RaceDay
 
+Local spectator work uses web/watch, cloudflare/simulator and an opt-in public Supabase function. See cloudflare/README.md.
+
 Member is the default for approved accounts. Signup alone grants no club access.
 
 [MPYC web login](https://mpyc-raceday.app/?web=1) runs on the mpyc-raceday-trial Worker. The bare domain detects mobile visitors.

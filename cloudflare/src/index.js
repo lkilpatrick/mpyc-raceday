@@ -53,6 +53,22 @@ export default {
       return entryResponse(request, env);
     }
     switch (url.pathname) {
+      case "/api/race": {
+        if (request.method !== "GET") return new Response(null, {status:405});
+        const headers = {"cache-control":"no-store"};
+        try {
+          const response = await fetch(new URL("/rest/v1/rpc/public_race_display", env.SUPABASE_URL), {
+            method: "POST", body: "{}",
+            headers: {apikey: env.SUPABASE_PUBLISHABLE_KEY, "Content-Type":"application/json"},
+            signal: AbortSignal.timeout(6000),
+          });
+          if (response.status === 204) return json(null, {headers});
+          if (response.ok) return json(await response.json(), {headers});
+        } catch {
+          // Fail closed. Never substitute the authenticated position feed.
+        }
+        return json(null, {status:503, headers});
+      }
       case "/api/health":
         return json({
           ok: true,

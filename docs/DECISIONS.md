@@ -1,5 +1,15 @@
 # RaceDay decision log
 
+## Public race display
+
+A public spectator has no membership or direct GPS table access. An RC chair or
+web admin must start the broadcast for an event. The database exposes only the
+published event title, course, club short name and delayed anonymous tracks.
+Both GPS time and server receipt must be at least five minutes old, even after
+racing. Re-enabling starts a new window and rotates boat aliases. Only one event
+per club may be on air. A broadcast expires after 12 hours. Local simulation
+uses the same display with a separate virtual clock and fictional data.
+
 ## 2026-12-12 Supabase screens, storage, weather, email
 
 Screens call the backend-neutral domain repositories directly; no new

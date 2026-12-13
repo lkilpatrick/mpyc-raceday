@@ -65,3 +65,39 @@ The standard npm deploy command remains specific to MPYC.
 Additional clubs currently get signup, account access and administrator
 approvals. Legacy MPYC screens remain isolated until their data dependencies
 are migrated. Account creation never imports Firebase passwords.
+
+## Public race display and local simulator
+
+From the cloudflare directory run `npm run simulate` with Node 22 or newer.
+This starts an isolated preview on the Razer loopback interface. There is no
+database setup for the demo. A prior Flutter web build is needed only for
+the login page. The simulator files stay outside the deployed static assets.
+
+- http://127.0.0.1:8789/sim/ controls playback and individual devices.
+- http://127.0.0.1:8789/watch/ opens the clubhouse screen.
+- http://127.0.0.1:8789/watch/?screen=2 opens the second spectator.
+- http://127.0.0.1:8789/ offers Watch race without signing in.
+
+Playback opens mid-race at 10x. Restart begins with a five-minute sequence.
+Public screens initially buffer for five race minutes (30 seconds at 10x).
+The race clock measures time from the Class A gun. B starts three minutes
+later. Show results jumps past the last delayed finish. Seek resets outages.
+Turn off Loop to hold the final results. Stop the server with Ctrl+C.
+
+Course 29 uses MY1, C to port and X from the MPYC seed. The shore is
+schematic. Six software skipper trackers (four iOS, two Android) generate
+synthetic GPS and tacks. Four crew log milestones. An iOS official runs the
+start flags and an Android official records finishes. Two spectator clients
+poll on different schedules. OS labels identify scenarios, not OS emulators.
+These are line honors, without handicap scoring.
+
+### Real broadcast (requires a separate approved release)
+
+Use the public_race migration and the Worker with the matching Flutter build.
+Select a course before enabling Public broadcast in web event details.
+An RC chair or web admin can stop it there. The event title and primary
+course are public immediately. No raw keys, names of sailors or live feeds
+are shared. Frames carry a rolling three-minute track history ending five
+minutes ago, updated every ten seconds, with per-broadcast aliases. No
+synthetic results appear on real broadcasts. Test with an isolated project
+using supabase/tests/public_race_test.sql and actual GPS uploads before launch.

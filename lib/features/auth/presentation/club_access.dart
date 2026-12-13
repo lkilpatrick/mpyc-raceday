@@ -383,6 +383,25 @@ class _AccountFormState extends ConsumerState<AccountForm> {
                 child: Text(busy ? 'Please wait...' : title),
               ),
               if (action == AccountAction.login) ...[
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.sailing_outlined),
+                  label: const Text('Watch race · 5 min delay'),
+                  onPressed: () async {
+                    final destination = kIsWeb
+                        ? Uri.base.resolve('/watch/')
+                        : Uri.parse('${AppConfig.siteUrl}/watch/');
+                    if (!await launchUrl(
+                          destination,
+                          webOnlyWindowName: '_self',
+                        ) &&
+                        mounted) {
+                      setState(
+                        () => message =
+                            'Open the club website to watch the race.',
+                      );
+                    }
+                  },
+                ),
                 TextButton(
                   onPressed: busy ? null : () => select(AccountAction.signup),
                   child: const Text('Create account'),

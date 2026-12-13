@@ -1,5 +1,27 @@
 # RaceDay handoff · 2026-12-12
 
+## Codex | Razer PC | feature/public-race-display | Local only
+
+Based on c010a9a (Mac). Owner requested local build and testing only.
+No production migration, Worker deployment, real race publication or native
+device sign-in. Keep the other checkpoints below. See cloudflare/README.md
+for the local simulator and approval boundary.
+
+- Start with npm run simulate from cloudflare. Open http://127.0.0.1:8789/sim/
+  and /watch/. Two spectator clients receive delayed frames. There are 14
+  software actors, no native OS emulation. The simulator never contacts
+  Supabase. The standard Flutter login build still points at its configured
+  backend. Do not sign in to view the race.
+- Production path prepared separately: opt-in event via Public broadcast in
+  event detail, Worker /api/race and migration 20261213010000. Check this
+  against staging with actual skipper uploads before a release. Only the
+  simulator shows class standings and finish times.
+- Checks: pub get, analyze, 368 Flutter tests, 45 package tests, 17 Node tests,
+  release web and Android debug builds passed. Signup and broadcast SQL tests
+  passed in isolated PGlite with mock Supabase schemas. Chrome tested local
+  login button, mobile landing, controls, delayed finishes, full screen and
+  mocked real/idle displays. No iOS build on Razer.
+
 **Antigravity · Mac · `integration/raceday` · 2026-12-12 16:28 PST · iOS Simulator build & Apple Maps verified**
 
 ### Done (since `6482282`)

@@ -5,6 +5,7 @@
   "scripts": {
     "build:web": "node build-web.js",
     "dev": "wrangler dev",
+    "simulate": "node simulator/server.js",
     "deploy": "wrangler deploy",
     "test": "node --test test/*.test.js",
     "predeploy": "node stage-assets.js"
