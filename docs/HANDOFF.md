@@ -67,8 +67,11 @@ with this section, this section wins.
   `node --test site/test/*.test.mjs`. PR #31 merged to main (`36d7437`) and is live
   at https://mpyc-raceday.app/docs/.
 - `claude/signin-docs-button`: web sign-in page gets a "Learn more" heading and a
-  Docs button (MPYC builds only) under Forgot password, opening `/docs/`. Waiting
-  for Luke's yes to merge.
+  Docs button (MPYC builds only) under Forgot password, opening `/docs/`. Merged
+  (PR #32, `27ca4dc`) and live.
+- `claude/signal-number-coming-soon`: docs site and user guides list signal number
+  sign-in as Coming soon beside Clubspot sign-in (the live sign-in gate,
+  `ClubAccess`, takes email only). Docs only; waiting for Luke's yes to merge.
 - [PR #29](https://github.com/lkilpatrick/mpyc-raceday/pull/29) `claude/ios-device-signing`:
   docs only (IOS_DEVICE_TESTING.md), ready to merge.
 
