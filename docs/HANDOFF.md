@@ -153,7 +153,7 @@ for the local simulator and approval boundary.
   - Android: added `com.google.android.geo.API_KEY` manifest placeholder in `android/app/src/main/AndroidManifest.xml` injected from `GOOGLE_MAPS_ANDROID_API_KEY` (env var or repo-root `.env`) in `android/app/build.gradle.kts` (key is never committed).
   - iOS: added `io.flutter.embedded_views_preview = true` in `ios/Runner/Info.plist` and uncommented `platform :ios, '15.0'` in `ios/Podfile`. `ios/Runner/AppDelegate.swift` confirmed free of Firebase imports.
 - **On-Water Safety Check-In / Check-Out (Skipper, Crew, RC):**
-  - Added Supabase migration `supabase/migrations/20261213021500_water_checkins.sql` (`public.water_checkins` with club-scoped RLS + Realtime publication; **needs `supabase db push` or SQL Editor run on `gcwmbckpxspesswvxmeh`**).
+  - Added & applied Supabase migration `supabase/migrations/20261213021500_water_checkins.sql` (`public.water_checkins` with club-scoped RLS + Realtime publication; live on `gcwmbckpxspesswvxmeh`).
   - Added `lib/features/water_checkin/` (`WaterCheckinService`, `water_checkin_providers.dart`, `WaterCheckinCard` + live On/Off Water roster sheet with RC "Mark Ashore" override, and 30-minute safety check-in reminder anchored to the first check-in of the day via `flutter_local_notifications` + foreground dialog).
   - Wired into `skipper_home_screen.dart`, `crew_home_screen.dart`, and `rc_home_screen.dart`. Unit tests in `test/unit/water_checkin/water_checkin_test.dart` (`flutter analyze` clean, 372/372 tests passing).
 - **Course mini-maps & expandable mark list:**
