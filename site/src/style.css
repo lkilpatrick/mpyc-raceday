@@ -50,6 +50,7 @@ code { font-size: 0.9em; background: #eef1f4; padding: 0.1em 0.35em; border-radi
 .site-nav { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 8px 0; }
 .site-nav a { color: #c9d6e3; text-decoration: none; padding: 6px 10px; border-radius: 8px; font-weight: 500; }
 .site-nav a:hover, .site-nav a[aria-current="page"] { color: var(--white); background: rgba(255, 255, 255, 0.08); }
+.site-nav a.button, .site-nav a.button:hover { background: var(--teal); }
 
 /* Buttons */
 .button {
@@ -107,6 +108,8 @@ code { font-size: 0.9em; background: #eef1f4; padding: 0.1em 0.35em; border-radi
 .section.alt { background: var(--white); }
 .section.dark { background: var(--navy-deep); color: var(--white); }
 .section.dark .muted, .section.dark .eyebrow { color: #9fb0c2; }
+.section.dark a:not(.button) { color: var(--teal); }
+.section.dark a:not(.button):hover { color: var(--white); }
 .section h2 { font-size: clamp(1.7rem, 3vw, 2.4rem); line-height: 1.15; margin: 0 0 14px; letter-spacing: -0.01em; }
 .section-intro { max-width: 720px; margin-bottom: 40px; }
 .section-intro p { font-size: 1.1rem; margin: 0; }
