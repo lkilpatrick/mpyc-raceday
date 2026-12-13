@@ -199,6 +199,8 @@ export function build() {
     'index.html': ['home', 'MPYC Race Day', 'Run club racing from one app: courses, starts, check-in, finishes, live tracking and results.'],
     'features.html': ['features', 'Features', 'Everything MPYC Race Day does for the race committee, racers, members ashore and club officers.'],
     'app.html': ['app', 'See the app', 'The MPYC Race Day desktop views, the live demo and the splash screen.'],
+    'privacy.html': ['privacy', 'Privacy Policy', 'Privacy policy and account deletion instructions for MPYC Race Day.'],
+    'support.html': ['support', 'Support', 'Help, user guides and contact information for MPYC Race Day.'],
   };
   for (const [file, [active, title, description]] of Object.entries(pages)) {
     const body = readFileSync(join(src, 'pages', file), 'utf8');

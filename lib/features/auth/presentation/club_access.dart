@@ -148,6 +148,7 @@ class _ClubAccessState extends ConsumerState<ClubAccess> {
                 child: const Text('Check access'),
               ),
               const _Logout(),
+              if (current == null && !member.hasError) const _DeletePendingAccount(),
             ],
           );
         }
@@ -223,6 +224,63 @@ class _Logout extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => TextButton(
     onPressed: () => ref.read(authRepositoryProvider).signOut(),
     child: const Text('Sign out'),
+  );
+}
+
+class _DeletePendingAccount extends ConsumerStatefulWidget {
+  const _DeletePendingAccount();
+
+  @override
+  ConsumerState<_DeletePendingAccount> createState() =>
+      _DeletePendingAccountState();
+}
+
+class _DeletePendingAccountState extends ConsumerState<_DeletePendingAccount> {
+  bool _busy = false;
+
+  Future<void> _confirmAndDelete() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete account?'),
+        content: const Text(
+          'This permanently removes your unapproved account and login credentials.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            child: const Text('Delete account'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await ref.read(authRepositoryProvider).deleteAccount();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not delete account. Please try again.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => TextButton(
+    onPressed: _busy ? null : _confirmAndDelete,
+    style: TextButton.styleFrom(foregroundColor: Colors.red.shade700),
+    child: Text(_busy ? 'Deleting account...' : 'Delete account'),
   );
 }
 
@@ -501,6 +559,25 @@ class _AccountFormState extends ConsumerState<AccountForm> {
                       _displayUrl('/docs/'),
                       webOnlyWindowName: '_self',
                     ),
+                  ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      TextButton(
+                        onPressed: () => launchUrl(
+                          _displayUrl('/docs/privacy.html'),
+                          webOnlyWindowName: '_self',
+                        ),
+                        child: const Text('Privacy'),
+                      ),
+                      TextButton(
+                        onPressed: () => launchUrl(
+                          _displayUrl('/docs/support.html'),
+                          webOnlyWindowName: '_self',
+                        ),
+                        child: const Text('Support'),
+                      ),
+                    ],
                   ),
                 ],
               ] else

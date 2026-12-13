@@ -56,7 +56,7 @@ with this section, this section wins.
 - Mac Android emulator: AVD `RaceDay_Pixel_API36` (Play image, FCM works).
 
 ### Work in progress (not yet on `main`)
-- None. All feature branches and PRs through `fix/ios-map-drawn-markers` (custom drawn boats and course marks on iOS/Android maps) are merged into `main`.
+- `feat/store-submission-readiness` (Mac, 2026-12-13): adds self-service account deletion (`POST /api/account/delete` in Cloudflare Worker + in-app `Delete Account` in `ProfileScreen` and pending-approval gate in `ClubAccess`), hides `Open Member Portal` until Clubspot is enabled, adds `privacy.html` (with `#delete-account`) and `support.html` to the `/docs/` site, adds iOS `ITSAppUsesNonExemptEncryption=false` + `PrivacyInfo.xcprivacy`, and sets Android `allowBackup=false`. Ready to merge to `main` so `/docs/privacy.html`, `/docs/support.html`, and `/api/account/delete` go live for App Store & Google Play registration.
 
 ### Open items (owner = who must act)
 1. **Release signing and stores** (Luke): iOS distribution signing and TestFlight;
@@ -111,6 +111,15 @@ with this section, this section wins.
 ---
 
 ## History
+
+**Antigravity · Mac · `feat/store-submission-readiness` · 2026-12-13 · App Store & Google Play compliance (account deletion, privacy/support docs, iOS privacy manifest)**
+
+- Added `POST /api/account/delete` in `cloudflare/src/account.js` (+ 4 unit tests in `cloudflare/test/account.test.js`) verifying the caller's Supabase bearer token before calling Supabase Auth Admin delete with `SUPABASE_SERVICE_ROLE_KEY`.
+- Added `AuthRepository.deleteAccount()` + in-app **Delete Account** confirmation flow in `ProfileScreen` (requiring `DELETE`) and on the pending-approval gate in `ClubAccess`.
+- Hid **Open Member Portal** in `ProfileScreen` unless Clubspot is enabled with a real `https://` `portalUrl` in `club_settings`, and added **Privacy Policy** and **Help & Support** links on `ProfileScreen` and the sign-in screen.
+- Added `site/src/pages/privacy.html` (with `#delete-account` anchor) and `site/src/pages/support.html` to the Cloudflare docs site (`/docs/privacy.html` and `/docs/support.html`) and footer.
+- Added `ITSAppUsesNonExemptEncryption = false` to `ios/Runner/Info.plist`, created & registered `ios/Runner/PrivacyInfo.xcprivacy` in Xcode Resources, and set `android:allowBackup="false"` in `AndroidManifest.xml`.
+- Verified: `flutter analyze` clean, `flutter test` 481/481 (including `profile_store_compliance_test.dart`), Worker 31/31, Functions 5/5, docs site 5/5, `plutil -lint` + `xcodebuild -list` clean, release web build, Android debug APK.
 
 **Antigravity · Mac · `fix/ios-map-drawn-markers` · 2026-12-13 · Custom drawn boats and course marks on iOS Apple Maps & Android Google Maps**
 
