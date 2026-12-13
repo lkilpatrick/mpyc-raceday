@@ -48,6 +48,30 @@ class _WebShellState extends ConsumerState<WebShell> {
         ),
       );
     }
+    // Wide admin tables and filters need room even in a phone browser.
+    if (const {
+      '/members',
+      '/event-checkins',
+      '/race-events',
+      '/crew-management',
+      '/reports',
+      '/checklists-history',
+      '/maintenance-manage',
+      '/incidents',
+      '/weather-logs',
+      '/fleet-management',
+      '/maintenance-reports',
+    }.contains(widget.activeRoute)) {
+      return LayoutBuilder(
+        builder: (_, size) {
+          if (size.maxWidth >= 1000) return widget.child;
+          return SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: SizedBox(width: 1000, child: widget.child),
+          );
+        },
+      );
+    }
     return widget.child;
   }
 
@@ -130,7 +154,7 @@ class _WebShellState extends ConsumerState<WebShell> {
         : null;
 
     return WebScaffold(
-      title: branding.appTitle,
+      title: AppConfig.localDemo ? 'Race Day Demo' : branding.appTitle,
       logoAsset: branding.logoAsset,
       onAccounts: AppConfig.useSupabase && member?.isWebAdmin == true
           ? () => showDialog<void>(
@@ -159,8 +183,11 @@ class _WebShellState extends ConsumerState<WebShell> {
       onSignOut: _handleSignOut,
       sidebar: WebSidebar(
         activeRoute: activeItem.route,
-        isCollapsed: _isCollapsed,
-        onSelected: (item) => context.go(item.route),
+        isCollapsed: width >= 700 && _isCollapsed,
+        onSelected: (item) {
+          if (width < 700) Navigator.of(context).pop();
+          context.go(item.route);
+        },
         userRoles: userRoles,
         onSignOut: _handleSignOut,
       ),

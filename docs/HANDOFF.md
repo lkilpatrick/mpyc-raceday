@@ -50,6 +50,7 @@ with this section, this section wins.
 - Mac Android emulator: AVD `RaceDay_Pixel_API36` (Play image, FCM works).
 
 ### Work in progress (not yet on `main`)
+- `codex/web-demo-review` (Mac, 2026-12-13) has local December demo fixtures, responsive admin navigation and bookmarked web routes. See [December demo](DECEMBER_DEMO.md).
 - [PR #30](https://github.com/lkilpatrick/mpyc-raceday/pull/30) `claude/race-abandon-fixes`
   (merged to `main` as `f0977b7`; production deploy status not checked here)
   (Claude cloud thread "Fix race cancel and postpone bugs"): cancel / abandon /
@@ -115,6 +116,14 @@ with this section, this section wins.
 ---
 
 ## History
+
+**Codex · Mac · `codex/web-demo-review` · 2026-12-13 · Web demo QA based on 36d7437**
+
+- Isolated Supabase project `rdwebdemo`, web preview at http://127.0.0.1:8175/ on this Mac. The temporary stack, local-only account and defines are outside Git. Use the runbook to recreate it. No production data changes, external sync or deployment.
+- Seed now ties skippers, crew, race counts, check-ins, schedules, repairs, checklists, rule references and broadcasts to the December events. Repeated local SQL loads passed `supabase/seed/verify_december_demo.sql`. Older demo member IDs keep their identity fields, so the four original local accounts were backfilled via the local admin. Start with a fresh stack for complete identities.
+- Verified all 26 static admin routes in Chrome, all seven report tabs, sample roster preview, sign-in, replay and delayed viewer. Cold links to Reports and Race Events now survive authentication startup. Verified the drawer on a 390 px viewport. Wide tables scroll horizontally. Removed the inactive notification icon. Public Course 29 restart and all three replays passed at 390 and 1440 px, including stepping and scrubbing.
+- The local profile uses explicit demo weather. The real Windy iframe returned 403 during the initial local test. Live station delivery, real Clubspot sync and outbound mail were outside this demo pass. Leave the live viewer idle until an actual broadcast.
+- Flutter 3.38.5 pub get, analyze, 463 tests, domain/UI/backend packages (32/5/10), web profile and release builds, Worker (27), Functions (5), docs build and tests (4) passed. Mobile builds skipped for this web pass.
 
 **Claude · Mac · `claude/race-abandon-fixes` (PR #30 → `main`) · 2026-12-13 10:15 PST · Race cancel/postpone/abandon, Cancel & reset, check-in contrast**
 
