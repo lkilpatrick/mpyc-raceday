@@ -23,8 +23,10 @@ the newest reset link in the same browser. Each link works once.
 ## 2. Sign in
 
 - **Web:** sign in at mpyc-raceday.app with your email and password.
-- **Phone app (Coming soon to the stores):** sign in with your email or your
-  club signal number and your MPYC account password.
+- **Phone app (Coming soon to the stores):** sign in with your email and your
+  MPYC account password.
+
+Signing in with your club signal number or a Clubspot account is **Coming soon**.
 
 ## 3. Pick your mode
 

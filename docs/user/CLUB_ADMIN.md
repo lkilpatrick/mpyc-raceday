@@ -32,8 +32,8 @@ The **Sync Dashboard** previews the club roster from Clubspot and matches it
 to verified accounts. An administrator reviews duplicates and inactive
 records, then approves the matches. The import never creates logins, changes
 roles or writes back to Clubspot. It needs the club's Clubspot API key and
-club ID in **System Settings**. Signing in with a Clubspot account is
-**Coming soon**.
+club ID in **System Settings**. Signing in with a Clubspot account or a
+club signal number is **Coming soon**.
 
 ## Plan the season (RC Chair)
 
@@ -101,5 +101,6 @@ CSV export.
 - Text message (SMS) alerts
 - Sending finalized results straight into Clubspot scoring
 - Signing in with a Clubspot account
+- Signing in with a club signal number
 - Boat registration through the app
 - Race Day for other yacht clubs, each with its own private setup
