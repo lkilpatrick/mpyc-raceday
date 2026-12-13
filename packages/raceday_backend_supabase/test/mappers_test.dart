@@ -157,7 +157,11 @@ void main() {
     expect(seen.url.path, '/rest/v1/rpc/delayed_positions');
     expect(jsonDecode(seen.body), {'p_event': 'e1'});
     expect(first.single.boatName, 'Answer');
-    expect(first.single.updatedAt, DateTime.utc(2026, 6, 3, 18, 40));
+    expect(
+      first.single.updatedAt!.isAtSameMomentAs(DateTime.utc(2026, 6, 3, 18, 40)),
+      isTrue,
+    );
+    expect(first.single.updatedAt!.isUtc, isFalse); // shown in local time
     await client.dispose();
   });
 }

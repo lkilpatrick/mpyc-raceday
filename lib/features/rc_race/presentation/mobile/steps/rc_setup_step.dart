@@ -617,7 +617,7 @@ class _FleetCourseCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          '${selectedCourse.windDirectionBand} · ${selectedCourse.distanceNm} nm · ${selectedCourse.sequenceMarks.length} marks',
+                          '${selectedCourse.windBandShort} · ${selectedCourse.distanceNm} nm · ${selectedCourse.markCountLabel}',
                           style: TextStyle(
                             fontSize: 12,
                             color: Colors.grey.shade700,

@@ -194,7 +194,9 @@ class _TodaysRaceCard extends ConsumerWidget {
                     ],
                   ),
                   const SizedBox(height: 12),
-                  Row(
+                  Wrap(
+                    spacing: 16,
+                    runSpacing: 4,
                     children: [
                       // Course
                       _MiniStat(
@@ -203,7 +205,6 @@ class _TodaysRaceCard extends ConsumerWidget {
                             ? courseLabel
                             : 'No course',
                       ),
-                      const SizedBox(width: 16),
                       // Fleet size
                       _FleetSizeStat(eventId: eventId),
                     ],
@@ -335,9 +336,10 @@ class _WeatherCard extends ConsumerWidget {
                   const SizedBox(height: 10),
                   Row(
                     children: [
-                      // Wind direction arrow
+                      // Points the way the wind blows (from + 180°), like
+                      // the Live and Weather screens.
                       Transform.rotate(
-                        angle: dir * 3.14159 / 180,
+                        angle: (dir + 180) * 3.14159 / 180,
                         child: const Icon(
                           Icons.navigation,
                           size: 36,

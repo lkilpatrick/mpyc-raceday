@@ -8,6 +8,7 @@ import 'package:raceday_domain/data.dart' show CheckinStatus;
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../../../core/backend_providers.dart';
+import '../../../../core/location_stream.dart';
 import '../../../../core/race_day_providers.dart';
 
 import '../../../auth/data/auth_providers.dart';
@@ -107,11 +108,9 @@ class _SkipperRaceScreenState extends ConsumerState<SkipperRaceScreen> {
     unawaited(WakelockPlus.enable());
     setState(() => _trackingActive = true);
 
-    _positionSub = Geolocator.getPositionStream(
-      locationSettings: const LocationSettings(
-        accuracy: LocationAccuracy.bestForNavigation,
-        distanceFilter: 5,
-      ),
+    _positionSub = positionUpdates(
+      accuracy: LocationAccuracy.bestForNavigation,
+      distanceFilter: 5,
     ).listen(_onPosition);
 
     _elapsedTimer = Timer.periodic(const Duration(seconds: 1), (_) {

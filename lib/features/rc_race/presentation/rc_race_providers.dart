@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/backend_providers.dart';
+import '../../../core/clock.dart';
 import '../data/models/race_session.dart';
 import '../data/rc_race_repository.dart';
 import '../data/rc_race_repository_domain.dart';
@@ -20,10 +21,7 @@ final rcRaceRepositoryProvider = Provider<RcRaceRepository>((ref) {
 
 final todaysSessionProvider = StreamProvider.autoDispose<RaceSession?>((ref) {
   // Both repositories capture the local date when the stream is created.
-  final now = DateTime.now();
-  final tomorrow = DateTime(now.year, now.month, now.day + 1);
-  final rollover = Timer(tomorrow.difference(now), () => ref.invalidateSelf());
-  ref.onDispose(rollover.cancel);
+  refreshAtMidnight(ref);
   final club = ref.watch(currentClubProvider);
   if (club.isLoading) return const Stream.empty();
   if (club.hasError || club.value == null) {

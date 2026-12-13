@@ -174,7 +174,7 @@ class DemoModeService {
           'session_status': 'setup',
           'course_id': null,
           'course_selected_at': null,
-          'current_start_id': null,
+          'race_start_id': null, // race_events has no current_start_id
           'started_at': null,
           'start_method': null,
           'abandoned_at': null,
@@ -191,6 +191,9 @@ class DemoModeService {
     await _db.from('race_starts').delete().eq('event_id', eventId);
     await _db.from('boat_checkins').delete().eq('event_id', eventId);
     await _db.from('fleet_broadcasts').delete().eq('event_id', eventId);
+    // The last run's simulated tracks, so the next run starts clean.
+    await _db.from('live_positions').delete().eq('event_id', eventId);
+    await _db.from('track_points').delete().eq('event_id', eventId);
 
     final boatIds = await _ensureDemoBoats(clubId);
     await _insertSampleCheckins(clubId, eventId, boatIds, uid);
