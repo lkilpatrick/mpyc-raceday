@@ -75,7 +75,8 @@ in [AGENTS.md](../AGENTS.md). Switching agents is manual. Only pushed work is
 available on the other machine.
 
 Development branch commits and pushes are authorized. Main changes and
-production deployment require explicit approval because main deploys Firebase.
+production deployment require explicit approval because every push to main
+deploys the production Worker (updated 2026-12-13; main used to deploy Firebase).
 
 ## 2026-12-12 · Platform direction · Owner selected
 
@@ -89,6 +90,7 @@ Repository interfaces and a build flag allow race workflows to move in stages
 while other features still use Firebase. Test both paths before changing the
 default. The bootstrap comment anticipates retaining Firebase Cloud Messaging.
 The final push provider and production cutover are still open decisions.
+Superseded 2026-12-13: Firebase removed except FCM (see Push notifications below).
 
 For new entries include date, status, decision, rationale, consequences and
 the relevant PR or commit. Mark superseded decisions and link replacements.
@@ -107,3 +109,20 @@ signup and require verified email plus admin-assigned roles. No open viewer
 enrollment. The first administrator is designated by an operator in the
 private deployment table and can claim access once. Never put the address
 or admin keys into a client bundle. A Firebase UID is not a Supabase UUID.
+
+## 2026-12-13 · Firebase removed except push · Implemented on main
+
+Status: implemented. Firestore, Firebase Auth, Functions, Hosting, rules and
+native Google services config were removed and `integration/raceday` merged to
+`main` (owner-approved). Production is the Cloudflare Worker plus Supabase.
+PRs #2, #21, #23 and #24 were closed as superseded.
+
+## 2026-12-13 · Push notifications via FCM and the club Worker · PR #25
+
+Status: implemented and deployed; end-to-end device test pending. Owner chose
+Option A: Firebase Cloud Messaging for iOS and Android, sent by each club's
+Worker through FCM HTTP v1 with a service account. Supabase triggers queue
+`push_outbox`; the Worker drains it on a one-minute cron or an instant pg_net
+ping. Consequence: `firebase_core` and `firebase_messaging` stay in the app and
+each club needs a Firebase project, APNs key and Worker secrets. See
+[plan](PUSH_NOTIFICATIONS_PLAN.md) and [setup](PUSH_SETUP.md).

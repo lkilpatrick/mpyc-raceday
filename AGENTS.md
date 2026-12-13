@@ -1,6 +1,9 @@
 # RaceDay working agreement
 
-Codex and Claude Code share this repository across the Razer PC and Mac.
+Codex, Claude Code and Gemini (Antigravity) share this repository across the
+Razer PC, the Mac and Claude cloud sessions. Antigravity commits are authored
+"Luke Kilpatrick", so read commit messages and HANDOFF entries, not authors,
+to tell who did what.
 Treat "pick up where the other agent left off" as a request to resume the
 latest relevant checkpoint. Chat history and local changes do not travel with Git.
 
@@ -17,7 +20,8 @@ latest relevant checkpoint. Chat history and local changes do not travel with Gi
    gh pr list --json number,title,headRefName,baseRefName
    ```
 
-2. Read [HANDOFF](docs/HANDOFF.md), [PROJECT_CONTEXT](docs/PROJECT_CONTEXT.md),
+2. Read the "Current state" section of [HANDOFF](docs/HANDOFF.md), then
+   [HANDOFF](docs/HANDOFF.md) history as needed, [PROJECT_CONTEXT](docs/PROJECT_CONTEXT.md),
    [DECISIONS](docs/DECISIONS.md) and [ROADMAP](docs/ROADMAP.md). Check for a
    newer handoff on the requested task's branch. Use `git show HASH:docs/HANDOFF.md`
    and `git branch -r --contains HASH` with a hash from the log. Inspect commits
@@ -26,7 +30,7 @@ latest relevant checkpoint. Chat history and local changes do not travel with Gi
 3. Resume on the named working branch, or create a development branch for new
    work. Fast-forward only when safe. Preserve local edits and use a separate
    worktree if needed. Avoid rewriting shared history. If the branch predates
-   these files, read them from `origin/docs/agent-handoff` with `git show`
+   these files, read them from `origin/main` with `git show`
    and bring the six files into the new working branch before checkpointing.
    Keep any newer instructions or handoff entries.
 
@@ -47,13 +51,18 @@ latest relevant checkpoint. Chat history and local changes do not travel with Gi
   assigned work. Use `git push -u origin HEAD` on a new branch and verify the
   remote tip matches HEAD. Report any unpushed work with machine and branch.
 - Explicit owner approval is required to merge or push to main or deploy to
-  production. Production runs on Cloudflare Workers (`cloudflare/`) and
-  Supabase (`supabase/`); Firebase has been completely removed. Keep live data
-  intact. Use isolated test environments for migrations.
+  production. Every push to `main` deploys production automatically through
+  `.github/workflows/cloudflare-deploy.yml`. Production runs on Cloudflare
+  Workers (`cloudflare/`) and Supabase (`supabase/`). Firebase is used only for
+  Firebase Cloud Messaging push (`lib/core/push/`, `cloudflare/src/push.js`);
+  Firestore, Firebase Auth, Functions and Hosting are gone. Keep live data
+  intact. Use isolated test environments for migrations. Applying a Supabase
+  migration to the live project also needs owner approval.
 
 ## Checks by scope
 
-Follow the checked-out branch's CI. Run `flutter pub get`, `flutter analyze`,
+Follow the checked-out branch's CI (Flutter 3.38.5 is pinned; newer Flutter
+cannot resolve the locked dependencies). Run `flutter pub get`, `flutter analyze`,
 `flutter test` and the package tests in `.github/workflows/flutter-ci.yml`.
 Build web with `flutter build web --release -t lib/main_web.dart`.
 For Android use `flutter build apk --debug -t lib/main_mobile.dart` on Razer or Mac
