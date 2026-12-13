@@ -184,6 +184,10 @@ for the local simulator and approval boundary.
   - Wired all 5 mobile map widgets to `RaceMapView`: `spectator_screen.dart`, `rc_home_screen.dart`, `rc_running_step.dart`, `course_map_widget.dart`, and `race_replay_viewer.dart`.
   - Android: added `com.google.android.geo.API_KEY` manifest placeholder in `android/app/src/main/AndroidManifest.xml` injected from `GOOGLE_MAPS_ANDROID_API_KEY` (env var or repo-root `.env`) in `android/app/build.gradle.kts` (key is never committed).
   - iOS: added `io.flutter.embedded_views_preview = true` in `ios/Runner/Info.plist` and uncommented `platform :ios, '15.0'` in `ios/Podfile`. `ios/Runner/AppDelegate.swift` confirmed free of Firebase imports.
+- **Real CARTO map & stationary marks for `/watch/` (demo + live) and real marks for mobile `DemoGpsService`:**
+  - Replaced fake schematic SVG coastline in `web/watch/screen.mjs` with Web Mercator CARTO Voyager basemap tiles (`basemaps.cartocdn.com`) in a static `<g id="static-layer">` locked to the course marks so marks never move or flicker; only boats and trails redraw on `<g id="dynamic-layer">`.
+  - Updated `lib/features/demo/demo_gps_service.dart` to load real club marks from Supabase (`marks` + selected `courses.sequence`) so demo boats sail the real course marks on Google Maps (Android), Apple Maps (iOS), and CARTO (web/desktop).
+  - Deployed Worker Version ID `47bdc69b-0c8e-432c-899b-f8a7968568cf` to `mpyc-raceday.app` (`flutter analyze` clean, Worker `npm test` passed, web release built).
 - **CI deployment switched to Cloudflare:**
   - Added `.github/workflows/cloudflare-deploy.yml` (`push` to `main` + `workflow_dispatch`): runs `flutter pub get`, Worker `npm ci && npm test`, `npm run build:web` (`CARTO_BASEMAPS_API_KEY`), and `npm run deploy` (`CLOUDFLARE_ACCOUNT_ID` + `CLOUDFLARE_API_TOKEN`, both verified in GitHub Secrets).
   - Switched `.github/workflows/firebase-deploy.yml` to manual `workflow_dispatch` only so merging `integration/raceday` into `main` will deploy Cloudflare instead of legacy Firebase.

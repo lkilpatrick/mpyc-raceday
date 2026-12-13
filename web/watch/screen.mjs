@@ -1,9 +1,9 @@
 const $ = (id) => document.getElementById(id);
-const svg = (tag, attrs, text) => {
+const svg = (tag, attrs, text, parent = $("map")) => {
   const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
   if (text != null) el.textContent = text;
-  $("map").append(el);
+  parent.append(el);
   return el;
 };
 const color = (b) => (b.fleet === "B" ? "#ffbb68" : "#67efda");
@@ -13,17 +13,98 @@ const clock = (t) =>
   digits(Math.floor(Math.abs(t) / 60)) +
   ":" +
   digits(Math.abs(t) % 60);
-function chart({ marks, boats, demo }) {
-  $("map").replaceChildren();
-  const line = (points, stroke, width, extra = {}) =>
-    svg("polyline", {
-      points: points.join(" "),
-      fill: "none",
-      stroke,
-      "stroke-width": width,
-      ...extra,
-    });
-  const label = (x, y, s, fill = "#c5deed", size = 18) =>
+const MAP_W = 920;
+const MAP_H = 650;
+const TILE_SIZE = 256;
+const CARTO_TILE = (z, x, y) =>
+  `https://basemaps.cartocdn.com/rastertiles/voyager/${z}/${x}/${y}.png`;
+
+// Exact Web Mercator projection so real CARTO tiles align pixel-for-pixel with
+// real GPS course marks and boat tracks.
+function mercatorPx(lat, lon, zoom) {
+  const scale = TILE_SIZE * Math.pow(2, zoom);
+  const x = ((lon + 180) / 360) * scale;
+  const sinLat = Math.sin((lat * Math.PI) / 180);
+  const y =
+    (0.5 - Math.log((1 + sinLat) / (1 - sinLat)) / (4 * Math.PI)) * scale;
+  return [x, y];
+}
+
+// Locked viewport computed ONLY from stationary marks so marks NEVER move as
+// boats sail around the course.
+let lockedViewKey = "";
+let lockedView = null;
+
+function computeFixedView(marks, fallbackBoats) {
+  const anchor = marks.length ? marks : fallbackBoats;
+  if (!anchor.length) return null;
+  const key = marks.length
+    ? marks.map((m) => `${m.code}:${m.lat.toFixed(5)},${m.lon.toFixed(5)}`).join("|")
+    : "boats-only";
+  if (lockedView && lockedViewKey === key) return lockedView;
+
+  const lats = anchor.map((m) => m.lat);
+  const lons = anchor.map((m) => m.lon);
+  const minLat = Math.min(...lats);
+  const maxLat = Math.max(...lats);
+  const minLon = Math.min(...lons);
+  const maxLon = Math.max(...lons);
+  const centerLat = (minLat + maxLat) / 2;
+  const centerLon = (minLon + maxLon) / 2;
+
+  // Choose the highest integer zoom where all marks fit with generous margin
+  // so boats rounding marks stay well inside the frame without panning.
+  let zoom = 15;
+  for (let z = 16; z >= 10; z--) {
+    const [x1, y1] = mercatorPx(maxLat, minLon, z);
+    const [x2, y2] = mercatorPx(minLat, maxLon, z);
+    const spanX = Math.max(1, Math.abs(x2 - x1));
+    const spanY = Math.max(1, Math.abs(y2 - y1));
+    if (spanX <= MAP_W * 0.62 && spanY <= MAP_H * 0.62) {
+      zoom = z;
+      break;
+    }
+  }
+  const [cx, cy] = mercatorPx(centerLat, centerLon, zoom);
+  const originX = cx - MAP_W / 2;
+  const originY = cy - MAP_H / 2;
+  const metersPerPx =
+    (156543.03392 * Math.cos((centerLat * Math.PI) / 180)) /
+    Math.pow(2, zoom);
+  const pxPerNm = 1852 / metersPerPx;
+
+  lockedViewKey = key;
+  lockedView = { zoom, originX, originY, pxPerNm };
+  return lockedView;
+}
+
+let renderedStaticKey = "";
+
+function chart({ marks, boats }) {
+  const view = computeFixedView(marks, boats);
+  if (!view) return;
+  const { zoom, originX, originY, pxPerNm } = view;
+  const project = (lat, lon) => {
+    const [wx, wy] = mercatorPx(lat, lon, zoom);
+    return [wx - originX, wy - originY];
+  };
+  const point = (m) => project(m.lat, m.lon);
+  const route = marks.map(point);
+
+  const line = (points, stroke, width, extra = {}, parent) =>
+    svg(
+      "polyline",
+      {
+        points: points.join(" "),
+        fill: "none",
+        stroke,
+        "stroke-width": width,
+        ...extra,
+      },
+      null,
+      parent,
+    );
+  const label = (x, y, s, fill = "#082236", size = 18, parent) =>
     svg(
       "text",
       {
@@ -35,114 +116,153 @@ function chart({ marks, boats, demo }) {
         "font-size": size,
       },
       s,
+      parent,
     );
-  for (let i = -600; i < 1600; i += 64) {
+
+  // Render CARTO tiles + course route + stationary marks ONCE per course view
+  // so tiles never flicker and marks stay 100% fixed while only boats move.
+  let staticLayer = $("static-layer");
+  let dynamicLayer = $("dynamic-layer");
+  if (!staticLayer || !dynamicLayer || renderedStaticKey !== lockedViewKey) {
+    $("map").replaceChildren();
+    staticLayer = svg("g", { id: "static-layer" });
+    dynamicLayer = svg("g", { id: "dynamic-layer" });
+
+    const minTx = Math.floor(originX / TILE_SIZE);
+    const maxTx = Math.floor((originX + MAP_W) / TILE_SIZE);
+    const minTy = Math.floor(originY / TILE_SIZE);
+    const maxTy = Math.floor((originY + MAP_H) / TILE_SIZE);
+    const maxIndex = Math.pow(2, zoom) - 1;
+    for (let tx = minTx; tx <= maxTx; tx++) {
+      for (let ty = minTy; ty <= maxTy; ty++) {
+        if (ty < 0 || ty > maxIndex) continue;
+        const wrappedX =
+          ((tx % (maxIndex + 1)) + (maxIndex + 1)) % (maxIndex + 1);
+        svg(
+          "image",
+          {
+            href: CARTO_TILE(zoom, wrappedX, ty),
+            x: tx * TILE_SIZE - originX,
+            y: ty * TILE_SIZE - originY,
+            width: TILE_SIZE + 0.5,
+            height: TILE_SIZE + 0.5,
+          },
+          null,
+          staticLayer,
+        );
+      }
+    }
+
+    // North arrow + scale bar on dark pills for readability over map tiles.
+    svg(
+      "rect",
+      { x: 836, y: 12, width: 44, height: 68, rx: 10, fill: "#071c2bcc" },
+      null,
+      staticLayer,
+    );
+    svg(
+      "path",
+      { d: "M858 39l-10 34 10-7 10 7z", fill: "white" },
+      null,
+      staticLayer,
+    );
+    label(858, 30, "N", "#ffffff", 15, staticLayer);
+
+    const unit =
+      [0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10].find((x) => pxPerNm * x > 65) ?? 10;
+    const barW = unit * pxPerNm;
+    svg(
+      "rect",
+      {
+        x: 840 - barW - 14,
+        y: 576,
+        width: barW + 28,
+        height: 46,
+        rx: 8,
+        fill: "#071c2bcc",
+      },
+      null,
+      staticLayer,
+    );
     line(
       [
-        [i, 0],
-        [i, 650],
+        [840 - barW, 605],
+        [840 - barW, 613],
+        [840, 613],
+        [840, 605],
       ],
-      "#79adbe20",
-      1,
+      "#ffffff",
+      2,
+      {},
+      staticLayer,
     );
-    line(
-      [
-        [-600, i],
-        [1600, i],
-      ],
-      "#79adbe20",
-      1,
-    );
+    label(840 - barW / 2, 596, unit + " NM", "#ffffff", 15, staticLayer);
+
+    line(route, "#0d3b66cc", 3.5, { "stroke-dasharray": "10 8" }, staticLayer);
+    for (const [i, [x, y]] of route.entries()) {
+      svg(
+        "circle",
+        {
+          cx: x,
+          cy: y,
+          r: 10,
+          fill: "#f59e0b",
+          stroke: "#082236",
+          "stroke-width": 3.5,
+        },
+        null,
+        staticLayer,
+      );
+      const title =
+        i === 0 ? "START" : i === marks.length - 1 ? "FINISH" : "MARK";
+      const text = title + " " + marks[i].code;
+      const ly = y + (title === "FINISH" ? 36 : -26);
+      const pillW = Math.max(76, text.length * 10 + 16);
+      svg(
+        "rect",
+        {
+          x: x - pillW / 2,
+          y: ly - 17,
+          width: pillW,
+          height: 24,
+          rx: 6,
+          fill: "#071c2be6",
+        },
+        null,
+        staticLayer,
+      );
+      label(x, ly, text, "#fff4b5", 15, staticLayer);
+    }
+    renderedStaticKey = lockedViewKey;
   }
-  const all = [...marks, ...boats];
-  if (!all.length) return;
-  const meanLat = all.reduce((s, m) => s + m.lat, 0) / all.length;
-  const east = 60 * Math.cos((meanLat * Math.PI) / 180);
-  const extent = (key) => [
-    Math.min(...all.map((m) => m[key])),
-    Math.max(...all.map((m) => m[key])),
-  ];
-  const [w, e] = extent("lon"),
-    [s, n] = extent("lat");
-  const scale = Math.min(
-    685 / Math.max(0.35, (e - w) * east),
-    425 / Math.max(0.3, (n - s) * 60),
-  );
-  const project = (lat, lon) => [
-    460 + (lon - (w + e) / 2) * east * scale,
-    325 - (lat - (n + s) / 2) * 60 * scale,
-  ];
-  const point = (m) => project(m.lat, m.lon);
-  const route = marks.map(point);
-  if (demo) {
-    // Schematic shore only. Boat positions and course geometry use the seed coordinates.
-    const coast =
-      "M-500 190 L-40 190 3 248 20 318 82 374 110 431 190 484 225 539 396 600 470 650 850 720 -500 720Z";
-    for (const width of [90, 48, 20, 2])
-      svg("path", {
-        d: coast,
-        stroke: "#83c5b329",
-        "stroke-width": width,
-        fill: "#19434b",
-      });
-    label(102, 534, "CANNERY ROW", "#85acae", 14);
-    label(199, 611, "MONTEREY", "#91bfba", 17);
-    label(567, 72, "M O N T E R E Y   B A Y", "#669baa", 16);
-  }
-  svg("path", { d: "M858 39l-10 34 10-7 10 7z", fill: "white" });
-  label(858, 30, "N");
-  const unit =
-    [0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10].find((x) => scale * x > 65) ?? 10;
-  line(
-    [
-      [840 - unit * scale, 605],
-      [840 - unit * scale, 613],
-      [840, 613],
-      [840, 605],
-    ],
-    "#c0d5dd",
-    2,
-  );
-  label(840 - (unit * scale) / 2, 596, unit + " NM", "#c0d5dd", 16);
-  line(route, "#e2f5ff9c", 3, { "stroke-dasharray": "10 10" });
+
+  // Only redraw moving boat trails, boat icons, and boat labels each tick.
+  dynamicLayer.replaceChildren();
   for (const b of boats)
     line(
       b.trail.map(([lat, lon]) => project(lat, lon)),
       color(b),
       4,
-      { opacity: 0.58 },
+      { opacity: 0.85 },
+      dynamicLayer,
     );
-  for (const [i, [x, y]] of route.entries()) {
-    svg("circle", {
-      cx: x,
-      cy: y,
-      r: 10,
-      fill: "#f8e577",
-      stroke: "#082236",
-      "stroke-width": 4,
-    });
-    const title =
-      i === 0 ? "START" : i === marks.length - 1 ? "FINISH" : "MARK";
-    label(
-      x,
-      y + (title === "FINISH" ? 48 : -30),
-      title + "  " + marks[i].code,
-      "#fff4b5",
-      20,
-    );
-  }
   const labels = [];
   for (const b of boats) {
     const [x, y] = point(b),
       tone = b.stale ? "#a1adbb" : color(b);
-    svg("path", {
-      d: "M0 -17 Q13 -3 9 12 L-9 12 Q-13 -3 0 -17Z",
-      transform:
-        "translate(" + x + " " + y + ") rotate(" + (b.heading || 0) + ")",
-      fill: tone,
-      stroke: "#041a2b",
-      "stroke-width": 2.6,
-    });
+    svg(
+      "path",
+      {
+        d: "M0 -17 Q13 -3 9 12 L-9 12 Q-13 -3 0 -17Z",
+        transform:
+          "translate(" + x + " " + y + ") rotate(" + (b.heading || 0) + ")",
+        fill: tone,
+        stroke: "#041a2b",
+        "stroke-width": 2.6,
+      },
+      null,
+      dynamicLayer,
+    );
     // Keep identifiers readable even in a crowded start or finish.
     const width = String(b.id).length > 2 ? 68 : 34;
     for (let j = 0; j < 40; j++) {
@@ -177,18 +297,25 @@ function chart({ marks, boats, demo }) {
         ],
         tone,
         1.5,
+        {},
+        dynamicLayer,
       );
-      svg("rect", {
-        x: lx - width / 2,
-        y: ly - 15,
-        width,
-        height: 30,
-        rx: 9,
-        fill: "#071c2b",
-        stroke: tone,
-        "stroke-width": 2,
-      });
-      label(lx, ly + 7, b.id, tone, 19);
+      svg(
+        "rect",
+        {
+          x: lx - width / 2,
+          y: ly - 15,
+          width,
+          height: 30,
+          rx: 9,
+          fill: "#071c2b",
+          stroke: tone,
+          "stroke-width": 2,
+        },
+        null,
+        dynamicLayer,
+      );
+      label(lx, ly + 7, b.id, tone, 19, dynamicLayer);
       break;
     }
   }

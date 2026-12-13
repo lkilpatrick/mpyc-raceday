@@ -30,12 +30,13 @@ class DemoGpsService {
     _DemoBoat('DEMO-747', 'Fast Forward', 'DEMO_747'),
   ];
 
-  /// Course waypoints — a triangular course near Monterey Peninsula YC.
-  static const _baseLat = 36.6002;
-  static const _baseLon = -121.8947;
+  /// Fallback Monterey Bay coordinates (MPYC Mark 1) if club marks fail to load.
+  static const _baseLat = 36.6054;
+  static const _baseLon = -121.8869;
 
   final _rand = Random();
   final Map<String, _BoatSimState> _states = {};
+  List<(double, double)> _courseWaypoints = const [];
 
   Future<String?> _resolveClubId() async {
     if (_clubId != null && _clubId!.isNotEmpty) return _clubId;
@@ -48,26 +49,99 @@ class DemoGpsService {
     return _clubId;
   }
 
+  /// Load real club course marks from Supabase so demo boats sail the real
+  /// marks on Google Maps (Android), Apple Maps (iOS), and CARTO (web).
+  Future<void> _loadRealCourseWaypoints(String eventId) async {
+    try {
+      final clubId = await _resolveClubId();
+      if (clubId == null) return;
+      final db = Supabase.instance.client;
+      final marksRows = await db
+          .from('marks')
+          .select('code, latitude, longitude')
+          .eq('club_id', clubId);
+      final byCode = <String, (double, double)>{};
+      for (final r in marksRows) {
+        final code = r['code'] as String?;
+        final lat = (r['latitude'] as num?)?.toDouble();
+        final lon = (r['longitude'] as num?)?.toDouble();
+        if (code != null && lat != null && lon != null) {
+          byCode[code] = (lat, lon);
+        }
+      }
+      if (byCode.isEmpty) return;
+
+      // Prefer the event's selected course sequence if set.
+      final eventRow = await db
+          .from('race_events')
+          .select('course_id')
+          .eq('id', eventId)
+          .maybeSingle();
+      final courseId = eventRow?['course_id'] as String?;
+      final points = <(double, double)>[];
+      if (courseId != null && courseId.isNotEmpty) {
+        final courseRow = await db
+            .from('courses')
+            .select('sequence')
+            .eq('id', courseId)
+            .maybeSingle();
+        final seq = courseRow?['sequence'] as List?;
+        if (seq != null) {
+          if (byCode['1'] != null) points.add(byCode['1']!);
+          for (final leg in seq) {
+            if (leg is Map) {
+              final code = leg['markCode'] as String?;
+              if (code != null && byCode[code] != null) {
+                points.add(byCode[code]!);
+              }
+            }
+          }
+          if (byCode['1'] != null) points.add(byCode['1']!);
+        }
+      }
+
+      if (points.length < 2) {
+        for (final code in ['1', 'X', 'A', 'B', '1']) {
+          if (byCode[code] != null) points.add(byCode[code]!);
+        }
+      }
+      if (points.length >= 2) {
+        _courseWaypoints = points;
+      }
+    } catch (_) {
+      // Fall back to default coordinates if offline.
+    }
+  }
+
   d.TrackingRepository _repo() =>
       _tracking ??= SupabaseTrackingRepository(Supabase.instance.client);
 
-  /// Start streaming mock GPS for all 6 demo boats.
+  /// Start streaming mock GPS for all 6 demo boats around the real course marks.
   void startStreaming(String eventId) {
     if (_running) return;
     _running = true;
+    unawaited(_initAndStart(eventId));
+  }
+
+  Future<void> _initAndStart(String eventId) async {
+    await _loadRealCourseWaypoints(eventId);
+    if (!_running) return;
+    final start = _courseWaypoints.isNotEmpty
+        ? _courseWaypoints.first
+        : (_baseLat, _baseLon);
 
     for (var i = 0; i < _demoBoats.length; i++) {
       final boat = _demoBoats[i];
       _states[boat.boatKey] = _BoatSimState(
-        lat: _baseLat + (i * 0.0002) + (_rand.nextDouble() * 0.0001),
-        lon: _baseLon + (i * 0.0003) + (_rand.nextDouble() * 0.0001),
+        lat: start.$1 + (i * 0.0002) + (_rand.nextDouble() * 0.0001),
+        lon: start.$2 + (i * 0.0003) + (_rand.nextDouble() * 0.0001),
         heading: 45.0 + (i * 5.0),
         speedKnots: 4.0 + _rand.nextDouble() * 2.0,
-        waypointIndex: 0,
+        waypointIndex: _courseWaypoints.length > 1 ? 1 : 0,
       );
     }
 
-    unawaited(_emitTick(eventId, storePoints: false));
+    await _emitTick(eventId, storePoints: false);
 
     _streamTimer = Timer.periodic(const Duration(seconds: 3), (_) {
       unawaited(_advanceAllBoats(eventId));
@@ -84,23 +158,26 @@ class DemoGpsService {
 
   bool get isRunning => _running;
 
-  static const _waypoints = [
-    [0.008, 0.002],
-    [0.003, -0.008],
-    [-0.002, 0.001],
-    [0.0, 0.0],
+  static const _fallbackWaypoints = [
+    (_baseLat + 0.008, _baseLon + 0.002),
+    (_baseLat + 0.003, _baseLon - 0.008),
+    (_baseLat - 0.002, _baseLon + 0.001),
+    (_baseLat, _baseLon),
   ];
 
   Future<void> _advanceAllBoats(String eventId) async {
     if (!_running) return;
+    final waypoints = _courseWaypoints.isNotEmpty
+        ? _courseWaypoints
+        : _fallbackWaypoints;
 
     for (final boat in _demoBoats) {
       final state = _states[boat.boatKey];
       if (state == null) continue;
 
-      final wp = _waypoints[state.waypointIndex % _waypoints.length];
-      final targetLat = _baseLat + wp[0];
-      final targetLon = _baseLon + wp[1];
+      final wp = waypoints[state.waypointIndex % waypoints.length];
+      final targetLat = wp.$1;
+      final targetLon = wp.$2;
 
       final dLat = targetLat - state.lat;
       final dLon = targetLon - state.lon;

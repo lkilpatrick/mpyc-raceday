@@ -138,8 +138,15 @@ footer,
   position: relative;
   flex: 1;
   min-height: 0;
-  background: radial-gradient(at 40% 40%, #123e55, #082438);
+  background: #cde3ef;
   overflow: hidden;
+}
+#tiles {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 #map {
   position: absolute;
