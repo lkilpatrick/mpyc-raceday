@@ -1,5 +1,24 @@
 # RaceDay handoff · 2026-12-12
 
+## Codex | Razer PC | Clubspot roster
+
+Owner approved deployment with no real or fictional MPYC roster additions.
+Applied migration 20261213020000, deployed clubspot-roster and Worker
+40d2fbf0-35f6-4643-8281-d174eccf6c3d. Release JS matched and Supabase
+health passed. [Runbook](CLUBSPOT.md). The old Firebase sync URL is removed.
+No key configured and no calls to the live Clubspot API. Live SQL preview
+via service RPC returned two eligible and three held, with zero imported
+rows or syncs. Anonymous and authenticated demo requests denied on the Edge
+Function. No interactive admin login performed. Test the first actual source
+preview when the owner supplies the key and club ID through System Settings.
+Keep Supabase email and approval. No boat registration, SSO or scoring work.
+
+Checks passed: Flutter pub get, analysis, 371 app/widget tests, 45 package
+tests, 18 Worker tests, 5 Edge handler tests, Android debug and release web
+builds. Isolated PGlite with stub Vault and Auth tested signup, broadcast,
+roster import, repeat import, change detection and role preservation.
+No iOS build on Windows. No main push.
+
 ## Codex | Razer PC | Course 29 release
 
 Merged 29b4501 into integration/raceday and deployed mpyc-raceday-trial

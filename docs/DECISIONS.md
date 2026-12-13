@@ -1,5 +1,15 @@
 # RaceDay decision log
 
+## Clubspot directory import
+
+Keep email login independent from the upstream roster. The existing Supabase
+Vault setup lets an Edge Function fetch a complete roster without copying
+server credentials to Cloudflare. Require a web admin, a manual preview
+and a matching digest on confirmation. Never infer privileges from tags.
+Keep exceptions private. No login creation, role changes, automatic removal
+or Clubspot writes during import. Link unique eligible verified matches
+when approved. Clubspot identity federation and boats are separate work.
+
 ## Course 29 demo and test roles
 
 The owner selected unique passwords for 14 restricted live Auth users.

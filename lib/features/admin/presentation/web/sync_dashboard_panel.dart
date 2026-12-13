@@ -1,10 +1,7 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:http/http.dart' as http;
-import 'package:mpyc_raceday/core/app_config.dart';
 import 'package:mpyc_raceday/core/backend_providers.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException;
 
 /// Recent Clubspot member-sync runs: `server_logs` rows of kind
 /// `member_sync`, newest first, with the run's counts in `details`.
@@ -48,8 +45,6 @@ class _SyncDashboardPanelState extends ConsumerState<SyncDashboardPanel> {
   bool _syncing = false;
   String? _syncMessage;
 
-  String? get _manualSyncUrl => AppConfig.manualSyncUrl;
-
   @override
   Widget build(BuildContext context) {
     final snapshot = ref.watch(memberSyncLogsProvider);
@@ -69,11 +64,10 @@ class _SyncDashboardPanelState extends ConsumerState<SyncDashboardPanel> {
                     style: Theme.of(context).textTheme.headlineSmall,
                   ),
                 ),
-                const Icon(Icons.autorenew, size: 16),
-                const SizedBox(width: 4),
-                Text(
-                  'Auto-refresh enabled',
-                  style: Theme.of(context).textTheme.bodySmall,
+                IconButton(
+                  tooltip: 'Refresh history',
+                  onPressed: () => ref.invalidate(memberSyncLogsProvider),
+                  icon: const Icon(Icons.refresh),
                 ),
               ],
             ),
@@ -102,16 +96,26 @@ class _SyncDashboardPanelState extends ConsumerState<SyncDashboardPanel> {
               Text(_syncMessage!),
             ],
             const SizedBox(height: 12),
-            FilledButton.icon(
-              onPressed: _syncing ? null : _syncNow,
-              icon: _syncing
-                  ? const SizedBox(
-                      width: 14,
-                      height: 14,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.sync),
-              label: Text(_syncing ? 'Syncing...' : 'Sync Now'),
+            Wrap(
+              spacing: 12,
+              runSpacing: 8,
+              children: [
+                FilledButton.icon(
+                  onPressed: _syncing ? null : () => _preview(false),
+                  icon: const Icon(Icons.sync),
+                  label: Text(
+                    _syncing ? 'Checking roster...' : 'Preview Clubspot import',
+                  ),
+                ),
+                OutlinedButton(
+                  onPressed: _syncing ? null : () => _preview(true),
+                  child: const Text('Try sample preview'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Sample mode uses five fictional people. No API key or changes to club data.',
             ),
             const SizedBox(height: 16),
             Text(
@@ -129,7 +133,7 @@ class _SyncDashboardPanelState extends ConsumerState<SyncDashboardPanel> {
                   return ListTile(
                     title: Text(_formatTimestamp(row['timestamp'])),
                     subtitle: Text(
-                      'new ${row['newCount'] ?? 0} • updated ${row['updatedCount'] ?? 0} • unchanged ${row['unchangedCount'] ?? 0}',
+                      'new ${row['newCount'] ?? 0} • updated ${row['updatedCount'] ?? 0} • unchanged ${row['unchangedCount'] ?? 0}, held ${row['heldCount'] ?? 0}',
                     ),
                     trailing: errors.isEmpty
                         ? const Icon(Icons.check_circle, color: Colors.green)
@@ -150,51 +154,48 @@ class _SyncDashboardPanelState extends ConsumerState<SyncDashboardPanel> {
     );
   }
 
-  Future<void> _syncNow() async {
-    final url = _manualSyncUrl;
-    if (url == null || url.isEmpty) {
-      setState(() => _syncMessage = 'Missing MANUAL_SYNC_URL configuration.');
-      return;
-    }
+  Future<Map<String, dynamic>> _call(String action, [String? preview]) async {
+    final response = await ref
+        .read(supabaseClientProvider)
+        .functions
+        .invoke(
+          'clubspot-roster',
+          body: {'action': action, 'preview': ?preview},
+        );
+    return response.data as Map<String, dynamic>;
+  }
 
+  Future<void> _preview(bool sample) async {
     setState(() {
       _syncing = true;
       _syncMessage = null;
     });
-
     try {
-      final token = ref
-          .read(supabaseClientProvider)
-          .auth
-          .currentSession
-          ?.accessToken;
-      final response = await http.post(
-        Uri.parse(url),
-        headers: {
-          'Content-Type': 'application/json',
-          if (token != null) 'Authorization': 'Bearer $token',
-        },
-        body: jsonEncode(const <String, dynamic>{}),
+      final data = await _call(sample ? 'sample' : 'preview');
+      if (!mounted) return;
+      final confirm = await showDialog<bool>(
+        context: context,
+        builder: (_) => RosterPreview(data: data, sample: sample),
       );
-
-      if (response.statusCode >= 200 && response.statusCode < 300) {
-        final body = jsonDecode(response.body) as Map<String, dynamic>;
-        setState(() {
-          _syncMessage =
-              'Sync complete: new ${body['newCount'] ?? 0}, updated ${body['updatedCount'] ?? 0}, unchanged ${body['unchangedCount'] ?? 0}';
-        });
-      } else {
-        setState(() {
-          _syncMessage =
-              'Sync failed (${response.statusCode}): ${response.body}';
-        });
-      }
-    } catch (error) {
-      setState(() => _syncMessage = 'Sync failed: $error');
+      if (!mounted || sample || confirm != true) return;
+      final result = await _call('apply', data['preview'] as String);
+      if (!mounted) return;
+      ref.invalidate(memberSyncLogsProvider);
+      _syncMessage = 'Import complete. ${rosterCounts(result)}';
+    } on FunctionException catch (e) {
+      _syncMessage = switch (e.status) {
+        401 => 'Sign in again to continue.',
+        403 => 'A verified club administrator must run the preview.',
+        422 => 'Save a Clubspot key and club ID in System Settings first.',
+        409 => 'The roster changed. Preview it again before importing.',
+        502 =>
+          'Could not fetch a complete Clubspot roster. Check the key and club ID.',
+        _ => 'Could not complete the import. Refresh history before retrying.',
+      };
+    } catch (_) {
+      _syncMessage = 'Connection interrupted. Refresh history before retrying.';
     } finally {
-      if (mounted) {
-        setState(() => _syncing = false);
-      }
+      if (mounted) setState(() => _syncing = false);
     }
   }
 
@@ -228,6 +229,61 @@ class _MetricCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+String rosterCounts(Map<String, dynamic> data) =>
+    "${data['newCount']} new, ${data['updatedCount']} updated, ${data['unchangedCount']} unchanged, ${data['heldCount']} held";
+
+class RosterPreview extends StatelessWidget {
+  const RosterPreview({required this.data, required this.sample, super.key});
+  final Map<String, dynamic> data;
+  final bool sample;
+
+  @override
+  Widget build(BuildContext context) {
+    final review = (data['review'] as List?) ?? const [];
+    return AlertDialog(
+      title: Text(sample ? 'Sample roster preview' : 'Review Clubspot import'),
+      content: SizedBox(
+        width: 500,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                rosterCounts(data),
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                sample
+                    ? 'Fictional data only. Nothing will be saved.'
+                    : 'Only eligible active members are added or updated. No logins, roles or deletions. Held entries are kept privately for review.',
+              ),
+              if (review.isNotEmpty) ...[
+                const Divider(),
+                const Text('Review these IDs in Clubspot'),
+                for (final item in review)
+                  SelectableText("${item['id']} - ${item['reason']}"),
+              ],
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: Text(sample ? 'Close' : 'Cancel'),
+        ),
+        if (!sample && data['preview'] is String)
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Confirm import'),
+          ),
+      ],
     );
   }
 }

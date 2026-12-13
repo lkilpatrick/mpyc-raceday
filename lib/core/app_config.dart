@@ -10,14 +10,6 @@ abstract final class AppConfig {
     'OPENWEATHER_API_KEY',
   );
 
-  /// URL of the manual member sync endpoint.
-  static const manualSyncUrl = String.fromEnvironment(
-    'MANUAL_SYNC_URL',
-    defaultValue: clubSlug != 'mpyc'
-        ? ''
-        : 'https://manualmembersync-kxa7ukqkaq-uc.a.run.app',
-  );
-
   /// Supabase project URL. The default is the MPYC project; another club's
   /// build points this at its own project.
   static const supabaseUrl = String.fromEnvironment(

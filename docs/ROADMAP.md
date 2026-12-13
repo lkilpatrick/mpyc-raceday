@@ -8,8 +8,11 @@
 - [x] Deploy Member approval default and clearer email limit errors.
 - [x] Configure custom SMTP (Resend) and verify first admin login.
 - [ ] Verify signup confirmation and recovery email round trip.
-- [ ] Stage Clubspot roster by club and external ID, review duplicate or inactive
+- [x] Stage Clubspot roster by club and external ID, review duplicate or inactive
       matches and require approval before linking verified accounts.
+- [ ] Verify the first real Clubspot preview once club credentials are available.
+- [ ] Assess Clubspot as an identity provider separately from portal launch sessions.
+- [ ] Design boat registration after roster verification.
 
 This is a proposed sequence. Open PRs represent work in progress.
 

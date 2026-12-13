@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mpyc_raceday/core/backend_providers.dart';
 import 'package:raceday_domain/data.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 final _accounts = FutureProvider.autoDispose((ref) async {
   final club = await ref.watch(currentClubProvider.future);
@@ -64,6 +65,10 @@ class ClubAccounts extends ConsumerWidget {
                       }
                     }),
                   ),
+                if ((row['assigned'] as List).isEmpty)
+                  const Text(
+                    'Approval links a unique active Clubspot roster match by verified email, if available.',
+                  ),
                 const Text('Clearing every role removes club access.'),
               ],
             ),
@@ -95,11 +100,15 @@ class ClubAccounts extends ConsumerWidget {
             },
           );
       if (context.mounted) ref.invalidate(_accounts);
-    } catch (_) {
+    } catch (error) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Could not save roles. Refresh and retry.'),
+          SnackBar(
+            content: Text(
+              error is PostgrestException && error.code == 'PT409'
+                  ? 'Review the Clubspot match and sync again before approving.'
+                  : 'Could not save roles. Refresh and retry.',
+            ),
           ),
         );
       }

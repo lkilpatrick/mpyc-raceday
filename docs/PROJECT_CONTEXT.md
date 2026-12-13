@@ -1,5 +1,8 @@
 # MPYC RaceDay
 
+[Clubspot roster](CLUBSPOT.md) uses Supabase Vault, the clubspot-roster Edge
+Function and the web Sync Dashboard. No key is needed for sample preview.
+
 The MPYC public display is /watch/. For a looping demo use /watch/?demo=1.
 Live Auth test devices are simulation-only. See cloudflare/README.md.
 

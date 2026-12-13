@@ -83,7 +83,6 @@ class _ClubspotTab extends StatefulWidget {
 class _ClubspotTabState extends State<_ClubspotTab> {
   final _apiKeyCtrl = TextEditingController();
   final _clubIdCtrl = TextEditingController();
-  String _syncSchedule = 'daily';
   bool _loading = true;
   bool _keySaved = false;
 
@@ -98,7 +97,6 @@ class _ClubspotTabState extends State<_ClubspotTab> {
       final d = await ClubSettingsStore().integration('clubspot');
       _keySaved = d['apiKeySet'] == true;
       _clubIdCtrl.text = d['clubspotClubId'] as String? ?? '';
-      _syncSchedule = d['syncSchedule'] as String? ?? 'daily';
     } catch (_) {}
     if (mounted) setState(() => _loading = false);
   }
@@ -112,13 +110,13 @@ class _ClubspotTabState extends State<_ClubspotTab> {
       await store.setIntegration('clubspot', {
         'apiKeySet': _keySaved,
         'clubspotClubId': _clubIdCtrl.text.trim(),
-        'syncSchedule': _syncSchedule,
+        'syncSchedule': 'manual',
       });
       _apiKeyCtrl.clear();
-    } catch (e) {
+    } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Save failed: $e')),
+          const SnackBar(content: Text('Could not save Clubspot settings.')),
         );
       }
       return;
@@ -142,7 +140,7 @@ class _ClubspotTabState extends State<_ClubspotTab> {
   Widget build(BuildContext context) {
     if (_loading) return const Center(child: CircularProgressIndicator());
 
-    final needsSetup = !_keySaved;
+    final needsSetup = !_keySaved || _clubIdCtrl.text.trim().isEmpty;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
@@ -162,14 +160,14 @@ class _ClubspotTabState extends State<_ClubspotTab> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Clubspot API Key Required',
+                          Text('Connect Clubspot when ready',
                               style: TextStyle(
                                   fontWeight: FontWeight.bold,
                                   color: Colors.amber.shade900)),
                           const SizedBox(height: 4),
                           const Text(
-                            'Enter your Clubspot API key below to enable member sync. '
-                            'You can find this in your Clubspot admin panel under Settings > API.',
+                            'Email sign-in works without Clubspot. '
+                            'Request an API key and club ID from Clubspot support.',
                           ),
                         ],
                       ),
@@ -193,8 +191,7 @@ class _ClubspotTabState extends State<_ClubspotTab> {
                 border: const OutlineInputBorder(),
                 helperText: _keySaved
                     ? 'A key is saved (hidden). Enter a new one to replace it.'
-                    : 'Stored in the database vault; never shown again',
-                errorText: needsSetup ? 'API key is required for member sync' : null,
+                    : 'Saved in Supabase Vault. The app cannot read it back.',
               ),
             ),
           ),
@@ -210,23 +207,8 @@ class _ClubspotTabState extends State<_ClubspotTab> {
             ),
           ),
           const SizedBox(height: 12),
-          SizedBox(
-            width: 300,
-            child: DropdownButtonFormField<String>(
-              // ignore: deprecated_member_use
-              value: _syncSchedule,
-              decoration: const InputDecoration(
-                labelText: 'Sync Schedule',
-                border: OutlineInputBorder(),
-              ),
-              items: const [
-                DropdownMenuItem(value: 'hourly', child: Text('Hourly')),
-                DropdownMenuItem(value: 'daily', child: Text('Daily')),
-                DropdownMenuItem(value: 'weekly', child: Text('Weekly')),
-                DropdownMenuItem(value: 'manual', child: Text('Manual Only')),
-              ],
-              onChanged: (v) => setState(() => _syncSchedule = v ?? 'daily'),
-            ),
+          const Text(
+            'Imports are manual. Review each preview before saving any roster changes.',
           ),
           const SizedBox(height: 16),
           Row(
@@ -240,7 +222,7 @@ class _ClubspotTabState extends State<_ClubspotTab> {
               OutlinedButton.icon(
                 onPressed: () => context.go('/sync-dashboard'),
                 icon: const Icon(Icons.sync),
-                label: const Text('Manual Sync'),
+                label: const Text('Preview roster'),
               ),
             ],
           ),
