@@ -152,6 +152,9 @@ for the local simulator and approval boundary.
   - Wired all 5 mobile map widgets to `RaceMapView`: `spectator_screen.dart`, `rc_home_screen.dart`, `rc_running_step.dart`, `course_map_widget.dart`, and `race_replay_viewer.dart`.
   - Android: added `com.google.android.geo.API_KEY` manifest placeholder in `android/app/src/main/AndroidManifest.xml` injected from `GOOGLE_MAPS_ANDROID_API_KEY` (env var or repo-root `.env`) in `android/app/build.gradle.kts` (key is never committed).
   - iOS: added `io.flutter.embedded_views_preview = true` in `ios/Runner/Info.plist` and uncommented `platform :ios, '15.0'` in `ios/Podfile`. `ios/Runner/AppDelegate.swift` confirmed free of Firebase imports.
+- **CI deployment switched to Cloudflare:**
+  - Added `.github/workflows/cloudflare-deploy.yml` (`push` to `main` + `workflow_dispatch`): runs `flutter pub get`, Worker `npm ci && npm test`, `npm run build:web` (`CARTO_BASEMAPS_API_KEY`), and `npm run deploy` (`CLOUDFLARE_ACCOUNT_ID` + `CLOUDFLARE_API_TOKEN`, both verified in GitHub Secrets).
+  - Switched `.github/workflows/firebase-deploy.yml` to manual `workflow_dispatch` only so merging `integration/raceday` into `main` will deploy Cloudflare instead of legacy Firebase.
 - **On-Water Safety Check-In / Check-Out (Skipper, Crew, RC):**
   - Added & applied Supabase migration `supabase/migrations/20261213021500_water_checkins.sql` (`public.water_checkins` with club-scoped RLS + Realtime publication; live on `gcwmbckpxspesswvxmeh`).
   - Added `lib/features/water_checkin/` (`WaterCheckinService`, `water_checkin_providers.dart`, `WaterCheckinCard` + live On/Off Water roster sheet with RC "Mark Ashore" override, and 30-minute safety check-in reminder anchored to the first check-in of the day via `flutter_local_notifications` + foreground dialog).
