@@ -1,5 +1,14 @@
 # RaceDay handoff · 2026-12-13
 
+**Antigravity · Razer PC · `main` & `integration/raceday` · 2026-12-12 20:01 PST · Plain blue burgee across app**
+
+- Merged `origin/main` (`25e4d87`, PR #25 FCM push notifications) into `integration/raceday`.
+- Replaced `assets/images/burgee.png` (the California bear-flag MPYC burgee) with a plain marine-blue burgee PNG (1024×1024 RGBA) used everywhere in the app (`login_screen.dart`, `web_scaffold.dart`, `club_access.dart`, `ClubBranding.mpyc.logoAsset`).
+- Enabled `remove_alpha_ios: true` in `pubspec.yaml` (`flutter_launcher_icons`) and regenerated all Android (`mipmap-*`, `drawable-*`, `android12splash.png`), iOS (`AppIcon.appiconset` in RGB, `LaunchImage.imageset`), Web (`favicon.png`, `icons/Icon-*.png`, `splash/img/*`), and Windows (`app_icon.ico`) assets, preserving `LaunchScreen.storyboard` `scaleAspectFit` and 64pt margins.
+- Checks: `flutter analyze` (`No issues found!`), `flutter test` (`378/378`), Worker `npm test` (`25/25`).
+
+---
+
 **Claude · cloud · `claude/project-thread-qo52up` (PR #25 → `integration/raceday`) · 2026-12-12 19:55 PST · Push notifications built (Option A, owner-approved); not deployed**
 
 ### Done
