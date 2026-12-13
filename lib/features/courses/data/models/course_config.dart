@@ -136,3 +136,13 @@ class CourseConfig {
     return parts.join(' - ');
   }
 }
+
+/// "Course 12 — Windward-Leeward", or just "Course 1" when the name only
+/// repeats the number.
+String courseLabel(String? number, String? name) {
+  final n = (number ?? '').trim();
+  final title = (name ?? '').trim();
+  if (title.isEmpty) return n.isEmpty ? 'Not set' : 'Course $n';
+  if (n.isEmpty || title == 'Course $n') return title;
+  return 'Course $n — $title';
+}

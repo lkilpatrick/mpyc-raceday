@@ -124,7 +124,7 @@ class _TimingDashboardScreenState
                   children: [
                     Expanded(
                       child: FilledButton.icon(
-                        onPressed: () => context.go(
+                        onPressed: () => context.push(
                             '/timing/start/${widget.eventId}'),
                         icon: const Icon(Icons.play_arrow),
                         label: const Text('Start Sequence'),
@@ -142,7 +142,7 @@ class _TimingDashboardScreenState
                     Expanded(
                       child: OutlinedButton.icon(
                         onPressed: activeStart?.startTime != null
-                            ? () => context.go(
+                            ? () => context.push(
                                 '/timing/finish/${activeStart!.id}')
                             : null,
                         icon: const Icon(Icons.flag),
@@ -160,7 +160,7 @@ class _TimingDashboardScreenState
                     Expanded(
                       child: OutlinedButton.icon(
                         onPressed: activeStart != null
-                            ? () => context.go(
+                            ? () => context.push(
                                 '/timing/results/${activeStart.id}')
                             : null,
                         icon: const Icon(Icons.leaderboard),
