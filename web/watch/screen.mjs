@@ -387,7 +387,8 @@ async function poll() {
     ])
       $(id).replaceChildren();
     $("title").textContent = "Race tracker";
-    $("demoLink").hidden = error.message !== "idle" || location.hostname !== "mpyc-raceday.app";
+    const demoHost = ["mpyc-raceday.app", "127.0.0.1", "localhost"].includes(location.hostname);
+    $("demoLink").hidden = error.message !== "idle" || !demoHost;
     $("notice").hidden = false;
     $("notice").textContent =
       error.message === "idle"

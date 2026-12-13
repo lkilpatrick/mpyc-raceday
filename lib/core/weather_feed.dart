@@ -32,6 +32,7 @@ class WeatherFeed {
 
   /// Raw station maps (Cloud Function field names), primary first.
   Future<List<Map<String, dynamic>>> fetch() async {
+    if (AppConfig.localDemo) return _demoStations(DateTime.now().toUtc());
     final res = await _client
         .get(endpoint)
         .timeout(const Duration(seconds: 15));
@@ -149,4 +150,39 @@ class FeedWeatherRepository implements WeatherRepository {
 
   @override
   Future<String> addAlert(WeatherAlert alert) => _inner.addAlert(alert);
+}
+
+List<Map<String, dynamic>> _demoStations(DateTime now) {
+  final time = now.toIso8601String();
+  return [
+    for (final (id, name, lat, lon, wind, gust, direction, distance) in const [
+      ('harbor', 'Harbor', 36.6053, -121.8885, 11, 15, 270, 0.0),
+      ('pier', 'Pier', 36.6090, -121.8910, 12, 16, 280, 0.3),
+      ('point', 'Point', 36.6220, -121.9040, 14, 19, 292, 1.4),
+    ])
+      {
+        'stationId': id,
+        'station': {
+          'id': id,
+          'name': 'Demo · $name',
+          'lat': lat,
+          'lon': lon,
+          'distanceMi': distance,
+          'isPrimary': id == 'harbor',
+        },
+        'dirDeg': direction,
+        'speedKts': wind,
+        'gustKts': gust,
+        'speedMph': wind * 1.15078,
+        'gustMph': gust * 1.15078,
+        'tempF': 58,
+        'waterTempF': 55,
+        'humidity': 73,
+        'pressureInHg': 30.08,
+        'source': 'Demo',
+        'textDescription': 'Simulated conditions',
+        'observedAt': time,
+        'fetchedAt': time,
+      },
+  ];
 }
