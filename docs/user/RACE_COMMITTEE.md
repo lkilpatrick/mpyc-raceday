@@ -1,0 +1,153 @@
+# Race committee guide
+
+This guide is for the PRO, timer and RC crew on duty. It follows a race day
+in order. Keep the phone charged, and keep a paper backup of sail numbers and
+finish times until your club has run a few races on the app.
+
+## Before you leave the dock
+
+1. **Confirm your duty.** RC duty assignments arrive as a notification and
+   show under your schedule. Open the assignment and choose **Confirm**, or
+   **Decline** with a reason so the chair can find a replacement.
+2. **Open Race Committee mode.** On your duty day it appears in the mode
+   switcher. RC Home shows today's event, the weather and the **Run Race**
+   button.
+3. **Run your checklists.** **More > Checklists** lists the club's checklists
+   (for example the committee boat pre-departure check). Tick each item,
+   add notes, and choose **Complete & Request Sign-Off**. Critical items must
+   be ticked before you can finish.
+4. **Check the weather.** The Weather tab shows wind speed, direction, gusts,
+   temperature and pressure from the club station or the nearest NOAA
+   station, with how old the reading is.
+
+## Run the race
+
+Tap **Run Race** on RC Home. The guided flow has six steps:
+**Setup > Check-In > Start > Racing > Scoring > Review**. The bar at the top
+shows where you are. You can go back a step at any time without losing data.
+
+### 1. Setup: courses and VHF channel
+
+- The current wind direction is shown at the top, and courses are filtered
+  to suit it.
+- Each fleet (for example PHRF A, PHRF B, One Design) gets its own course.
+  Use **Add Fleet**, **Rename Fleet** or **Remove fleet** to match today's
+  entries, and set the **Race Start Order**.
+- Set the **VHF Channel** for the race.
+- Tap **Save & Broadcast Courses**. Every racer gets a push notification
+  with the course for their fleet.
+- Tap **Proceed to Check-In**.
+
+### 2. Check-In
+
+- Boats appear as skippers check in from their phones, with sail number,
+  class and PHRF rating.
+- Remove a boat that checked in by mistake with **Remove**.
+- When you are ready, tap **Proceed to Start**. The button shows how many
+  boats are checked in.
+
+### 3. Start
+
+You have two ways to start the clock.
+
+- **Start sequence** (RC Home > **Start Sequence**): a full RRS 26 countdown
+  with flag prompts: warning at 5:00, prep at 4:00, prep down at 1:00 and
+  start at 0:00. Tap **LISTEN FOR HORN** and the phone's microphone starts
+  the sequence when it hears your horn, or use **MANUAL START (Override)**.
+  **ADVANCE TO** jumps the timer to the next signal if you are running late.
+- **Guided flow Start step:** **Listen for Horn** listens for up to two
+  minutes and records the start the moment it hears the gun. **Manual Start**
+  records the start time by hand and notes it in the race log.
+
+If the microphone is off, the app says so. Use manual start, or turn the
+microphone on in your phone's Settings.
+
+From the start sequence screen you can also send these to the fleet, each
+with its own confirmation:
+
+| Button | What racers see |
+| --- | --- |
+| **INDIVIDUAL RECALL** | Pick the boats over the line. X flag prompt. |
+| **GENERAL RECALL** | "First Substitute displayed. All boats return to the pre-start area; a new start sequence follows." |
+| **POSTPONE** | "RACE POSTPONED: AP Flag displayed. Stand by for further instructions." |
+| **SHORTEN COURSE** | "SHORTENED COURSE: S Flag displayed. Finish at the nearest mark." |
+| **ABANDON RACE** | Pick a reason (too little wind, too much wind, shifting wind, safety). N flag notice, boats return to harbor. |
+
+After a postponement you can still choose **ABANDON RACE** instead of
+starting a new sequence.
+
+Once the race starts, every skipper's and crew member's timer starts from
+your official start time. They do not need to sync anything.
+
+### 4. Racing
+
+- The **Live Race Map** on RC Home shows checked-in boats as they transmit
+  their GPS position, with course marks. A grey marker means a boat has not
+  reported for over a minute.
+- When the first boat approaches, tap **Begin Scoring**.
+- To call it off, use **ABANDON RACE** and give an optional reason. Every
+  phone stops tracking.
+
+### 5. Scoring
+
+- Tap a boat's sail number as it crosses the line. Each tap locks in that
+  boat's finish time and position.
+- Made a mistake? Tap the finish and choose **Undo**.
+- Use the **DNF**, **DNS**, **DSQ** and **OCS** buttons for letter scores.
+  Skippers who retire from their phone show as DNF automatically.
+- Tap **Review Results** when the last boat is in. If every boat is scored,
+  the app moves on by itself.
+
+### 6. Review and finalize
+
+- The race summary shows the event, course, start time, how the start was
+  recorded (horn or manual), boats checked in and the results with elapsed
+  times.
+- Add race notes if needed.
+- Tap **FINALIZE** to lock the results. Use **DNF & FINALIZE** to score any
+  boat that has not finished as DNF. After finalizing, results cannot be
+  edited, and the race is marked **Ready for Clubspot Export**.
+- Abandoned by mistake? **Undo Abandon: Resume Race** puts the race back.
+  If the race was abandoned before the start, it returns to the start, ready
+  for a new start sequence. Otherwise it returns to scoring with every finish
+  kept.
+
+### Cancel and start over
+
+To scrap a run completely, open the **Race actions** menu at the top of the
+race flow and choose **Cancel & reset race** (an abandoned race also shows a
+**Cancel & Reset Race** button on Review). If the race is under way it is
+abandoned first: start sequences, finishing and boat tracking stop on every
+phone and the fleet is told. Then every start, finish, broadcast and track
+from that run is deleted and the race goes back to Setup. Tick **Also clear
+boat check-ins** to start check-in again too. This cannot be undone, so the
+app asks you to confirm with **CANCEL & RESET**, or **Keep race** to back out.
+
+Sending finalized results straight into Clubspot scoring is **Coming soon**.
+Today, results are locked and marked ready for export.
+
+## During the day
+
+- **Fleet Broadcast** (RC Home): send a message to all racers, skippers, or
+  everyone including onshore viewers.
+- **Incidents:** protests and incident reports from skippers and crew arrive
+  with the boat, GPS position, time and a weather snapshot. Open them from
+  RC Home or **More**.
+- **Maintenance:** RC Home > **Maintenance** shows open requests for the
+  committee boat and gear. Report a new problem with a photo and priority.
+- **Race History:** past races on RC Home, including abandoned ones.
+
+## Practice first
+
+RC Home has a **Demo Race** with sample boats sailing Course 29. Use it to
+practise the full flow ashore. **Reset Demo Race** starts it over. Nothing in
+the demo touches real results.
+
+## Troubleshooting
+
+| Problem | What to do |
+| --- | --- |
+| Race Committee mode is missing | You are not on today's RC duty. Ask the RC Chair to assign you. |
+| Horn not detected | Hold the phone away from wind noise and near the horn, or use manual start. |
+| A boat is missing from check-in | The skipper can check in from their phone at any time before the start. Their phone needs location turned on. |
+| No signal on the water | Keep the app open. A banner shows when you are offline, and the app reconnects when signal returns. |

@@ -51,10 +51,20 @@ with this section, this section wins.
 
 ### Work in progress (not yet on `main`)
 - [PR #30](https://github.com/lkilpatrick/mpyc-raceday/pull/30) `claude/race-abandon-fixes`
+  (merged to `main` as `f0977b7`; production deploy status not checked here)
   (Claude cloud thread "Fix race cancel and postpone bugs"): cancel / abandon /
   postpone / recall bugs, check-in screen contrast, and a full race Cancel & reset.
   Merge and deploy follow when Luke approves. Don't edit the race flow screens in
   parallel.
+- `claude/user-docs` (Claude cloud thread "Write docs and marketing for the race day
+  app"): user guides in `docs/user/` (getting started, race committee, skipper, crew,
+  race viewer, club admin), updated for PR #30's Cancel & reset race. The root
+  README claims SMS, email notifications and Clubspot
+  score push that the code does not send yet; the user guides mark those Coming soon.
+  Also adds the docs site in `site/` (home, full feature list, screenshots, splash,
+  guides), served at `/docs/` on mpyc-raceday.app: `cloudflare/stage-assets.js` now
+  builds `site/` and copies it into `.wrangler/site/docs/`. Ships with the next
+  production deploy; check with `node --test site/test/*.test.mjs`. Draft PR #31.
 - [PR #29](https://github.com/lkilpatrick/mpyc-raceday/pull/29) `claude/ios-device-signing`:
   docs only (IOS_DEVICE_TESTING.md), ready to merge.
 

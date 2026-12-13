@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{title}}</title>
+  <meta name="description" content="{{description}}">
+  <meta property="og:title" content="{{title}}">
+  <meta property="og:description" content="{{description}}">
+  <meta name="theme-color" content="#1B3A5C">
+  <link rel="icon" type="image/png" href="{{root}}img/icon-192.png">
+  <link rel="stylesheet" href="{{root}}style.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="{{root}}">
+        <img src="{{root}}img/splash-pennant.png" alt="" width="32" height="32">
+        <span>MPYC Race Day</span>
+      </a>
+      <nav class="site-nav" aria-label="Main">
+        <a href="{{root}}"{{nav-home}}>Home</a>
+        <a href="{{root}}features.html"{{nav-features}}>Features</a>
+        <a href="{{root}}app.html"{{nav-app}}>See the app</a>
+        <a href="{{root}}guides/"{{nav-guides}}>Guides</a>
+        <a class="button small" href="https://mpyc-raceday.app/?web=1" rel="noopener">Open the app</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main">
+{{body}}
+  </main>
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p><strong>MPYC Race Day</strong> is built for the Monterey Peninsula Yacht Club race committee, racers and members.</p>
+      <p>
+        <a href="https://mpyc-raceday.app/?web=1" rel="noopener">Sign in</a> ·
+        <a href="https://mpyc-raceday.app/watch/" rel="noopener">Live race</a> ·
+        <a href="https://mpyc-raceday.app/watch/?replays=1" rel="noopener">Replays</a> ·
+        <a href="https://mpyc-raceday.app/watch/?demo=1" rel="noopener">Demo</a>
+      </p>
+      <p class="muted">Race positions on the public display are delayed and are for viewing only, not for navigation. © {{year}} Monterey Peninsula Yacht Club.</p>
+    </div>
+  </footer>
+  <script src="{{root}}site.js" defer></script>
+</body>
+</html>

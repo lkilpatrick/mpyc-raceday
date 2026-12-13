@@ -1,0 +1,10 @@
+{
+  "name": "mpyc-raceday-docs",
+  "private": true,
+  "type": "module",
+  "description": "Docs and feature site for MPYC Race Day, served at mpyc-raceday.app/docs/ by the app's Cloudflare Worker.",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test test/*.test.mjs"
+  }
+}

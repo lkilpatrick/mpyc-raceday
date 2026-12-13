@@ -12,6 +12,8 @@
 
 ---
 
+> **Using the app?** See the [user guide](docs/user/README.md) for race committee, skippers, crew, viewers and club admins.
+
 ## What Is MPYC Race Day?
 
 MPYC Race Day is a **purpose-built, real-time race management system** that transforms how our club runs sailboat racing. It replaces clipboards, paper sign-ins, VHF confusion, and post-race spreadsheets with a single, beautiful platform that connects everyone — from the Race Committee on the water to skippers at the helm, crew on the rail, and spectators on the dock.
