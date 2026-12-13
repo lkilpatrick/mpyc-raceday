@@ -1,5 +1,15 @@
 # RaceDay decision log
 
+## Active membership and role changes
+
+A suspended roster record retains roles for an administrator to restore by
+reactivating it. Unlinking or deleting it removes the club grant. An RC duty
+slot can only add event privileges for a current member. All client role
+changes use assign_club_roles so approval checks and revocation apply equally.
+Only Web Admin, RC Chair and Club Board can open listed web dashboard routes.
+Live role test users are real grants and must stay separate from simulator
+identities. Keep credentials outside Git.
+
 ## Clubspot directory import
 
 Keep email login independent from the upstream roster. The existing Supabase

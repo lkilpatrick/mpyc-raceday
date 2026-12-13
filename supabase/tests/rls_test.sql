@@ -143,14 +143,13 @@ begin
   execute 'reset role';
   if n = 0 then passed := passed + 1; else failures := failures || 'crew cannot edit other member'::text; end if;
 
-  -- 6. web admin can change roles in own club
+  -- 6. Even web admins must use the approval RPC (see signup_test.sql).
   perform set_config('request.jwt.claims', json_build_object('sub', u_admin, 'role', 'authenticated')::text, true);
   execute 'set local role authenticated';
   update public.club_memberships set roles = '{crew,skipper}' where club_id = club_a and user_id = u_crew;
   get diagnostics n = row_count;
-  update public.club_memberships set roles = '{crew}' where club_id = club_a and user_id = u_crew;
   execute 'reset role';
-  if n = 1 then passed := passed + 1; else failures := failures || 'admin can change roles'::text; end if;
+  if n = 0 then passed := passed + 1; else failures := failures || 'direct admin role change bypassed RPC'::text; end if;
 
   -- 7. admin of club B sees nothing of club A
   perform set_config('request.jwt.claims', json_build_object('sub', u_outsider, 'role', 'authenticated')::text, true);

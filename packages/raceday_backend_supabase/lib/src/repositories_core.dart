@@ -108,10 +108,10 @@ class SupabaseClubRepository extends SupabaseRepo implements ClubRepository {
     String userId,
     Set<AppRole> roles,
   ) async {
-    await db.from('club_memberships').upsert({
-      'club_id': clubId,
-      'user_id': userId,
-      'roles': rolesTo(roles),
+    await db.rpc('assign_club_roles', params: {
+      'p_club': clubId,
+      'p_user': userId,
+      'p_roles': rolesTo(roles),
     });
   }
 

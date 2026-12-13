@@ -26,6 +26,12 @@ enum MemberRole {
   member,
 }
 
+const webDashboardRoles = {
+  MemberRole.webAdmin,
+  MemberRole.clubBoard,
+  MemberRole.rcChair,
+};
+
 @freezed
 abstract class Member with _$Member {
   const factory Member({
@@ -77,11 +83,7 @@ abstract class Member with _$Member {
         MemberRole.skipper,
       ]);
 
-  bool get canAccessWebDashboard => hasAnyRole([
-        MemberRole.webAdmin,
-        MemberRole.clubBoard,
-        MemberRole.rcChair,
-      ]);
+  bool get canAccessWebDashboard => roles.any(webDashboardRoles.contains);
 
   String get displayName => '$firstName $lastName'.trim();
 }

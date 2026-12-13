@@ -14,13 +14,12 @@ void main() {
 
     test('can access all routes', () {
       for (final route in _routeRoles.keys) {
-        expect(hasRouteAccess(route, roles), true,
-            reason: 'web_admin should access $route');
+        expect(
+          hasRouteAccess(route, roles),
+          true,
+          reason: 'web_admin should access $route',
+        );
       }
-    });
-
-    test('can access unknown route (defaults to true)', () {
-      expect(hasRouteAccess('/unknown', roles), true);
     });
   });
 
@@ -105,26 +104,36 @@ void main() {
     });
   });
 
-  group('Route access — no roles (empty list)', () {
-    const roles = <MemberRole>[];
-
-    test('can access public routes', () {
-      expect(hasRouteAccess('/dashboard', roles), true);
-      expect(hasRouteAccess('/season-calendar', roles), true);
-    });
-
-    test('cannot access restricted routes', () {
-      expect(hasRouteAccess('/race-events', roles), false);
-      expect(hasRouteAccess('/reports', roles), false);
-      expect(hasRouteAccess('/members', roles), false);
-    });
+  test('mobile-only and unapproved users cannot open web routes', () {
+    for (final roles in [
+      <MemberRole>[],
+      [MemberRole.member],
+      [MemberRole.skipper],
+      [MemberRole.crew],
+    ]) {
+      for (final route in [
+        ..._routeRoles.keys,
+        '/race-replay/abc',
+        '/race-live-delayed/abc',
+      ]) {
+        expect(hasRouteAccess(route, roles), isFalse, reason: '$route $roles');
+      }
+    }
   });
 
-  group('Route access — unknown routes', () {
-    test('unknown route returns true (not in map, allowed == null)', () {
-      expect(hasRouteAccess('/nonexistent', [MemberRole.crew]), true);
-      expect(hasRouteAccess('/foo', [MemberRole.skipper]), true);
-    });
+  test('only known routes are allowed, including both event pages', () {
+    for (final role in MemberRole.values) {
+      expect(hasRouteAccess('/unknown', [role]), isFalse);
+      expect(hasRouteAccess('/race-replay/', [role]), isFalse);
+      expect(hasRouteAccess('/race-replay/a/b', [role]), isFalse);
+      expect(
+        hasRouteAccess('/members/?tab=1', [role]),
+        role == MemberRole.webAdmin,
+      );
+      for (final route in ['/race-replay/id', '/race-live-delayed/id']) {
+        expect(hasRouteAccess(route, [role]), webDashboardRoles.contains(role));
+      }
+    }
   });
 
   group('Route map completeness', () {
@@ -159,17 +168,25 @@ void main() {
       ];
 
       for (final route in expectedRoutes) {
-        expect(_routeRoles.containsKey(route), true,
-            reason: 'Missing route: $route');
+        expect(
+          _routeRoles.containsKey(route),
+          true,
+          reason: 'Missing route: $route',
+        );
       }
     });
 
     test('admin-only routes require exactly webAdmin', () {
-      final adminOnlyRoutes = ['/members', '/sync-dashboard', '/system-settings'];
+      final adminOnlyRoutes = [
+        '/members',
+        '/sync-dashboard',
+        '/system-settings',
+      ];
       for (final route in adminOnlyRoutes) {
         final allowed = _routeRoles[route]!;
-        expect(allowed, [MemberRole.webAdmin],
-            reason: '$route should be admin-only');
+        expect(allowed, [
+          MemberRole.webAdmin,
+        ], reason: '$route should be admin-only');
       }
     });
   });
@@ -180,10 +197,16 @@ void main() {
         final routeRoles = webRouteRoles[item.route];
         if (routeRoles == null) continue; // route open to every web user
         final shownTo = item.requiredRoles;
-        expect(shownTo, isNotNull,
-            reason: '${item.route} is restricted but shown to everyone');
-        expect(routeRoles.toSet().containsAll(shownTo!), isTrue,
-            reason: '${item.route}: sidebar shows it to roles the route denies');
+        expect(
+          shownTo,
+          isNotNull,
+          reason: '${item.route} is restricted but shown to everyone',
+        );
+        expect(
+          routeRoles.toSet().containsAll(shownTo!),
+          isTrue,
+          reason: '${item.route}: sidebar shows it to roles the route denies',
+        );
       }
     });
   });

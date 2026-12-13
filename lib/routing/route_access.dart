@@ -4,8 +4,7 @@ import 'package:mpyc_raceday/features/auth/data/models/member.dart';
 ///
 /// `null` means any signed-in user who can open the web dashboard. A list
 /// means one of those roles is required; `webAdmin` can open everything.
-/// Routes not listed (for example `/race-replay/:eventId`) are open to any
-/// web user.
+/// Unknown routes are denied. Event detail routes are matched below.
 const Map<String, List<MemberRole>?> webRouteRoles = {
   '/dashboard': null,
   '/season-calendar': null,
@@ -39,10 +38,15 @@ const Map<String, List<MemberRole>?> webRouteRoles = {
   '/system-settings': [MemberRole.webAdmin],
 };
 
-/// Whether a user with [userRoles] may open [route] (a path such as
-/// `/members`, without query string).
+final _eventRoute = RegExp(r'^/(race-replay|race-live-delayed)/[^/]+$');
+
 bool hasWebRouteAccess(String route, List<MemberRole> userRoles) {
-  final allowed = webRouteRoles[route];
-  if (allowed == null) return true;
-  return userRoles.any((r) => r == MemberRole.webAdmin || allowed.contains(r));
+  if (!userRoles.any(webDashboardRoles.contains)) return false;
+  final uri = Uri.tryParse(route);
+  if (uri == null || uri.hasScheme || uri.hasAuthority) return false;
+  final path = uri.path.replaceFirst(RegExp(r'/+$'), '');
+  if (_eventRoute.hasMatch(path)) return true;
+  if (!webRouteRoles.containsKey(path)) return false;
+  final allowed = webRouteRoles[path];
+  return allowed == null || userRoles.any(allowed.contains);
 }

@@ -1,5 +1,16 @@
 # RaceDay handoff · 2026-12-12
 
+## Codex | Razer PC | RBAC verification
+
+WIP on feature/rbac-verification. Owner approved tested deployment and one
+live MPYC account per role with unique passwords including a second full admin.
+Migration 20261213030000 was the only pending change in the dry run.
+Flutter pub get, analysis, 369 app tests, 45 package tests, 18 Worker tests,
+5 Edge tests, Android debug and release web builds passed. No iOS on Razer.
+Isolated PGlite with stub Auth/Vault passed signup, public race, Clubspot,
+31 RLS checks, 10 viewer checks and active_membership_test.sql for six roles,
+suspension, reactivation, stale duty, unlinking and deletion.
+
 ## Codex | Razer PC | Clubspot roster
 
 Owner approved deployment with no real or fictional MPYC roster additions.
