@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:mpyc_raceday/core/location_stream.dart';
 import 'package:mpyc_raceday/core/theme.dart';
 import 'package:mpyc_raceday/features/weather/data/models/live_weather.dart';
 import 'package:mpyc_raceday/features/weather/presentation/live_weather_providers.dart';
@@ -111,12 +112,7 @@ class _LiveWindScreenState extends ConsumerState<LiveWindScreen> {
         return;
       }
 
-      _positionSub = Geolocator.getPositionStream(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-          distanceFilter: 10,
-        ),
-      ).listen(
+      _positionSub = positionUpdates(distanceFilter: 10).listen(
         (pos) {
           if (mounted) {
             setState(() {

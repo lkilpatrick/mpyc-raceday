@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../../../core/backend_providers.dart';
+import '../../../../core/location_stream.dart';
 import '../../../../core/race_day_providers.dart';
 import '../../../auth/data/auth_providers.dart';
 import '../../application/race_track_recorder.dart';
@@ -149,11 +150,9 @@ class _RaceModeScreenState extends ConsumerState<RaceModeScreen> {
     });
 
     // Start GPS stream — high accuracy, every ~3 seconds
-    _positionSub = Geolocator.getPositionStream(
-      locationSettings: const LocationSettings(
-        accuracy: LocationAccuracy.bestForNavigation,
-        distanceFilter: 5, // meters
-      ),
+    _positionSub = positionUpdates(
+      accuracy: LocationAccuracy.bestForNavigation,
+      distanceFilter: 5, // meters
     ).listen(_onPosition);
   }
 
