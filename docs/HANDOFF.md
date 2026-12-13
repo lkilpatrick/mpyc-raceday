@@ -10,6 +10,11 @@ The MPYC Supabase migration dry run was up to date. December fixtures
 stay in the separate local Supabase demo stack. The combined checkout
 passed Flutter analysis, 401 app tests, 46 package tests, 25 Worker tests
 and the Android debug build.
+GitHub main deployed 2d07147 to Cloudflare Worker version
+f364e5ee-8b50-417e-98a2-a93d797d4d1d. The public demo and health endpoint
+responded, and the live bundle includes both replay step controls.
+Chrome verified admin sign-in, Season Calendar and the replay empty state.
+The three completed December fixtures remain available in the Razer demo.
 
 ## Codex | Razer PC | December demo and race replay
 
