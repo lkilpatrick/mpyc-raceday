@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/race_day_providers.dart';
 import '../../../skipper/presentation/widgets/weather_header.dart';
+import '../../../water_checkin/presentation/widgets/water_checkin_card.dart';
 
 /// Crew Home — ultra-minimal: weather header, huge race timer,
 /// Report Incident + Rules buttons. Nothing else.
@@ -24,6 +25,10 @@ class CrewHomeScreen extends ConsumerWidget {
               children: [
                 // Crew profile badge
                 const _CrewBadge(),
+                const SizedBox(height: 8),
+
+                // On-water safety check-in / check-out
+                const WaterCheckinCard(role: 'crew'),
                 const SizedBox(height: 8),
 
                 // Race timer — dominant element

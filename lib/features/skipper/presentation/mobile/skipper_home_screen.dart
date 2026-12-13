@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../../../core/race_day_providers.dart';
 
 import '../../../auth/data/auth_providers.dart';
+import '../../../water_checkin/presentation/widgets/water_checkin_card.dart';
 import '../widgets/weather_header.dart';
 
 /// Skipper Home — weather header + race status card + check-in / race / results.
@@ -44,6 +45,10 @@ class SkipperHomeScreen extends ConsumerWidget {
 
               // Skipper profile badge
               const _SkipperProfileBadge(),
+              const SizedBox(height: 12),
+
+              // On-water safety check-in / check-out
+              const WaterCheckinCard(role: 'skipper'),
               const SizedBox(height: 12),
 
               // Active race status card

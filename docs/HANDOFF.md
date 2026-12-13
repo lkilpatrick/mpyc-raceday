@@ -152,6 +152,10 @@ for the local simulator and approval boundary.
   - Wired all 5 mobile map widgets to `RaceMapView`: `spectator_screen.dart`, `rc_home_screen.dart`, `rc_running_step.dart`, `course_map_widget.dart`, and `race_replay_viewer.dart`.
   - Android: added `com.google.android.geo.API_KEY` manifest placeholder in `android/app/src/main/AndroidManifest.xml` injected from `GOOGLE_MAPS_ANDROID_API_KEY` (env var or repo-root `.env`) in `android/app/build.gradle.kts` (key is never committed).
   - iOS: added `io.flutter.embedded_views_preview = true` in `ios/Runner/Info.plist` and uncommented `platform :ios, '15.0'` in `ios/Podfile`. `ios/Runner/AppDelegate.swift` confirmed free of Firebase imports.
+- **On-Water Safety Check-In / Check-Out (Skipper, Crew, RC):**
+  - Added Supabase migration `supabase/migrations/20261213021500_water_checkins.sql` (`public.water_checkins` with club-scoped RLS + Realtime publication; **needs `supabase db push` or SQL Editor run on `gcwmbckpxspesswvxmeh`**).
+  - Added `lib/features/water_checkin/` (`WaterCheckinService`, `water_checkin_providers.dart`, `WaterCheckinCard` + live On/Off Water roster sheet with RC "Mark Ashore" override, and 30-minute safety check-in reminder anchored to the first check-in of the day via `flutter_local_notifications` + foreground dialog).
+  - Wired into `skipper_home_screen.dart`, `crew_home_screen.dart`, and `rc_home_screen.dart`. Unit tests in `test/unit/water_checkin/water_checkin_test.dart` (`flutter analyze` clean, 372/372 tests passing).
 - **Course mini-maps & expandable mark list:**
   - Added `lib/features/courses/presentation/widgets/course_mini_map.dart` (`CourseMiniMap` 60fps GPS-proportional thumbnail + `showCourseMapSheet` draggable bottom sheet with interactive `CourseMapWidget` and ordered Start → marks with PORT/STBD badges → Finish list).
   - Wired into `course_selection_screen.dart`, `course_tab_screen.dart`, and `rc_setup_step.dart`.

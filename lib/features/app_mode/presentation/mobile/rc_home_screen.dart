@@ -10,6 +10,7 @@ import '../../../../core/app_config.dart';
 import '../../../demo/demo_mode_service.dart';
 import '../../../rc_race/presentation/rc_live_providers.dart';
 import '../../../rc_race/presentation/rc_race_providers.dart';
+import '../../../water_checkin/presentation/widgets/water_checkin_card.dart';
 import 'rc_session_header.dart';
 
 /// RC-specific home screen — focused on Race Control, Fleet Broadcast, and Live Map.
@@ -74,6 +75,10 @@ class _RcHomeScreenState extends ConsumerState<RcHomeScreen> {
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [
+        // On-water safety check-in / check-out + live roster
+        const WaterCheckinCard(role: 'rc', allowRcOverride: true),
+        const SizedBox(height: 8),
+
         // Event header
         if (hasEvent)
           Card(
