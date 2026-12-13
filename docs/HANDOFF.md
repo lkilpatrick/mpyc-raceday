@@ -2,7 +2,7 @@
 
 ## Codex | Razer PC | December demo and race replay
 
-WIP on feature/december-demo. The [local demo runbook](DECEMBER_DEMO.md)
+Completed on feature/december-demo. The [local demo runbook](DECEMBER_DEMO.md)
 covers the separate Docker Supabase project and December fixtures.
 The seed ran twice with three completed races, four December-only
 future dates and 436 track points per completed race. The backend
@@ -12,14 +12,16 @@ step 20 seconds in either direction. The mobile course preview already
 existed at c6f20f0. The expanded chart now draws the leg to the configured
 finish mark, with a Course 29 regression test. Added mobile Past Races
 under Results. Verified all three replays in Chrome and full calendar
-and fleet boat CRUD with Supabase persistence and list refresh.
-Checklist CRUD retest pending. Fixed new checklist IDs and preserve
-the assigned Supabase ID on subsequent saves. Track reads now sort
-chronologically and page through long sessions.
-382 app tests, 46 package tests, Android debug build and both web
-build modes passed before the final checklist ID adjustment.
-The live weather endpoint is unavailable in the local static server.
-iOS runtime checks require the Mac.
+fleet boat and checklist template CRUD against local Supabase, including
+immediate removal from the visible lists. The checklist keeps the assigned
+database ID after creating the row. Track reads sort chronologically and
+page through long sessions.
+Checks passed for 382 app tests, 46 package tests, 25 Worker tests,
+Android debug and web release. Final checklist change passed analysis,
+local web profile build and browser CRUD. The live weather endpoint is
+unavailable in the local static server. iOS runtime checks require the Mac.
+The Razer demo is available at http://127.0.0.1:8175/ with credentials in
+the local project directory. Fixtures belong to the local stack.
 
 **Antigravity · Razer PC · `integration/raceday` · 2026-12-12 20:11 PST · Active-race background GPS tracking (20s DB flush)**
 
