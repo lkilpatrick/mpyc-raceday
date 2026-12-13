@@ -14,7 +14,7 @@
 - Worker `npm test`: 24 passed (6 new). Edge tests: 5 passed.
 - `flutter build web --release -t lib/main_web.dart`: passed.
 - SQL in PGlite with Supabase stubs (auth, vault, pg_net, storage): push_test 21/21, rls_test 31/31, viewer_mode_test 10/10.
-- Skipped: Android APK and iOS builds (no SDKs in the container); firebase_messaging 17 needs minSdk 24 (Flutter default) and iOS 15 (Podfile already 15). Run `pod install` on the Mac.
+- Mac at 3b66432: Android debug APK passed; `pod install` passed (needs LANG=en_US.UTF-8 with CocoaPods 1.17); xcodebuild for a booted iPhone 18 Pro passed (generic `flutter build ios --simulator` hits the known Xcode 27 arch issue); app opens to sign-in on the API 36 emulator with push off. Since then FirebaseInitProvider is removed from the manifest (Dart init only) to drop the "no default options" warning; re-check the APK.
 
 ### Next steps
 1. Owner: Firebase project + apps, APNs .p8 key, FCM service account (PUSH_SETUP.md "One-time").
