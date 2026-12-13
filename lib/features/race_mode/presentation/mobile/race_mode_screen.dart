@@ -10,6 +10,7 @@ import '../../../../core/backend_providers.dart';
 import '../../../../core/location_stream.dart';
 import '../../../../core/race_day_providers.dart';
 import '../../../auth/data/auth_providers.dart';
+import '../../application/race_location_settings.dart';
 import '../../application/race_track_recorder.dart';
 import '../../data/models/race_track.dart';
 
@@ -75,7 +76,7 @@ class _RaceModeScreenState extends ConsumerState<RaceModeScreen> {
     _positionSub?.cancel();
     _elapsedTimer?.cancel();
     WakelockPlus.disable();
-    unawaited(_recorder?.flush());
+    unawaited(_recorder?.dispose());
     super.dispose();
   }
 
@@ -149,10 +150,16 @@ class _RaceModeScreenState extends ConsumerState<RaceModeScreen> {
       }
     });
 
-    // Start GPS stream — high accuracy, every ~3 seconds
+    // Start GPS stream — active-race background updates every ~5s, DB flush 20s
     _positionSub = positionUpdates(
       accuracy: LocationAccuracy.bestForNavigation,
-      distanceFilter: 5, // meters
+      distanceFilter: 5,
+      settings: ({required forceLocationManager}) => buildRaceLocationSettings(
+        notificationText: _eventName.isEmpty
+            ? 'Recording boat position during race'
+            : '$_eventName · Recording boat position',
+        forceLocationManager: forceLocationManager,
+      ),
     ).listen(_onPosition);
   }
 
@@ -234,7 +241,7 @@ class _RaceModeScreenState extends ConsumerState<RaceModeScreen> {
     _elapsedTimer?.cancel();
     unawaited(WakelockPlus.disable());
 
-    unawaited(_recorder?.flush());
+    unawaited(_recorder?.dispose());
 
     setState(() {
       _state = _RaceState.finished;

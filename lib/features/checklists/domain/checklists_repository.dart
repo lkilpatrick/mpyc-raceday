@@ -8,7 +8,7 @@ abstract class ChecklistsRepository {
   // Templates
   Stream<List<Checklist>> watchTemplates();
   Future<Checklist?> getTemplate(String checklistId);
-  Future<void> saveTemplate(Checklist checklist);
+  Future<String> saveTemplate(Checklist checklist);
   Future<void> deleteTemplate(String checklistId);
 
   // Completions

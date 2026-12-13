@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:mpyc_raceday/core/theme.dart';
 
@@ -202,6 +203,9 @@ class _SeasonCalendarPageState extends ConsumerState<SeasonCalendarPage> {
     try {
       final repo = ref.read(crewAssignmentRepositoryProvider);
       await repo.deleteEvent(event.id);
+      if (!mounted) return;
+      // Filtered Realtime subscriptions can miss a deleted record.
+      ref.invalidate(upcomingEventsProvider);
       setState(() => _selectedEvent = null);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -525,6 +529,15 @@ class _EventDetailCard extends StatelessWidget {
               _detailRow(Icons.note, event.notes!),
             const SizedBox(height: 8),
             _statusChip(event.status),
+            if (event.status == EventStatus.completed)
+              OutlinedButton.icon(
+                onPressed: () => context.push(Uri(
+                  path: '/race-replay/${event.id}',
+                  queryParameters: {'name': event.name},
+                ).toString()),
+                icon: const Icon(Icons.replay, size: 16),
+                label: const Text('Race Replay'),
+              ),
             const Spacer(),
             Row(
               children: [

@@ -7,8 +7,7 @@ import 'package:mpyc_raceday/shared/widgets/race_map_view.dart';
 import '../../data/models/course_config.dart';
 import '../../data/models/mark.dart';
 
-/// Interactive map of Monterey Bay with race marks and course legs
-/// using flutter_map + OpenStreetMap tiles.
+/// Interactive map of the race marks and course legs.
 class CourseMapWidget extends StatefulWidget {
   const CourseMapWidget({
     super.key,
@@ -36,13 +35,6 @@ class _CourseMapWidgetState extends State<CourseMapWidget> {
   static const _center = LatLng(36.625, -121.89);
   static const _defaultZoom = 13.0;
 
-  Mark? _findMark(String id) {
-    for (final m in widget.marks) {
-      if (m.id == id) return m;
-    }
-    return null;
-  }
-
   @override
   Widget build(BuildContext context) {
     return ClipRRect(
@@ -61,30 +53,8 @@ class _CourseMapWidgetState extends State<CourseMapWidget> {
   }
 
   List<RaceMapLine> _buildCourseLines() {
-    final course = widget.course!;
-    final courseMarks = course.marks;
-    if (courseMarks.isEmpty) return const [];
-
-    // Start from mark 1 (the implicit start/finish)
-    final startMark = _findMark('1');
-    if (startMark == null || startMark.latitude == null) {
-      return const [];
-    }
-
-    final points = <LatLng>[
-      LatLng(startMark.latitude!, startMark.longitude!),
-    ];
-
-    for (final cm in courseMarks) {
-      final m = _findMark(cm.markId);
-      if (m == null || m.latitude == null) continue;
-      points.add(LatLng(m.latitude!, m.longitude!));
-    }
-
-    // If course finishes at committee boat (Finish), return to mark 1
-    if (course.finishLocation == 'committee_boat') {
-      points.add(LatLng(startMark.latitude!, startMark.longitude!));
-    }
+    final points = courseRoutePoints(widget.course!, widget.marks);
+    if (points.length < 2) return const [];
 
     return [
       RaceMapLine(
@@ -104,7 +74,8 @@ class _CourseMapWidgetState extends State<CourseMapWidget> {
 
       final isSelected = widget.selectedMarkId == m.id;
       final isInflatable = m.type == 'inflatable' || m.type == 'temporary';
-      final isCourseActive = widget.course != null &&
+      final isCourseActive =
+          widget.course != null &&
           widget.course!.marks.any((cm) => cm.markId == m.id);
       // Mark 1 is always on the course (implicit start/finish)
       final isStart = m.id == '1';
@@ -112,12 +83,12 @@ class _CourseMapWidgetState extends State<CourseMapWidget> {
       final color = isSelected
           ? AppColors.accent
           : isStart
-              ? Colors.green
-              : isCourseActive
-                  ? AppColors.primary
-                  : isInflatable
-                      ? Colors.orange
-                      : AppColors.primary.withAlpha(180);
+          ? Colors.green
+          : isCourseActive
+          ? AppColors.primary
+          : isInflatable
+          ? Colors.orange
+          : AppColors.primary.withAlpha(180);
 
       final pos = LatLng(m.latitude!, m.longitude!);
       pins.add(
@@ -133,7 +104,9 @@ class _CourseMapWidgetState extends State<CourseMapWidget> {
             width: 60,
             height: 50,
             child: GestureDetector(
-              onTap: widget.onMarkTap != null ? () => widget.onMarkTap!(m) : null,
+              onTap: widget.onMarkTap != null
+                  ? () => widget.onMarkTap!(m)
+                  : null,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -170,8 +143,10 @@ class _CourseMapWidgetState extends State<CourseMapWidget> {
                   if (isStart)
                     Container(
                       margin: const EdgeInsets.only(top: 1),
-                      padding:
-                          const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 3,
+                        vertical: 1,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.green.withAlpha(220),
                         borderRadius: BorderRadius.circular(3),
@@ -195,4 +170,26 @@ class _CourseMapWidgetState extends State<CourseMapWidget> {
 
     return pins;
   }
+}
+
+/// Chart coordinates for the start, ordered rounding marks and finish.
+List<LatLng> courseRoutePoints(CourseConfig course, List<Mark> marks) {
+  final byId = <String, LatLng>{};
+  for (final mark in marks) {
+    final lat = mark.latitude;
+    final lon = mark.longitude;
+    if (lat == null || lon == null) continue;
+    final point = LatLng(lat, lon);
+    byId[mark.id] = point;
+    if (mark.code != null) byId[mark.code!] = point;
+  }
+  final start = byId['1'];
+  final finish = course.finishType == 'club_mark'
+      ? byId[course.finishMarkId]
+      : start;
+  return [
+    ?start,
+    for (final mark in course.sequenceMarks) ?byId[mark.markId],
+    ?finish,
+  ];
 }

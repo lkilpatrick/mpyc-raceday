@@ -1,4 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:mpyc_raceday/features/race_mode/application/race_location_settings.dart';
 import 'package:mpyc_raceday/features/race_mode/application/race_track_recorder.dart';
 import 'package:mpyc_raceday/features/race_mode/data/models/race_track.dart'
     as app;
@@ -183,6 +186,67 @@ void main() {
       await rec.publish(_pt(3));
       expect(tracking.published.single.sailNumber, '42');
       expect(tracking.published.single.status, 'racing');
+    });
+
+    test('defaults to 20s flush and timer flushes stationary buffered points', () async {
+      final tracking = _Tracking();
+      final defaultRec = RaceTrackRecorder(
+        clubId: 'club',
+        eventId: 'e1',
+        boatKey: 'u1',
+        tracking: tracking,
+      );
+      expect(defaultRec.flushEvery, const Duration(seconds: 20));
+      await defaultRec.dispose();
+
+      final timerRec = RaceTrackRecorder(
+        clubId: 'club',
+        eventId: 'e1',
+        boatKey: 'u1',
+        tracking: tracking,
+        flushEvery: const Duration(milliseconds: 20),
+      );
+      await timerRec.record(_pt(1));
+      expect(tracking.batches, isEmpty);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(tracking.batches.single.length, 1);
+      expect(timerRec.storedPoints, 1);
+      await timerRec.dispose();
+    });
+  });
+
+  group('buildRaceLocationSettings', () {
+    tearDown(() => debugDefaultTargetPlatformOverride = null);
+
+    test('configures Android foreground service for active race', () {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      final settings = buildRaceLocationSettings(
+        notificationText: 'Wednesday Night · Recording boat position',
+      );
+      expect(settings, isA<AndroidSettings>());
+      final android = settings as AndroidSettings;
+      expect(android.accuracy, LocationAccuracy.bestForNavigation);
+      expect(android.distanceFilter, 5);
+      expect(android.intervalDuration, const Duration(seconds: 5));
+      expect(android.foregroundNotificationConfig?.setOngoing, isTrue);
+      expect(android.foregroundNotificationConfig?.enableWakeLock, isTrue);
+      expect(
+        android.foregroundNotificationConfig?.notificationText,
+        'Wednesday Night · Recording boat position',
+      );
+    });
+
+    test('configures iOS background updates for active race', () {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      final settings = buildRaceLocationSettings();
+      expect(settings, isA<AppleSettings>());
+      final apple = settings as AppleSettings;
+      expect(apple.accuracy, LocationAccuracy.bestForNavigation);
+      expect(apple.distanceFilter, 5);
+      expect(apple.activityType, ActivityType.otherNavigation);
+      expect(apple.pauseLocationUpdatesAutomatically, isFalse);
+      expect(apple.allowBackgroundLocationUpdates, isTrue);
+      expect(apple.showBackgroundLocationIndicator, isTrue);
     });
   });
 }

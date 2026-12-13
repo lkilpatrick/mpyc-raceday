@@ -22,6 +22,38 @@
 3. Delete or reset the Demo Race Day test data when testing ends.
 4. Follow-ups noticed, not fixed: `connectivity_plus` reports offline in the simulator after a hot restart; "Race 1 of 3" counts postponed starts; demo live_positions keep status `racing` after the boat stops (status only goes over the broadcast channel); boats and marks are both red pins on Apple Maps.
 
+## Codex | Razer PC | December demo and race replay
+
+Fast-forwarded feature/december-demo into integration/raceday on December 13.
+The [local demo runbook](DECEMBER_DEMO.md)
+covers the separate Docker Supabase project and December fixtures.
+The seed ran twice with three completed races, four December-only
+future dates and 436 track points per completed race. The backend
+confirmed a 20-second interval for each boat. The calendar and event
+detail panel link to replay, and the shared web/mobile viewer can
+step 20 seconds in either direction. The mobile course preview already
+existed at c6f20f0. The expanded chart now draws the leg to the configured
+finish mark, with a Course 29 regression test. Added mobile Past Races
+under Results. Verified all three replays in Chrome and full calendar,
+fleet boat and checklist template CRUD against local Supabase, including
+immediate removal from the visible lists. The checklist keeps the assigned
+database ID after creating the row. Track reads sort chronologically and
+page through long sessions.
+Checks passed for 382 app tests, 46 package tests, 25 Worker tests,
+Android debug and web release. Final checklist change passed analysis,
+local web profile build and browser CRUD. The live weather endpoint is
+unavailable in the local static server. iOS runtime checks require the Mac.
+The Razer demo is available at http://127.0.0.1:8175/ with credentials in
+the local project directory. Fixtures belong to the local stack.
+
+**Antigravity · Razer PC · `integration/raceday` · 2026-12-12 20:11 PST · Active-race background GPS tracking (20s DB flush)**
+
+- Added `lib/features/race_mode/application/race_location_settings.dart` (`buildRaceLocationSettings`) so active race tracking in both `SkipperRaceScreen` and `RaceModeScreen` continues in the background while a race is running and stops on finish/DNF/dispose:
+  - **Android:** `AndroidSettings` with `intervalDuration: 5s` and `ForegroundNotificationConfig` (`enableWakeLock: true`, `setOngoing: true`), plus `android.permission.WAKE_LOCK` in `android/app/src/main/AndroidManifest.xml` (alongside existing `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_LOCATION`).
+  - **iOS:** `AppleSettings` (`ActivityType.otherNavigation`, `pauseLocationUpdatesAutomatically: false`, `allowBackgroundLocationUpdates: true`, `showBackgroundLocationIndicator: true`), plus `location` in `UIBackgroundModes` and `NSLocationAlwaysAndWhenInUseUsageDescription` in `ios/Runner/Info.plist`.
+- Updated `RaceTrackRecorder` (`flushEvery = 20s`) with a pending-buffer timer and `dispose()` so buffered points flush to `track_points` + `live_positions` within 20 seconds even when stationary or in slow air, without leaking timers when stopped.
+- Checks on Razer PC: `flutter analyze` (`No issues found!`), `flutter test` (`381/381`, +3 new unit tests in `test/unit/skipper/skipper_checkin_and_tracking_test.dart`), `flutter build apk --debug -t lib/main_mobile.dart` passed; iOS simulator build not run here (macOS required).
+
 ---
 
 **Antigravity · Razer PC · `main` & `integration/raceday` · 2026-12-12 20:01 PST · Plain blue burgee across app**

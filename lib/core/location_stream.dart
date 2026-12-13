@@ -17,6 +17,10 @@ Stream<Position> positionUpdates({
   LocationAccuracy accuracy = LocationAccuracy.high,
   int distanceFilter = 0,
   @visibleForTesting bool? android,
+  /// Builds the platform settings instead of the plain defaults, for example
+  /// to add Android's foreground-service notification for background race
+  /// tracking. Android calls it once per provider it tries.
+  LocationSettings Function({required bool forceLocationManager})? settings,
   @visibleForTesting
   Stream<Position> Function(LocationSettings settings)? source,
 }) {
@@ -27,7 +31,8 @@ Stream<Position> positionUpdates({
       (LocationSettings s) => Geolocator.getPositionStream(locationSettings: s);
   if (!isAndroid) {
     return open(
-      LocationSettings(accuracy: accuracy, distanceFilter: distanceFilter),
+      settings?.call(forceLocationManager: false) ??
+          LocationSettings(accuracy: accuracy, distanceFilter: distanceFilter),
     );
   }
 
@@ -37,11 +42,12 @@ Stream<Position> positionUpdates({
 
   void listen({required bool forceLocationManager}) {
     sub = open(
-      AndroidSettings(
-        accuracy: accuracy,
-        distanceFilter: distanceFilter,
-        forceLocationManager: forceLocationManager,
-      ),
+      settings?.call(forceLocationManager: forceLocationManager) ??
+          AndroidSettings(
+            accuracy: accuracy,
+            distanceFilter: distanceFilter,
+            forceLocationManager: forceLocationManager,
+          ),
     ).listen(
       out.add,
       onError: (Object e, StackTrace st) {

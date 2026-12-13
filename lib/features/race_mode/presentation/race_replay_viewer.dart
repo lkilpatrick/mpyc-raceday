@@ -25,6 +25,7 @@ class RaceReplayViewer extends ConsumerStatefulWidget {
   final String eventId;
   final String eventName;
   final bool embedded;
+
   /// If set, shows a delayed live view instead of a replay.
   final Duration? delayDuration;
 
@@ -98,6 +99,7 @@ class _RaceReplayViewerState extends ConsumerState<RaceReplayViewer> {
   Future<void> _loadTracks() async {
     try {
       final summaries = await _tracking.getTracks(widget.eventId);
+      if (!mounted) return;
       if (summaries.isEmpty) {
         setState(() {
           _loading = false;
@@ -109,9 +111,10 @@ class _RaceReplayViewerState extends ConsumerState<RaceReplayViewer> {
       DateTime? latest;
       for (var i = 0; i < summaries.length; i++) {
         final t = summaries[i];
-        final points = (await _tracking.getTrack(widget.eventId, t.boatKey))
-            .map(_toApp)
-            .toList();
+        final points = (await _tracking.getTrack(
+          widget.eventId,
+          t.boatKey,
+        )).map(_toApp).toList();
         if (points.isEmpty) continue;
         _boats.add(
           _ReplayBoat(
@@ -155,7 +158,21 @@ class _RaceReplayViewerState extends ConsumerState<RaceReplayViewer> {
     });
   }
 
+  Duration get _elapsed => _totalDuration * _playbackPosition;
+
+  void _stepPlayback(int seconds) {
+    final total = _totalDuration.inMilliseconds;
+    if (total == 0) return;
+    final target = (_elapsed + Duration(seconds: seconds)).inMilliseconds;
+    _playTimer?.cancel();
+    setState(() {
+      _playing = false;
+      _playbackPosition = target.clamp(0, total) / total;
+    });
+  }
+
   void _togglePlayback() {
+    if (_totalDuration == Duration.zero) return;
     if (_playing) {
       _playTimer?.cancel();
       setState(() => _playing = false);
@@ -166,7 +183,7 @@ class _RaceReplayViewerState extends ConsumerState<RaceReplayViewer> {
       setState(() => _playing = true);
       _playTimer = Timer.periodic(const Duration(milliseconds: 50), (_) {
         if (!mounted) return;
-        final increment = (0.05 * _playbackSpeed) / _totalDuration.inSeconds;
+        final increment = (50 * _playbackSpeed) / _totalDuration.inMilliseconds;
         setState(() {
           _playbackPosition += increment;
           if (_playbackPosition >= 1.0) {
@@ -279,7 +296,9 @@ class _RaceReplayViewerState extends ConsumerState<RaceReplayViewer> {
                 // Boat count
                 Container(
                   padding: const EdgeInsets.symmetric(
-                      horizontal: 8, vertical: 3),
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(8),
@@ -287,7 +306,9 @@ class _RaceReplayViewerState extends ConsumerState<RaceReplayViewer> {
                   child: Text(
                     '${_boats.length} boat${_boats.length == 1 ? '' : 's'}',
                     style: const TextStyle(
-                        fontSize: 11, fontWeight: FontWeight.bold),
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
               ],
@@ -323,10 +344,12 @@ class _RaceReplayViewerState extends ConsumerState<RaceReplayViewer> {
       if (isDelayed) {
         visiblePoints = boat.points;
       } else if (_raceStart != null && _totalDuration.inSeconds > 0) {
-        final currentTime = _raceStart!.add(Duration(
-          milliseconds:
-              (_totalDuration.inMilliseconds * _playbackPosition).round(),
-        ));
+        final currentTime = _raceStart!.add(
+          Duration(
+            milliseconds: (_totalDuration.inMilliseconds * _playbackPosition)
+                .round(),
+          ),
+        );
         visiblePoints = boat.points
             .where((p) => !p.timestamp.isAfter(currentTime))
             .toList();
@@ -336,66 +359,81 @@ class _RaceReplayViewerState extends ConsumerState<RaceReplayViewer> {
 
       final boatId = '${boat.sailNumber}_${boat.boatName}';
       if (visiblePoints.length >= 2) {
-        lines.add(RaceMapLine(
-          id: 'replay_$boatId',
-          points: visiblePoints.map((p) => LatLng(p.lat, p.lon)).toList(),
-          color: boat.color.withValues(alpha: 0.7),
-          width: 3.0,
-        ));
+        lines.add(
+          RaceMapLine(
+            id: 'replay_$boatId',
+            points: visiblePoints.map((p) => LatLng(p.lat, p.lon)).toList(),
+            color: boat.color.withValues(alpha: 0.7),
+            width: 3.0,
+          ),
+        );
       }
 
       // Current position marker
       if (visiblePoints.isNotEmpty) {
         final last = visiblePoints.last;
-        final label =
-            boat.sailNumber.isNotEmpty ? boat.sailNumber : boat.boatName;
+        final label = boat.sailNumber.isNotEmpty
+            ? boat.sailNumber
+            : boat.boatName;
         final pos = LatLng(last.lat, last.lon);
-        pins.add(RaceMapPin(
-          id: 'replay_pin_$boatId',
-          position: pos,
-          label: label.isEmpty ? 'Boat' : label,
-          subtitle: '${(last.speedKnots ?? 0).toStringAsFixed(1)} kn',
-          color: boat.color,
-          webMarker: Marker(
-            point: pos,
-            width: 80,
-            height: 44,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 6, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: boat.color,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.sailing,
-                          color: Colors.white, size: 11),
-                      const SizedBox(width: 3),
-                      Flexible(
-                        child: Text(label,
+        pins.add(
+          RaceMapPin(
+            id: 'replay_pin_$boatId',
+            position: pos,
+            label: label.isEmpty ? 'Boat' : label,
+            subtitle: '${(last.speedKnots ?? 0).toStringAsFixed(1)} kn',
+            color: boat.color,
+            webMarker: Marker(
+              point: pos,
+              width: 80,
+              height: 44,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: boat.color,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.sailing,
+                          color: Colors.white,
+                          size: 11,
+                        ),
+                        const SizedBox(width: 3),
+                        Flexible(
+                          child: Text(
+                            label,
                             style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold),
-                            overflow: TextOverflow.ellipsis),
-                      ),
-                    ],
+                              color: Colors.white,
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                Text(
-                  '${(last.speedKnots ?? 0).toStringAsFixed(1)} kn',
-                  style: const TextStyle(
-                      fontSize: 8, fontWeight: FontWeight.bold),
-                ),
-              ],
+                  Text(
+                    '${(last.speedKnots ?? 0).toStringAsFixed(1)} kn',
+                    style: const TextStyle(
+                      fontSize: 8,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-        ));
+        );
       }
     }
 
@@ -416,13 +454,7 @@ class _RaceReplayViewerState extends ConsumerState<RaceReplayViewer> {
   }
 
   Widget _buildPlaybackControls() {
-    final currentTime = _raceStart?.add(Duration(
-      milliseconds:
-          (_totalDuration.inMilliseconds * _playbackPosition).round(),
-    ));
-    final elapsed = currentTime != null
-        ? currentTime.difference(_raceStart!)
-        : Duration.zero;
+    final elapsed = _elapsed;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -432,11 +464,14 @@ class _RaceReplayViewerState extends ConsumerState<RaceReplayViewer> {
           // Time scrubber
           Row(
             children: [
-              Text(_formatDuration(elapsed),
-                  style: const TextStyle(
-                      fontFamily: 'monospace',
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold)),
+              Text(
+                _formatDuration(elapsed),
+                style: const TextStyle(
+                  fontFamily: 'monospace',
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
               Expanded(
                 child: Slider(
                   value: _playbackPosition,
@@ -445,29 +480,40 @@ class _RaceReplayViewerState extends ConsumerState<RaceReplayViewer> {
                   },
                 ),
               ),
-              Text(_formatDuration(_totalDuration),
-                  style: const TextStyle(
-                      fontFamily: 'monospace',
-                      fontSize: 12,
-                      color: Colors.grey)),
+              Text(
+                _formatDuration(_totalDuration),
+                style: const TextStyle(
+                  fontFamily: 'monospace',
+                  fontSize: 12,
+                  color: Colors.grey,
+                ),
+              ),
             ],
           ),
           // Controls
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+          Wrap(
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               IconButton(
-                icon: const Icon(Icons.skip_previous),
-                onPressed: () => setState(() => _playbackPosition = 0),
+                tooltip: 'Back 20 seconds',
+                icon: const Icon(Icons.replay),
+                onPressed: _playbackPosition > 0
+                    ? () => _stepPlayback(-20)
+                    : null,
               ),
               IconButton(
-                icon: Icon(_playing ? Icons.pause : Icons.play_arrow,
-                    size: 32),
+                tooltip: _playing ? 'Pause' : 'Play',
+                icon: Icon(_playing ? Icons.pause : Icons.play_arrow, size: 32),
                 onPressed: _togglePlayback,
               ),
               IconButton(
-                icon: const Icon(Icons.skip_next),
-                onPressed: () => setState(() => _playbackPosition = 1.0),
+                tooltip: 'Forward 20 seconds',
+                icon: const Icon(Icons.redo),
+                onPressed:
+                    _totalDuration > Duration.zero && _playbackPosition < 1
+                    ? () => _stepPlayback(20)
+                    : null,
               ),
               const SizedBox(width: 16),
               // Speed selector
@@ -484,7 +530,8 @@ class _RaceReplayViewerState extends ConsumerState<RaceReplayViewer> {
                 style: ButtonStyle(
                   visualDensity: VisualDensity.compact,
                   textStyle: WidgetStatePropertyAll(
-                      const TextStyle(fontSize: 11)),
+                    const TextStyle(fontSize: 11),
+                  ),
                 ),
               ),
             ],
@@ -502,20 +549,19 @@ class _RaceReplayViewerState extends ConsumerState<RaceReplayViewer> {
         spacing: 12,
         runSpacing: 4,
         children: _boats.map((b) {
-          final label =
-              b.sailNumber.isNotEmpty ? b.sailNumber : b.boatName;
+          final label = b.sailNumber.isNotEmpty ? b.sailNumber : b.boatName;
           return Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 12,
-                height: 3,
-                color: b.color,
-              ),
+              Container(width: 12, height: 3, color: b.color),
               const SizedBox(width: 4),
-              Text(label,
-                  style: const TextStyle(
-                      fontSize: 10, fontWeight: FontWeight.bold)),
+              Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
             ],
           );
         }).toList(),
@@ -527,7 +573,9 @@ class _RaceReplayViewerState extends ConsumerState<RaceReplayViewer> {
     final h = d.inHours;
     final m = d.inMinutes.remainder(60);
     final s = d.inSeconds.remainder(60);
-    if (h > 0) return '${h}h ${m.toString().padLeft(2, '0')}m';
+    if (h > 0) {
+      return '$h:${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
+    }
     return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
   }
 }

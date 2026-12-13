@@ -212,6 +212,7 @@ AppMode? modeForRoute(String location) {
     '/onshore-more',
     '/spectator',
     '/race-live-delayed',
+    '/race-results-history',
     '/race-replay',
   ];
   if (rc.any(under)) return AppMode.raceCommittee;
