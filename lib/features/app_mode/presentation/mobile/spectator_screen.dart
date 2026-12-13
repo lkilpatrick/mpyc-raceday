@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:mpyc_raceday/core/club_branding_provider.dart';
 import 'package:mpyc_raceday/core/race_day_providers.dart';
 import 'package:mpyc_raceday/features/app_mode/application/mode_access.dart';
 import 'package:mpyc_raceday/features/courses/data/models/course_config.dart'
@@ -845,8 +846,6 @@ class _LiveMapCard extends ConsumerWidget {
   const _LiveMapCard({required this.mapController});
   final RaceMapController mapController;
 
-  static const _mpycCenter = LatLng(36.6022, -121.8899);
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     // The race viewer shows positions with a delay; only race committee on
@@ -1068,7 +1067,7 @@ class _LiveMapCard extends ConsumerWidget {
 
     final map = RaceMapView(
       controller: mapController,
-      initialCenter: _mpycCenter,
+      initialCenter: ref.watch(clubMapConfigProvider).center,
       initialZoom: 13.5,
       pins: pins,
       lines: lines,

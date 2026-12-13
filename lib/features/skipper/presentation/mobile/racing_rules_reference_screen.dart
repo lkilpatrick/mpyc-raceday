@@ -131,7 +131,7 @@ class _RulesContent extends StatelessWidget {
           ],
         ),
         _section(
-          'MPYC Club Notes',
+          'Club Notes',
           Icons.anchor,
           Colors.teal,
           [

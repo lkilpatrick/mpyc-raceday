@@ -35,19 +35,37 @@ export async function entryResponse(request, env) {
 
   const location = storeUrl(platform, env);
   if (location) return new Response(null, {status: 302, headers: {...headers, Location: location}});
-  return new Response(request.method === "HEAD" ? null : comingSoon(platform), {
+  return new Response(request.method === "HEAD" ? null : comingSoon(platform, env), {
     headers: {...headers, "Content-Type": "text/html; charset=utf-8"},
   });
 }
 
-function comingSoon(platform) {
+function esc(value) {
+  return String(value)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
+
+function comingSoon(platform, env = {}) {
+  const isMpyc = !env.CLUB_SLUG || env.CLUB_SLUG === "mpyc";
+  const clubName = esc(
+    env.CLUB_NAME || (isMpyc ? "Monterey Peninsula Yacht Club" : "RaceDay Yacht Club"),
+  );
+  const shortName = esc(
+    env.CLUB_SHORT_NAME || (isMpyc ? "MPYC" : "RaceDay"),
+  );
+  const appTitle = shortName.toLowerCase().includes("race")
+    ? shortName
+    : `${shortName} Race Day`;
   const store = platform === "iOS" ? "the App Store" : "Google Play";
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>MPYC Race Day for ${platform}</title>
+<title>${appTitle} for ${platform}</title>
 <link rel="icon" href="/favicon.png">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#0e2942;color:white;font-family:system-ui,sans-serif}
@@ -62,11 +80,11 @@ a{display:block;text-align:center;border-radius:12px;background:#fff;color:#1036
 </style>
 </head>
 <body><main><section>
-<header><img src="/icons/Icon-192.png" width="48" height="48" alt="">Monterey Peninsula Yacht Club</header>
-<h1>MPYC Race Day<br>for ${platform}</h1>
+<header><img src="/icons/Icon-192.png" width="48" height="48" alt="">${clubName}</header>
+<h1>${appTitle}<br>for ${platform}</h1>
 <p>Coming soon to ${store}. In the meantime, you can sign in or create an account on the web.</p>
 <a href="/watch/" style="margin-bottom:.75rem;background:#70efda">Watch race · 5 min delay</a>
-<a href="/watch/?demo=1" style="margin-bottom:.75rem">Play Course 29 demo</a>
+<a href="/watch/?demo=1" style="margin-bottom:.75rem">Play race demo</a>
 <a href="/watch/?replays=1" style="margin-bottom:.75rem">Past race replays</a>
 <a href="/?web=1">Continue on the web &rarr;</a>
 <a href="/docs/" style="margin-top:.75rem">Docs</a>

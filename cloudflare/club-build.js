@@ -39,7 +39,7 @@ writeFileSync(config,JSON.stringify({
   assets:{directory:"site",binding:"ASSETS",not_found_handling:"single-page-application",run_worker_first:["/api/*"]},
   // Push outbox drain; a no-op until this club's push secrets are set.
   triggers:{crons:["* * * * *"]},
-  vars:{ WORKER_NAME:name, CLUB_SLUG:slug, SUPABASE_URL:club.SUPABASE_URL,
-    SUPABASE_PUBLISHABLE_KEY:club.SUPABASE_PUBLISHABLE_KEY },
+  vars:{ WORKER_NAME:name, CLUB_SLUG:slug, CLUB_NAME:club.CLUB_NAME, CLUB_SHORT_NAME:club.CLUB_SHORT_NAME,
+    SUPABASE_URL:club.SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY:club.SUPABASE_PUBLISHABLE_KEY },
 },null,2));
 console.log("Review the club and project, then run: npx wrangler deploy --config " + JSON.stringify(config));

@@ -7,7 +7,7 @@ document.querySelectorAll('[data-live-demo]').forEach((frame) => {
   button.addEventListener('click', () => {
     const iframe = document.createElement('iframe');
     iframe.src = frame.dataset.liveDemo;
-    iframe.title = 'MPYC Race Day live demo';
+    iframe.title = 'RaceDay live demo';
     iframe.loading = 'eager';
     iframe.allow = 'fullscreen';
     frame.replaceChildren(iframe);

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:mpyc_raceday/core/club_branding_provider.dart';
 import 'package:mpyc_raceday/core/theme.dart';
 import 'package:mpyc_raceday/shared/widgets/race_map_view.dart';
 
@@ -8,7 +10,7 @@ import '../../data/models/course_config.dart';
 import '../../data/models/mark.dart';
 
 /// Interactive map of the race marks and course legs.
-class CourseMapWidget extends StatefulWidget {
+class CourseMapWidget extends ConsumerStatefulWidget {
   const CourseMapWidget({
     super.key,
     required this.marks,
@@ -25,26 +27,28 @@ class CourseMapWidget extends StatefulWidget {
   final double height;
 
   @override
-  State<CourseMapWidget> createState() => _CourseMapWidgetState();
+  ConsumerState<CourseMapWidget> createState() => _CourseMapWidgetState();
 }
 
-class _CourseMapWidgetState extends State<CourseMapWidget> {
+class _CourseMapWidgetState extends ConsumerState<CourseMapWidget> {
   final RaceMapController _mapController = RaceMapController();
-
-  // Center on Monterey Bay race area
-  static const _center = LatLng(36.625, -121.89);
-  static const _defaultZoom = 13.0;
 
   @override
   Widget build(BuildContext context) {
+    final mapCfg = ref.watch(clubMapConfigProvider);
+    final center =
+        ClubMapConfig.centroid(
+          widget.marks.map((m) => (lat: m.latitude, lon: m.longitude)),
+        ) ??
+        mapCfg.center;
     return ClipRRect(
       borderRadius: BorderRadius.circular(8),
       child: SizedBox(
         height: widget.height,
         child: RaceMapView(
           controller: _mapController,
-          initialCenter: _center,
-          initialZoom: _defaultZoom,
+          initialCenter: center,
+          initialZoom: mapCfg.zoom,
           lines: widget.course != null ? _buildCourseLines() : const [],
           pins: _buildMarkPins(),
         ),

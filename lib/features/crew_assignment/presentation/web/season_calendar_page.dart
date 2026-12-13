@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:mpyc_raceday/core/club_branding_provider.dart';
 import 'package:mpyc_raceday/core/theme.dart';
 
 import '../../domain/crew_assignment_repository.dart';
@@ -249,7 +250,8 @@ class _SeasonCalendarPageState extends ConsumerState<SeasonCalendarPage> {
       }).join(',');
       buffer.writeln(line);
     }
-    csv_dl.downloadCsv(buffer.toString(), 'MPYC_RaceCalendar_Export.csv');
+    final shortName = ref.read(clubBrandingProvider).shortName;
+    csv_dl.downloadCsv(buffer.toString(), '${shortName}_RaceCalendar_Export.csv');
   }
 }
 

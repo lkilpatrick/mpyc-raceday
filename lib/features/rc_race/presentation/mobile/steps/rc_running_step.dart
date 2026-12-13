@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:mpyc_raceday/core/club_branding_provider.dart';
 import 'package:mpyc_raceday/shared/widgets/race_map_view.dart';
 
 import '../../../application/race_control.dart';
@@ -21,9 +22,6 @@ class RcRunningStep extends ConsumerStatefulWidget {
 
 class _RcRunningStepState extends ConsumerState<RcRunningStep> {
   final _mapController = RaceMapController();
-
-  // MPYC harbor center
-  static const _mpycCenter = LatLng(36.6002, -121.8947);
 
   @override
   void dispose() {
@@ -233,7 +231,7 @@ class _RcRunningStepState extends ConsumerState<RcRunningStep> {
 
     return RaceMapView(
       controller: _mapController,
-      initialCenter: _mpycCenter,
+      initialCenter: ref.watch(clubMapConfigProvider).center,
       initialZoom: 13.5,
       pins: pins,
     );

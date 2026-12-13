@@ -41,3 +41,16 @@ test("desktop gets Flutter and API stays independent", async () => {
   assert.equal(await (await visit("Windows", "/", ids)).text(), "https://mpyc-raceday.app/");
   assert.equal((await visit("Android", "/api/health", ids)).status, 200);
 });
+
+test("mobile entry page uses CLUB_NAME and CLUB_SHORT_NAME when set", async () => {
+  const res = await visit("iPhone", "/", {
+    CLUB_SLUG: "scyc",
+    CLUB_NAME: "Santa Cruz Yacht Club",
+    CLUB_SHORT_NAME: "SCYC",
+  });
+  const html = await res.text();
+  assert.ok(html.includes("Santa Cruz Yacht Club"));
+  assert.ok(html.includes("SCYC Race Day"));
+  assert.ok(!html.includes("Monterey Peninsula Yacht Club"));
+  assert.ok(!html.includes("MPYC"));
+});

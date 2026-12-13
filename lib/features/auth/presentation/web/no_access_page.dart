@@ -51,7 +51,7 @@ class NoAccessPage extends ConsumerWidget {
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    'Members can use the MPYC Raceday mobile app to view schedules, '
+                    'Members can use the RaceDay mobile app to view schedules, '
                     'check in, and manage their profile.',
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
