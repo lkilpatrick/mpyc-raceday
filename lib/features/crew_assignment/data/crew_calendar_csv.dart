@@ -23,6 +23,105 @@ class CsvEvent extends CsvRow {
 
 /// Reads and writes the MPYC season calendar CSV format.
 abstract final class CrewCalendarCsv {
+  /// Parses raw RFC-4180 CSV text into headers and row maps.
+  ///
+  /// Handles UTF-8 BOM, `\r\n` line endings, quoted fields containing commas
+  /// or newlines, escaped `""` quotes, and skips leading metadata/revision
+  /// banner rows (such as `Revision 02/04/2026,,,,,,,,`) before the header row.
+  static ({List<String> headers, List<Map<String, String>> rows}) parseCsvText(
+    String text,
+  ) {
+    final clean = text.startsWith('\uFEFF') ? text.substring(1) : text;
+    final rawRows = _splitCsvRecords(clean)
+        .where((r) => r.any((c) => c.trim().isNotEmpty))
+        .toList();
+    if (rawRows.isEmpty) {
+      return (headers: const <String>[], rows: const <Map<String, String>>[]);
+    }
+
+    var headerIdx = 0;
+    while (headerIdx + 1 < rawRows.length) {
+      final candidate = rawRows[headerIdx];
+      final nonEmpty = candidate.where((c) => c.trim().isNotEmpty).toList();
+      final isBanner =
+          nonEmpty.length == 1 ||
+          (nonEmpty.isNotEmpty &&
+              nonEmpty.first.trim().toLowerCase().startsWith('revision'));
+      if (!isBanner) break;
+      headerIdx++;
+    }
+
+    final rawHeaders = rawRows[headerIdx].map((h) => h.trim()).toList();
+    final headers = <String>[];
+    final seen = <String, int>{};
+    for (var i = 0; i < rawHeaders.length; i++) {
+      final base = rawHeaders[i].isEmpty ? 'Column ${i + 1}' : rawHeaders[i];
+      final count = (seen[base] ?? 0) + 1;
+      seen[base] = count;
+      headers.add(count == 1 ? base : '$base ($count)');
+    }
+
+    final rows = <Map<String, String>>[];
+    for (final parts in rawRows.skip(headerIdx + 1)) {
+      final row = <String, String>{};
+      for (var i = 0; i < headers.length; i++) {
+        row[headers[i]] = i < parts.length ? parts[i].trim() : '';
+      }
+      rows.add(row);
+    }
+
+    return (headers: headers, rows: rows);
+  }
+
+  static List<List<String>> _splitCsvRecords(String input) {
+    final records = <List<String>>[];
+    var row = <String>[];
+    final field = StringBuffer();
+    var inQuotes = false;
+
+    for (var i = 0; i < input.length; i++) {
+      final ch = input[i];
+      if (inQuotes) {
+        if (ch == '"') {
+          if (i + 1 < input.length && input[i + 1] == '"') {
+            field.write('"');
+            i++;
+          } else {
+            inQuotes = false;
+          }
+        } else {
+          field.write(ch);
+        }
+      } else {
+        if (ch == '"') {
+          inQuotes = true;
+        } else if (ch == ',') {
+          row.add(field.toString());
+          field.clear();
+        } else if (ch == '\r') {
+          row.add(field.toString());
+          field.clear();
+          records.add(row);
+          row = <String>[];
+          if (i + 1 < input.length && input[i + 1] == '\n') i++;
+        } else if (ch == '\n') {
+          row.add(field.toString());
+          field.clear();
+          records.add(row);
+          row = <String>[];
+        } else {
+          field.write(ch);
+        }
+      }
+    }
+
+    if (field.isNotEmpty || row.isNotEmpty) {
+      row.add(field.toString());
+      records.add(row);
+    }
+    return records;
+  }
+
   /// Parses one mapped row. The event has an empty id and no crew slots.
   static CsvRow parseRow(Map<String, String> row) {
     final name = (row['Title'] ?? row['Event Name'] ?? '').trim();

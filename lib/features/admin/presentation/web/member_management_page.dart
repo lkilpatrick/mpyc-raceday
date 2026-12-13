@@ -557,21 +557,34 @@ class _MemberManagementPageState extends ConsumerState<MemberManagementPage> {
           FilledButton(
             onPressed: () async {
               if (!formKey.currentState!.validate()) return;
-              await _actions.save({
-                'firstName': firstNameCtrl.text.trim(),
-                'lastName': lastNameCtrl.text.trim(),
-                'email': emailCtrl.text.trim(),
-                'mobileNumber': phoneCtrl.text.trim(),
-                'memberNumber': memberNumCtrl.text.trim(),
-                'signalNumber': signalNumCtrl.text.trim(),
-                'boatName': boatNameCtrl.text.trim(),
-                'sailNumber': sailNumCtrl.text.trim(),
-                'boatClass': boatClassCtrl.text.trim(),
-                'phrfRating': int.tryParse(phrfCtrl.text.trim()),
-                'membershipStatus': 'active',
-                'isActive': true,
-              });
-              if (dialogContext.mounted) Navigator.pop(dialogContext);
+              final firstName = firstNameCtrl.text.trim();
+              final lastName = lastNameCtrl.text.trim();
+              try {
+                final newId = await _actions.save({
+                  'firstName': firstName,
+                  'lastName': lastName,
+                  'email': emailCtrl.text.trim(),
+                  'mobileNumber': phoneCtrl.text.trim(),
+                  'memberNumber': memberNumCtrl.text.trim(),
+                  'signalNumber': signalNumCtrl.text.trim(),
+                  'boatName': boatNameCtrl.text.trim(),
+                  'sailNumber': sailNumCtrl.text.trim(),
+                  'boatClass': boatClassCtrl.text.trim(),
+                  'phrfRating': int.tryParse(phrfCtrl.text.trim()),
+                  'membershipStatus': 'active',
+                  'isActive': true,
+                });
+                unawaited(AuditService().log(
+                  action: 'create_member',
+                  entityType: 'member',
+                  entityId: newId,
+                  category: 'settings',
+                  details: {'memberName': '$firstName $lastName'},
+                ));
+                if (dialogContext.mounted) Navigator.pop(dialogContext);
+              } catch (e) {
+                _toast('Create member failed: $e', error: true);
+              }
             },
             child: const Text('Add Member'),
           ),
@@ -650,25 +663,38 @@ class _MemberManagementPageState extends ConsumerState<MemberManagementPage> {
           ),
           FilledButton(
             onPressed: () async {
-              await _actions.save({
-                ...member,
-                'firstName': firstNameCtrl.text.trim(),
-                'lastName': lastNameCtrl.text.trim(),
-                'email': emailCtrl.text.trim(),
-                'mobileNumber': phoneCtrl.text.trim(),
-                'memberNumber': memberNumCtrl.text.trim(),
-                'signalNumber': signalNumCtrl.text.trim(),
-                'boatName': boatNameCtrl.text.trim(),
-                'sailNumber': sailNumCtrl.text.trim(),
-                'boatClass': boatClassCtrl.text.trim(),
-                'phrfRating': int.tryParse(phrfCtrl.text.trim()),
-                'emergencyContact': {
-                  'name': ecNameCtrl.text.trim(),
-                  'phone': ecPhoneCtrl.text.trim(),
-                },
-              });
-              if (dialogContext.mounted) Navigator.pop(dialogContext);
-              setState(() => _detailMember = null);
+              final firstName = firstNameCtrl.text.trim();
+              final lastName = lastNameCtrl.text.trim();
+              try {
+                await _actions.save({
+                  ...member,
+                  'firstName': firstName,
+                  'lastName': lastName,
+                  'email': emailCtrl.text.trim(),
+                  'mobileNumber': phoneCtrl.text.trim(),
+                  'memberNumber': memberNumCtrl.text.trim(),
+                  'signalNumber': signalNumCtrl.text.trim(),
+                  'boatName': boatNameCtrl.text.trim(),
+                  'sailNumber': sailNumCtrl.text.trim(),
+                  'boatClass': boatClassCtrl.text.trim(),
+                  'phrfRating': int.tryParse(phrfCtrl.text.trim()),
+                  'emergencyContact': {
+                    'name': ecNameCtrl.text.trim(),
+                    'phone': ecPhoneCtrl.text.trim(),
+                  },
+                });
+                unawaited(AuditService().log(
+                  action: 'update_member',
+                  entityType: 'member',
+                  entityId: member['id'] as String? ?? '',
+                  category: 'settings',
+                  details: {'memberName': '$firstName $lastName'},
+                ));
+                if (dialogContext.mounted) Navigator.pop(dialogContext);
+                setState(() => _detailMember = null);
+              } catch (e) {
+                _toast('Update member failed: $e', error: true);
+              }
             },
             child: const Text('Save Changes'),
           ),
@@ -702,6 +728,12 @@ class _MemberManagementPageState extends ConsumerState<MemberManagementPage> {
     if (confirm != true) return;
     try {
       await _actions.delete(id);
+      unawaited(AuditService().log(
+        action: 'delete_member',
+        entityType: 'member',
+        entityId: id,
+        category: 'settings',
+      ));
       setState(() => _detailMember = null);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -739,14 +771,25 @@ class _MemberManagementPageState extends ConsumerState<MemberManagementPage> {
       ),
     );
     if (confirm != true) return;
-    for (final id in _selectedIds) {
-      await _actions.delete(id);
-    }
-    setState(_selectedIds.clear);
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Members deleted')),
-      );
+    final audit = AuditService();
+    try {
+      for (final id in _selectedIds) {
+        await _actions.delete(id);
+        unawaited(audit.log(
+          action: 'delete_member',
+          entityType: 'member',
+          entityId: id,
+          category: 'settings',
+        ));
+      }
+      setState(_selectedIds.clear);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Members deleted')),
+        );
+      }
+    } catch (e) {
+      _toast('Bulk delete failed: $e', error: true);
     }
   }
 

@@ -2,11 +2,13 @@
 
 ## Branch checkpoint (`fix/web-course-marks-first-click`)
 
-**Antigravity · Razer PC · `fix/web-course-marks-first-click` (from `origin/main` `e3dd4d4`) · 2026-12-13 11:35 PST · Fix first-click missing marks in web course dialog**
+**Antigravity · Razer PC · `fix/web-course-marks-first-click` (from `origin/main` `e3dd4d4`) · 2026-12-13 11:54 PST · Web course first-click marks, calendar CSV import, audit log, and RBAC CRUD fixes**
 
-- `lib/features/courses/presentation/web/course_sheet_page.dart`: preloaded `marksProvider` and `markDistancesProvider` in `CourseSheetPage.build` and switched `_CourseDetailDialog` from stale constructor snapshots (`ref.read(...).value ?? const []`) to reactive `ref.watch(marksProvider)` / `ref.watch(markDistancesProvider)` so Race Area Map marks and course legs render on the first click.
-- `test/widget/course_sheet_page_test.dart`: added widget regression test confirming marks preload and populate the open dialog on first click even when `marksProvider` resolves asynchronously.
-- Checks: `flutter analyze` on touched files (`No issues found!`), `flutter test` (`478/478 passed`), `flutter build web --release -t lib/main_web.dart` (`Built build\web`). Not merged to `main` yet (awaiting owner approval to merge & deploy).
+- `lib/features/courses/presentation/web/course_sheet_page.dart` + `test/widget/course_sheet_page_test.dart`: preloaded `marksProvider` and `markDistancesProvider` in `CourseSheetPage.build` and switched `_CourseDetailDialog` to reactive `ref.watch(...)` so Race Area Map marks and course legs render on the first click.
+- `lib/features/crew_assignment/data/crew_calendar_csv.dart` & `lib/features/crew_assignment/presentation/web/calendar_import_dialog.dart`: added RFC-4180 CSV parsing (`CrewCalendarCsv.parseCsvText`) that skips leading revision banners and preserves quoted commas, fixed `DropdownButtonFormField` crashes & layout overflow (`isExpanded: true`, nullable `"— Skip —"` mapping, auto-matched MPYC columns), switched validation to `CrewCalendarCsv.parseRow`/`parseDate`, guarded UTF-8 CSV decoding (CSV-only), and logged `import_calendar` to `AuditService`.
+- `lib/shared/services/audit_service.dart`, `lib/features/admin/presentation/web/system_settings_page.dart`, `lib/features/admin/presentation/web/member_management_page.dart`: added repository/club DI to `AuditService`, added error display + `500` entry count fix to `AuditLogTab`, added audit logging for settings saves and member create/update/delete, and wrapped member create/edit/bulk-delete in `try/catch` error toasts.
+- `test/widget/calendar_import_and_audit_test.dart` & `test/unit/admin/member_roster_crud_test.dart`: added 8 unit/widget tests covering the real 2026 MPYC calendar CSV, 4-step `CalendarImportDialog` flow, `AuditService` + `AuditLogTab`, and `MemberRosterActions` RBAC/CRUD (`assign_club_roles` RPC + unlinked guard).
+- Checks: `flutter analyze` (`No issues found!`), `flutter test` (`486/486 passed`), `flutter build web --release -t lib/main_web.dart` (`Built build\web`), `raceday_backend_supabase` (`10/10`), `raceday_domain` (`32/32`), Edge Function tests (`5/5`), Cloudflare Worker tests (`27/27`). Not merged to `main` yet (awaiting owner approval to merge & deploy).
 
 ---
 

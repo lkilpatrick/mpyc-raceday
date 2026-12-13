@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:mpyc_raceday/core/club_settings_store.dart';
+import 'package:mpyc_raceday/shared/services/audit_service.dart';
 import 'package:raceday_domain/data.dart' show AuditEntry;
 
 class SystemSettingsPage extends StatefulWidget {
@@ -60,7 +63,7 @@ class _SystemSettingsPageState extends State<SystemSettingsPage>
               _RaceSettingsTab(),
               _UserManagementTab(),
               _DataManagementTab(),
-              _AuditLogTab(),
+              AuditLogTab(),
             ],
           ),
         ),
@@ -113,6 +116,13 @@ class _ClubspotTabState extends State<_ClubspotTab> {
         'syncSchedule': 'manual',
       });
       _apiKeyCtrl.clear();
+      unawaited(AuditService().log(
+        action: 'update_settings',
+        entityType: 'integration',
+        entityId: 'clubspot',
+        category: 'settings',
+        details: {'clubspotClubId': _clubIdCtrl.text.trim()},
+      ));
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -418,6 +428,17 @@ class _WeatherSettingsTabState extends State<_WeatherSettingsTab> {
       'pollingMinutes': _pollingMinutes,
       'units': _units,
     });
+    unawaited(AuditService().log(
+      action: 'update_settings',
+      entityType: 'club_settings',
+      entityId: 'weather',
+      category: 'settings',
+      details: {
+        'windAlertThreshold': _windAlertThreshold,
+        'pollingMinutes': _pollingMinutes,
+        'units': _units,
+      },
+    ));
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Weather settings saved')),
@@ -533,6 +554,17 @@ class _RaceSettingsTabState extends State<_RaceSettingsTab> {
       'timingPrecision': _timingPrecision,
       'startSequenceMinutes': _startSequenceMinutes,
     });
+    unawaited(AuditService().log(
+      action: 'update_settings',
+      entityType: 'club_settings',
+      entityId: 'race',
+      category: 'settings',
+      details: {
+        'handicapSystem': _handicapSystem,
+        'timingPrecision': _timingPrecision,
+        'startSequenceMinutes': _startSequenceMinutes,
+      },
+    ));
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Race settings saved')),
@@ -718,14 +750,17 @@ class _DataManagementTab extends StatelessWidget {
   }
 }
 
-class _AuditLogTab extends StatefulWidget {
-  const _AuditLogTab();
+class AuditLogTab extends StatefulWidget {
+  const AuditLogTab({super.key, this.auditStream});
+
+  /// Optional stream override for tests.
+  final Stream<List<AuditEntry>>? auditStream;
 
   @override
-  State<_AuditLogTab> createState() => _AuditLogTabState();
+  State<AuditLogTab> createState() => _AuditLogTabState();
 }
 
-class _AuditLogTabState extends State<_AuditLogTab> {
+class _AuditLogTabState extends State<AuditLogTab> {
   String _actionFilter = 'all';
 
   static const _filters = [
@@ -759,7 +794,7 @@ class _AuditLogTabState extends State<_AuditLogTab> {
               ),
               const Spacer(),
               Text(
-                'Showing latest 200 entries',
+                'Showing latest 500 entries',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ],
@@ -769,6 +804,14 @@ class _AuditLogTabState extends State<_AuditLogTab> {
           child: StreamBuilder<List<AuditEntry>>(
             stream: _auditStream,
             builder: (context, snap) {
+              if (snap.hasError) {
+                return Center(
+                  child: Text(
+                    'Unable to load audit log: ${snap.error}',
+                    style: const TextStyle(color: Colors.red),
+                  ),
+                );
+              }
               if (snap.connectionState == ConnectionState.waiting) {
                 return const Center(child: CircularProgressIndicator());
               }
@@ -853,7 +896,8 @@ class _AuditLogTabState extends State<_AuditLogTab> {
       final String a when a.startsWith('delete') || a.startsWith('deactivate') =>
         Colors.red,
       final String a when a.contains('role') => Colors.purple,
-      final String a when a.contains('sync') => Colors.teal,
+      final String a when a.contains('sync') || a.startsWith('import') =>
+        Colors.teal,
       _ => Colors.grey,
     };
     return Container(
@@ -882,7 +926,7 @@ class _AuditLogTabState extends State<_AuditLogTab> {
     return details.toString();
   }
 
-  late final Stream<List<AuditEntry>> _auditStream = ClubSettingsStore()
-      .watchAudit(limit: 500);
+  late final Stream<List<AuditEntry>> _auditStream =
+      widget.auditStream ?? ClubSettingsStore().watchAudit(limit: 500);
 
 }
