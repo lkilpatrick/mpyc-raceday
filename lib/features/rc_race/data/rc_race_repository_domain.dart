@@ -177,6 +177,8 @@ class DomainRcRaceRepository implements RcRaceRepository {
         eventId,
         status: d.RaceSessionStatus.abandoned,
         abandonedReason: reason,
+        // An abandoned race has no results to export.
+        clubspotReady: false,
       );
 
   @override
