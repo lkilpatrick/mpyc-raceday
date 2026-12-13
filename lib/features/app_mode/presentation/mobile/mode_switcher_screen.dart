@@ -47,7 +47,7 @@ class ModeSwitcherScreen extends ConsumerWidget {
           ...modes.map((mode) {
             final selected = mode == currentMode;
             return Card(
-              color: selected ? mode.color.withValues(alpha: 0.1) : null,
+              color: selected ? Colors.white : null,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
                 side: selected
@@ -88,8 +88,8 @@ class ModeSwitcherScreen extends ConsumerWidget {
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: selected
-                                      ? mode.color.withValues(alpha: 0.8)
-                                      : Colors.grey,
+                                      ? Colors.grey.shade700
+                                      : Colors.grey.shade600,
                                 )),
                           ],
                         ),

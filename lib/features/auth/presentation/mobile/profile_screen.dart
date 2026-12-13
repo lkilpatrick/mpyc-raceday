@@ -179,13 +179,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                 fontWeight: FontWeight.bold,
                               ),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Member #${member.memberNumber}',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: Colors.grey[600],
-                          ),
-                    ),
+                    if (member.memberNumber.trim().isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        'Member #${member.memberNumber}',
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              color: Colors.grey[600],
+                            ),
+                      ),
+                    ],
                     const SizedBox(height: 8),
                     Wrap(
                       spacing: 6,

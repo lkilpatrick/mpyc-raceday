@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:mpyc_raceday/core/map_config.dart';
+import 'package:mpyc_raceday/shared/widgets/race_map_view.dart';
 
 import '../../../../core/app_config.dart';
 import '../../../demo/demo_mode_service.dart';
@@ -603,7 +603,8 @@ class _FleetMap extends ConsumerWidget {
     if (positions.isLoading) {
       return const Center(child: CircularProgressIndicator());
     }
-    final markers = <Marker>[];
+    final pins = <RaceMapPin>[];
+    var boatIndex = 0;
     for (final position in positions.requireValue) {
       final sail = position.sailNumber;
       final boat = position.boatName;
@@ -620,81 +621,100 @@ class _FleetMap extends ConsumerWidget {
           ? Colors.grey
           : Colors.blue;
       final label = sail.isNotEmpty ? sail : boat;
+      final pos = LatLng(position.lat, position.lon);
 
-      markers.add(
-        Marker(
-          point: LatLng(position.lat, position.lon),
-          width: 90,
-          height: 50,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: color,
-                  borderRadius: BorderRadius.circular(8),
-                  boxShadow: isStale
-                      ? null
-                      : [
-                          BoxShadow(
-                            color: color.withValues(alpha: 0.4),
-                            blurRadius: 6,
+      pins.add(
+        RaceMapPin(
+          id: 'rc_boat_${boatIndex++}_$label',
+          position: pos,
+          label: label.isEmpty ? 'Boat' : label,
+          subtitle: '${speed.toStringAsFixed(1)} kn',
+          color: color,
+          webMarker: Marker(
+            point: pos,
+            width: 90,
+            height: 50,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: color,
+                    borderRadius: BorderRadius.circular(8),
+                    boxShadow: isStale
+                        ? null
+                        : [
+                            BoxShadow(
+                              color: color.withValues(alpha: 0.4),
+                              blurRadius: 6,
+                            ),
+                          ],
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.sailing, color: Colors.white, size: 13),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          label,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
                           ),
-                        ],
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.sailing, color: Colors.white, size: 13),
-                    const SizedBox(width: 4),
-                    Flexible(
-                      child: Text(
-                        label,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                        overflow: TextOverflow.ellipsis,
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              Text(
-                '${speed.toStringAsFixed(1)} kn',
-                style: TextStyle(
-                  fontSize: 9,
-                  fontWeight: FontWeight.bold,
-                  color: isStale ? Colors.grey : Colors.black87,
+                Text(
+                  '${speed.toStringAsFixed(1)} kn',
+                  style: TextStyle(
+                    fontSize: 9,
+                    fontWeight: FontWeight.bold,
+                    color: isStale ? Colors.grey : Colors.black87,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       );
     }
 
+    var markIndex = 0;
     for (final mark in marks.value ?? const <RcMapMark>[]) {
       final name = mark.name;
-      markers.add(
-        Marker(
-          point: LatLng(mark.lat, mark.lon),
-          width: 50,
-          height: 50,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.location_on, color: Colors.orange, size: 24),
-              Text(
-                name,
-                style: const TextStyle(
-                  fontSize: 9,
-                  fontWeight: FontWeight.bold,
+      final pos = LatLng(mark.lat, mark.lon);
+      pins.add(
+        RaceMapPin(
+          id: 'rc_mark_${markIndex++}_$name',
+          position: pos,
+          label: 'Mark $name',
+          color: Colors.orange,
+          webMarker: Marker(
+            point: pos,
+            width: 50,
+            height: 50,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.location_on, color: Colors.orange, size: 24),
+                Text(
+                  name,
+                  style: const TextStyle(
+                    fontSize: 9,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       );
@@ -702,17 +722,12 @@ class _FleetMap extends ConsumerWidget {
 
     return Stack(
       children: [
-        FlutterMap(
-          options: MapOptions(
-            initialCenter: _mpycCenter,
-            initialZoom: fullscreen ? 14 : 13.5,
-          ),
-          children: [
-            TileLayer(urlTemplate: MapConfig.cartoTileUrl),
-            MarkerLayer(markers: markers),
-          ],
+        RaceMapView(
+          initialCenter: _mpycCenter,
+          initialZoom: fullscreen ? 14 : 13.5,
+          pins: pins,
         ),
-        if (marks.hasError || markers.isEmpty)
+        if (marks.hasError || pins.isEmpty)
           Center(
             child: IgnorePointer(
               child: ColoredBox(

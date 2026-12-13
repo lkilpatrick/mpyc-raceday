@@ -64,10 +64,12 @@ class IncidentListScreen extends ConsumerWidget {
           );
         },
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => context.push('/incidents/report/$eventId'),
-        child: const Icon(Icons.add),
-      ),
+      floatingActionButton: incidentsAsync.value?.isNotEmpty == true
+          ? FloatingActionButton(
+              onPressed: () => context.push('/incidents/report/$eventId'),
+              child: const Icon(Icons.add),
+            )
+          : null,
     );
   }
 }

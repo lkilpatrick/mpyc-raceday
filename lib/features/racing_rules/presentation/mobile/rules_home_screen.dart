@@ -210,6 +210,9 @@ class _RulesHomeScreenState extends ConsumerState<RulesHomeScreen> {
                         );
                       }).toList(),
                     )),
+                SizedBox(
+                  height: MediaQuery.of(context).padding.bottom + 16,
+                ),
               ],
             ],
           );

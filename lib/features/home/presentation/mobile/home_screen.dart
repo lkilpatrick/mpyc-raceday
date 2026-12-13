@@ -600,7 +600,8 @@ class _YourBoatCardState extends ConsumerState<_YourBoatCard> {
                   ),
                 ],
                 const SizedBox(height: 6),
-                Text(m.displayName, style: const TextStyle(fontSize: 13)),
+                if (hasBoat)
+                  Text(m.displayName, style: const TextStyle(fontSize: 13)),
                 if (m.roles.isNotEmpty)
                   Text(
                     m.roles.map(_roleLabel).join(', '),

@@ -23,6 +23,18 @@ val keystoreProperties = Properties().apply {
     }
 }
 
+val envProperties = Properties().apply {
+    val envFile = rootProject.file("../.env")
+    if (envFile.exists()) {
+        load(FileInputStream(envFile))
+    }
+}
+val googleMapsApiKey: String = (
+    System.getenv("GOOGLE_MAPS_ANDROID_API_KEY")
+        ?: envProperties.getProperty("GOOGLE_MAPS_ANDROID_API_KEY")
+        ?: ""
+).trim().trim('"', '\'')
+
 android {
     namespace = "org.sailsc.raceday"
     compileSdk = flutter.compileSdkVersion
@@ -47,6 +59,7 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["GOOGLE_MAPS_ANDROID_API_KEY"] = googleMapsApiKey
     }
 
     signingConfigs {

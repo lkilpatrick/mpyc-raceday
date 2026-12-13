@@ -1,5 +1,42 @@
 # RaceDay handoff · 2026-12-12
 
+**Antigravity · Razer PC · `integration/raceday` · 2026-12-12 16:10 PST · HANDOFF TO CLAUDE (MAC) FOR iOS**
+
+### Done (since `6b7e13e`)
+- **Native mobile maps (`RaceMapView`):**
+  - Created `lib/shared/widgets/race_map_view.dart`: uses `google_maps_flutter` on Android, `apple_maps_flutter` (MapKit, no API key needed) on iOS, and `flutter_map` (CARTO tiles + `userAgentPackageName: 'org.sailsc.raceday'`) on web/desktop.
+  - Wired all 5 mobile map widgets to `RaceMapView`: `spectator_screen.dart`, `rc_home_screen.dart`, `rc_running_step.dart`, `course_map_widget.dart`, and `race_replay_viewer.dart`.
+  - Android: added `com.google.android.geo.API_KEY` manifest placeholder in `android/app/src/main/AndroidManifest.xml` injected from `GOOGLE_MAPS_ANDROID_API_KEY` (env var or repo-root `.env`) in `android/app/build.gradle.kts` (key is never committed).
+  - iOS: added `io.flutter.embedded_views_preview = true` in `ios/Runner/Info.plist` and uncommented `platform :ios, '15.0'` in `ios/Podfile`. `ios/Runner/AppDelegate.swift` confirmed free of Firebase imports.
+- **Android emulator UI fixes & verification (`MPYC_API_36`):**
+  - Fixed low contrast on selected `ModeSwitcherScreen` card, duplicate name on `HomeScreen` when no boat is linked, blank `Member #` on `ProfileScreen`, missing empty state on `ChecklistListScreen`, duplicate FAB on empty `IncidentListScreen`, and bottom gesture-bar padding on `RulesHomeScreen`.
+  - Verified live on `MPYC_API_36` across Onshore, Race Committee, Skipper, and Crew modes: zero crashes/exceptions, Supabase auth & weather live, native Google Maps renders Monterey Bay + MPYC marks cleanly.
+
+### Checks run
+- `flutter pub get`: passed (`google_maps_flutter 2.18.1`, `apple_maps_flutter 1.4.0`).
+- `flutter analyze`: passed (`No issues found!`).
+- `flutter test`: passed (`368/368`).
+- `flutter build apk --debug -t lib/main_mobile.dart --dart-define=BACKEND=supabase`: passed; installed and verified on `MPYC_API_36`.
+- Skipped on Razer: iOS `pod install`, `flutter build ios --simulator`, and iOS simulator testing (requires Mac with Flutter 3.38.5). Web Worker was not redeployed after this mobile-only change (`a4d44de8-e67c-40e0-98ab-b3c1f0619155` remains live on `mpyc-raceday.app`).
+
+### Next steps for Claude on Mac
+1. Ensure Flutter 3.38.5 is active (CI pin; Homebrew 3.50.1 fails `flutter pub get`).
+2. Pull `origin/integration/raceday` in a clean worktree:
+   ```sh
+   git fetch origin
+   git checkout -B integration/raceday origin/integration/raceday
+   flutter pub get
+   cd ios && pod install && cd ..
+   flutter build ios --simulator -t lib/main_mobile.dart --dart-define=BACKEND=supabase
+   ```
+3. Launch in iOS Simulator, sign in, and verify Apple Maps (`apple_maps_flutter`) renders Monterey Bay + course marks on Onshore → Live and RC → Home, and check all 4 modes.
+4. Note: `google_maps_flutter` also brings `google_maps_flutter_ios` into the Podfile; we only instantiate `AppleMap` on iOS, so no Google Maps iOS API key is needed unless iOS fails to link or complains at startup (if so, verify no `GMSServices.provideAPIKey` call is triggered).
+5. Commit any iOS fixes + `ios/Podfile.lock` on `integration/raceday`, push, and update this handoff.
+
+---
+
+## Previous checkpoint (`6b7e13e`)
+
 **Antigravity · Razer PC · `integration/raceday` · 2026-12-12 15:35 PST · Deployed & Firebase removed**
 
 ### Done

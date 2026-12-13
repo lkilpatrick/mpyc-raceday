@@ -4,11 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:mpyc_raceday/core/map_config.dart';
 import 'package:mpyc_raceday/core/race_day_providers.dart';
 import 'package:mpyc_raceday/features/app_mode/application/mode_access.dart';
 import 'package:mpyc_raceday/features/race_mode/presentation/race_replay_viewer.dart';
 import 'package:mpyc_raceday/features/rc_race/presentation/rc_live_providers.dart';
+import 'package:mpyc_raceday/shared/widgets/race_map_view.dart';
 import 'package:raceday_domain/data.dart' as d;
 
 import '../../../weather/data/models/live_weather.dart';
@@ -27,11 +27,10 @@ class SpectatorScreen extends ConsumerStatefulWidget {
 }
 
 class _SpectatorScreenState extends ConsumerState<SpectatorScreen> {
-  final _mapController = MapController();
+  final _mapController = RaceMapController();
 
   @override
   void dispose() {
-    _mapController.dispose();
     super.dispose();
   }
 
@@ -836,7 +835,7 @@ class _DelayedMapCard extends StatelessWidget {
 
 class _LiveMapCard extends ConsumerWidget {
   const _LiveMapCard({required this.mapController});
-  final MapController mapController;
+  final RaceMapController mapController;
 
   static const _mpycCenter = LatLng(36.6022, -121.8899);
 
@@ -894,7 +893,7 @@ class _LiveMapCard extends ConsumerWidget {
   }
 
   Widget _buildMap(WidgetRef ref, String? eventId) {
-    final markers = <Marker>[];
+    final pins = <RaceMapPin>[];
     final live = eventId == null
         ? const <RcBoatPosition>[]
         : (ref.watch(rcLivePositionsProvider(eventId)).value ?? const [])
@@ -902,6 +901,7 @@ class _LiveMapCard extends ConsumerWidget {
               .toList();
 
     // Layer 1: live positions
+    var boatIndex = 0;
     for (final d in live) {
       final sail = d.sailNumber;
       final boat = d.boatName;
@@ -917,68 +917,82 @@ class _LiveMapCard extends ConsumerWidget {
           ? Colors.grey
           : Colors.blue;
       final label = sail.isNotEmpty ? sail : boat;
-      markers.add(
-        Marker(
-          point: LatLng(d.lat, d.lon),
-          width: 80,
-          height: 46,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                decoration: BoxDecoration(
-                  color: color,
-                  borderRadius: BorderRadius.circular(8),
-                  boxShadow: isStale
-                      ? null
-                      : [
-                          BoxShadow(
-                            color: color.withValues(alpha: 0.4),
-                            blurRadius: 5,
+      final pos = LatLng(d.lat, d.lon);
+      pins.add(
+        RaceMapPin(
+          id: 'boat_${boatIndex++}_${d.sailNumber}_${d.boatName}',
+          position: pos,
+          label: label.isEmpty ? 'Boat' : label,
+          subtitle: '${speed.toStringAsFixed(1)} kn',
+          color: color,
+          webMarker: Marker(
+            point: pos,
+            width: 80,
+            height: 46,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: color,
+                    borderRadius: BorderRadius.circular(8),
+                    boxShadow: isStale
+                        ? null
+                        : [
+                            BoxShadow(
+                              color: color.withValues(alpha: 0.4),
+                              blurRadius: 5,
+                            ),
+                          ],
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.sailing, color: Colors.white, size: 11),
+                      const SizedBox(width: 3),
+                      Flexible(
+                        child: Text(
+                          label,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
                           ),
-                        ],
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                child: Row(
+                Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.sailing, color: Colors.white, size: 11),
-                    const SizedBox(width: 3),
-                    Flexible(
-                      child: Text(
-                        label,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                        ),
-                        overflow: TextOverflow.ellipsis,
+                    Text(
+                      '${speed.toStringAsFixed(1)} kn',
+                      style: TextStyle(
+                        fontSize: 8,
+                        fontWeight: FontWeight.bold,
+                        color: isStale ? Colors.grey : Colors.black87,
                       ),
                     ),
+                    if (isStale) ...[
+                      const SizedBox(width: 3),
+                      Text(
+                        '${age.inMinutes}m',
+                        style: const TextStyle(
+                          fontSize: 8,
+                          color: Colors.orange,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
-              ),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    '${speed.toStringAsFixed(1)} kn',
-                    style: TextStyle(
-                      fontSize: 8,
-                      fontWeight: FontWeight.bold,
-                      color: isStale ? Colors.grey : Colors.black87,
-                    ),
-                  ),
-                  if (isStale) ...[
-                    const SizedBox(width: 3),
-                    Text(
-                      '${age.inMinutes}m',
-                      style: const TextStyle(fontSize: 8, color: Colors.orange),
-                    ),
-                  ],
-                ],
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       );
@@ -986,21 +1000,32 @@ class _LiveMapCard extends ConsumerWidget {
 
     // Layer 2: course marks
     final marks = ref.watch(rcMarksProvider).value ?? const <RcMapMark>[];
+    var markIndex = 0;
     for (final m in marks) {
-      markers.add(
-        Marker(
-          point: LatLng(m.lat, m.lon),
-          width: 40,
-          height: 40,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.location_on, color: Colors.orange, size: 20),
-              Text(
-                m.name,
-                style: const TextStyle(fontSize: 8, fontWeight: FontWeight.bold),
-              ),
-            ],
+      final pos = LatLng(m.lat, m.lon);
+      pins.add(
+        RaceMapPin(
+          id: 'mark_${markIndex++}_${m.name}',
+          position: pos,
+          label: 'Mark ${m.name}',
+          color: Colors.orange,
+          webMarker: Marker(
+            point: pos,
+            width: 40,
+            height: 40,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.location_on, color: Colors.orange, size: 20),
+                Text(
+                  m.name,
+                  style: const TextStyle(
+                    fontSize: 8,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       );
@@ -1010,29 +1035,29 @@ class _LiveMapCard extends ConsumerWidget {
     final tracks = eventId == null
         ? const <String, List<d.TrackPoint>>{}
         : ref.watch(rcTracksProvider(eventId)).value ?? const {};
-    final polylines = <Polyline>[];
+    final lines = <RaceMapLine>[];
     var i = 0;
-    for (final t in tracks.values) {
+    for (final entry in tracks.entries) {
+      final t = entry.value;
       if (t.length >= 2) {
-        polylines.add(
-          Polyline(
+        lines.add(
+          RaceMapLine(
+            id: 'track_${entry.key}',
             points: [for (final p in t) LatLng(p.lat, p.lon)],
             color: _boatColors[i % _boatColors.length].withValues(alpha: 0.7),
-            strokeWidth: 2.5,
+            width: 2.5,
           ),
         );
       }
       i++;
     }
 
-    final map = FlutterMap(
-      mapController: mapController,
-      options: const MapOptions(initialCenter: _mpycCenter, initialZoom: 13.5),
-      children: [
-        TileLayer(urlTemplate: MapConfig.cartoTileUrl),
-        if (polylines.isNotEmpty) PolylineLayer(polylines: polylines),
-        if (markers.isNotEmpty) MarkerLayer(markers: markers),
-      ],
+    final map = RaceMapView(
+      controller: mapController,
+      initialCenter: _mpycCenter,
+      initialZoom: 13.5,
+      pins: pins,
+      lines: lines,
     );
 
     if (live.isEmpty && marks.isEmpty) {

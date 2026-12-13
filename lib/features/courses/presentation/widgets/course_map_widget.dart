@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:mpyc_raceday/core/map_config.dart';
 import 'package:mpyc_raceday/core/theme.dart';
+import 'package:mpyc_raceday/shared/widgets/race_map_view.dart';
 
 import '../../data/models/course_config.dart';
 import '../../data/models/mark.dart';
@@ -30,7 +30,7 @@ class CourseMapWidget extends StatefulWidget {
 }
 
 class _CourseMapWidgetState extends State<CourseMapWidget> {
-  final MapController _mapController = MapController();
+  final RaceMapController _mapController = RaceMapController();
 
   // Center on Monterey Bay race area
   static const _center = LatLng(36.625, -121.89);
@@ -49,43 +49,26 @@ class _CourseMapWidgetState extends State<CourseMapWidget> {
       borderRadius: BorderRadius.circular(8),
       child: SizedBox(
         height: widget.height,
-        child: FlutterMap(
-          mapController: _mapController,
-          options: MapOptions(
-            initialCenter: _center,
-            initialZoom: _defaultZoom,
-            minZoom: 11,
-            maxZoom: 18,
-          ),
-          children: [
-            // OpenStreetMap tiles
-            TileLayer(
-              urlTemplate: MapConfig.cartoTileUrl,
-              maxZoom: 19,
-            ),
-
-            // Course legs polyline
-            if (widget.course != null) _buildCourseLegs(),
-
-            // Mark markers
-            MarkerLayer(
-              markers: _buildMarkMarkers(),
-            ),
-          ],
+        child: RaceMapView(
+          controller: _mapController,
+          initialCenter: _center,
+          initialZoom: _defaultZoom,
+          lines: widget.course != null ? _buildCourseLines() : const [],
+          pins: _buildMarkPins(),
         ),
       ),
     );
   }
 
-  PolylineLayer _buildCourseLegs() {
+  List<RaceMapLine> _buildCourseLines() {
     final course = widget.course!;
     final courseMarks = course.marks;
-    if (courseMarks.isEmpty) return const PolylineLayer(polylines: []);
+    if (courseMarks.isEmpty) return const [];
 
     // Start from mark 1 (the implicit start/finish)
     final startMark = _findMark('1');
     if (startMark == null || startMark.latitude == null) {
-      return const PolylineLayer(polylines: []);
+      return const [];
     }
 
     final points = <LatLng>[
@@ -103,19 +86,18 @@ class _CourseMapWidgetState extends State<CourseMapWidget> {
       points.add(LatLng(startMark.latitude!, startMark.longitude!));
     }
 
-    return PolylineLayer(
-      polylines: [
-        Polyline(
-          points: points,
-          color: AppColors.secondary.withAlpha(200),
-          strokeWidth: 3,
-        ),
-      ],
-    );
+    return [
+      RaceMapLine(
+        id: 'course_legs',
+        points: points,
+        color: AppColors.secondary.withAlpha(200),
+        width: 3,
+      ),
+    ];
   }
 
-  List<Marker> _buildMarkMarkers() {
-    final markers = <Marker>[];
+  List<RaceMapPin> _buildMarkPins() {
+    final pins = <RaceMapPin>[];
 
     for (final m in widget.marks) {
       if (m.latitude == null || m.longitude == null) continue;
@@ -137,71 +119,80 @@ class _CourseMapWidgetState extends State<CourseMapWidget> {
                       ? Colors.orange
                       : AppColors.primary.withAlpha(180);
 
-      markers.add(
-        Marker(
-          point: LatLng(m.latitude!, m.longitude!),
-          width: 60,
-          height: 50,
-          child: GestureDetector(
-            onTap: widget.onMarkTap != null ? () => widget.onMarkTap!(m) : null,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: isSelected ? 32 : 28,
-                  height: isSelected ? 32 : 28,
-                  decoration: BoxDecoration(
-                    color: color,
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: Colors.white,
-                      width: isSelected ? 3 : 2,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withAlpha(100),
-                        blurRadius: 4,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
-                  child: Center(
-                    child: Text(
-                      m.name,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 9,
-                        fontWeight: FontWeight.bold,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                ),
-                if (isStart)
+      final pos = LatLng(m.latitude!, m.longitude!);
+      pins.add(
+        RaceMapPin(
+          id: 'course_mark_${m.id}',
+          position: pos,
+          label: 'Mark ${m.name}',
+          subtitle: isStart ? 'START/FINISH' : null,
+          color: color,
+          onTap: widget.onMarkTap != null ? () => widget.onMarkTap!(m) : null,
+          webMarker: Marker(
+            point: pos,
+            width: 60,
+            height: 50,
+            child: GestureDetector(
+              onTap: widget.onMarkTap != null ? () => widget.onMarkTap!(m) : null,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
                   Container(
-                    margin: const EdgeInsets.only(top: 1),
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+                    width: isSelected ? 32 : 28,
+                    height: isSelected ? 32 : 28,
                     decoration: BoxDecoration(
-                      color: Colors.green.withAlpha(220),
-                      borderRadius: BorderRadius.circular(3),
-                    ),
-                    child: const Text(
-                      'START/FINISH',
-                      style: TextStyle(
+                      color: color,
+                      shape: BoxShape.circle,
+                      border: Border.all(
                         color: Colors.white,
-                        fontSize: 6,
-                        fontWeight: FontWeight.bold,
+                        width: isSelected ? 3 : 2,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withAlpha(100),
+                          blurRadius: 4,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                    child: Center(
+                      child: Text(
+                        m.name,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 9,
+                          fontWeight: FontWeight.bold,
+                        ),
+                        textAlign: TextAlign.center,
                       ),
                     ),
                   ),
-              ],
+                  if (isStart)
+                    Container(
+                      margin: const EdgeInsets.only(top: 1),
+                      padding:
+                          const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+                      decoration: BoxDecoration(
+                        color: Colors.green.withAlpha(220),
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                      child: const Text(
+                        'START/FINISH',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 6,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
         ),
       );
     }
 
-    return markers;
+    return pins;
   }
 }

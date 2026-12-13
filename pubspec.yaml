@@ -63,6 +63,8 @@ dependencies:
   connectivity_plus: ^7.0.0
   geolocator: ^14.0.2
   flutter_map: ^8.2.2
+  google_maps_flutter: ^2.10.0
+  apple_maps_flutter: ^1.4.0
   latlong2: ^0.9.1
   noise_meter: ^5.1.0
   permission_handler: ^12.0.1

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:mpyc_raceday/core/map_config.dart';
+import 'package:mpyc_raceday/shared/widgets/race_map_view.dart';
 
 import '../../../data/models/race_session.dart';
 import '../../rc_live_providers.dart';
@@ -19,14 +19,13 @@ class RcRunningStep extends ConsumerStatefulWidget {
 }
 
 class _RcRunningStepState extends ConsumerState<RcRunningStep> {
-  final _mapController = MapController();
+  final _mapController = RaceMapController();
 
   // MPYC harbor center
   static const _mpycCenter = LatLng(36.6002, -121.8947);
 
   @override
   void dispose() {
-    _mapController.dispose();
     super.dispose();
   }
 
@@ -106,8 +105,9 @@ class _RcRunningStepState extends ConsumerState<RcRunningStep> {
         ref.watch(rcLivePositionsProvider(widget.session.id)).value ??
         const <RcBoatPosition>[];
     final marks = ref.watch(rcMarksProvider).value ?? const <RcMapMark>[];
-    final markers = <Marker>[];
+    final pins = <RaceMapPin>[];
 
+    var boatIndex = 0;
     for (final p in live) {
       final lat = p.lat;
       final lon = p.lon;
@@ -125,94 +125,110 @@ class _RcRunningStepState extends ConsumerState<RcRunningStep> {
           : isStale
           ? Colors.grey
           : Colors.blue;
+      final label = sail.isNotEmpty ? sail : boat;
+      final pos = LatLng(lat, lon);
 
-      markers.add(
-        Marker(
-          point: LatLng(lat, lon),
-          width: 80,
-          height: 44,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                decoration: BoxDecoration(
-                  color: color,
-                  borderRadius: BorderRadius.circular(8),
-                  boxShadow: [
-                    BoxShadow(
-                      color: color.withValues(alpha: 0.4),
-                      blurRadius: 4,
-                    ),
-                  ],
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.sailing, color: Colors.white, size: 12),
-                    const SizedBox(width: 3),
-                    Flexible(
-                      child: Text(
-                        sail.isNotEmpty ? sail : boat,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                        ),
-                        overflow: TextOverflow.ellipsis,
+      pins.add(
+        RaceMapPin(
+          id: 'run_boat_${boatIndex++}_$label',
+          position: pos,
+          label: label.isEmpty ? 'Boat' : label,
+          subtitle: '${speed.toStringAsFixed(1)} kn',
+          color: color,
+          webMarker: Marker(
+            point: pos,
+            width: 80,
+            height: 44,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: color,
+                    borderRadius: BorderRadius.circular(8),
+                    boxShadow: [
+                      BoxShadow(
+                        color: color.withValues(alpha: 0.4),
+                        blurRadius: 4,
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.sailing, color: Colors.white, size: 12),
+                      const SizedBox(width: 3),
+                      Flexible(
+                        child: Text(
+                          label,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              Text(
-                '${speed.toStringAsFixed(1)} kn',
-                style: TextStyle(
-                  fontSize: 8,
-                  color: isStale ? Colors.grey : Colors.black87,
-                  fontWeight: FontWeight.bold,
+                Text(
+                  '${speed.toStringAsFixed(1)} kn',
+                  style: TextStyle(
+                    fontSize: 8,
+                    color: isStale ? Colors.grey : Colors.black87,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       );
     }
 
     // Add course marks
+    var markIndex = 0;
     for (final m in marks) {
-      final lat = m.lat;
-      final lon = m.lon;
+      final pos = LatLng(m.lat, m.lon);
       final name = m.name;
-      markers.add(
-        Marker(
-          point: LatLng(lat, lon),
-          width: 40,
-          height: 40,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.location_on, color: Colors.orange, size: 20),
-              Text(
-                name,
-                style: const TextStyle(
-                  fontSize: 8,
-                  fontWeight: FontWeight.bold,
+      pins.add(
+        RaceMapPin(
+          id: 'run_mark_${markIndex++}_$name',
+          position: pos,
+          label: 'Mark $name',
+          color: Colors.orange,
+          webMarker: Marker(
+            point: pos,
+            width: 40,
+            height: 40,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.location_on, color: Colors.orange, size: 20),
+                Text(
+                  name,
+                  style: const TextStyle(
+                    fontSize: 8,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       );
     }
 
-    return FlutterMap(
-      mapController: _mapController,
-      options: MapOptions(initialCenter: _mpycCenter, initialZoom: 13.5),
-      children: [
-        TileLayer(urlTemplate: MapConfig.cartoTileUrl),
-        if (markers.isNotEmpty) MarkerLayer(markers: markers),
-      ],
+    return RaceMapView(
+      controller: _mapController,
+      initialCenter: _mpycCenter,
+      initialZoom: 13.5,
+      pins: pins,
     );
   }
 

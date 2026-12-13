@@ -5,7 +5,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:mpyc_raceday/core/backend_providers.dart';
-import 'package:mpyc_raceday/core/map_config.dart';
+import 'package:mpyc_raceday/shared/widgets/race_map_view.dart';
 import 'package:raceday_domain/data.dart' as d;
 
 import '../data/models/race_track.dart';
@@ -33,7 +33,7 @@ class RaceReplayViewer extends ConsumerStatefulWidget {
 }
 
 class _RaceReplayViewerState extends ConsumerState<RaceReplayViewer> {
-  final _mapController = MapController();
+  final _mapController = RaceMapController();
   d.TrackingRepository get _tracking => ref.read(trackingRepositoryProvider);
 
   static TrackPoint _toApp(d.TrackPoint p) => TrackPoint(
@@ -90,7 +90,6 @@ class _RaceReplayViewerState extends ConsumerState<RaceReplayViewer> {
   void dispose() {
     _playTimer?.cancel();
     _delayedPollTimer?.cancel();
-    _mapController.dispose();
     super.dispose();
   }
 
@@ -315,8 +314,8 @@ class _RaceReplayViewerState extends ConsumerState<RaceReplayViewer> {
   }
 
   Widget _buildMap(bool isDelayed) {
-    final polylines = <Polyline>[];
-    final markers = <Marker>[];
+    final lines = <RaceMapLine>[];
+    final pins = <RaceMapPin>[];
 
     for (final boat in _boats) {
       List<TrackPoint> visiblePoints;
@@ -335,13 +334,13 @@ class _RaceReplayViewerState extends ConsumerState<RaceReplayViewer> {
         visiblePoints = boat.points;
       }
 
+      final boatId = '${boat.sailNumber}_${boat.boatName}';
       if (visiblePoints.length >= 2) {
-        polylines.add(Polyline(
-          points: visiblePoints
-              .map((p) => LatLng(p.lat, p.lon))
-              .toList(),
+        lines.add(RaceMapLine(
+          id: 'replay_$boatId',
+          points: visiblePoints.map((p) => LatLng(p.lat, p.lon)).toList(),
           color: boat.color.withValues(alpha: 0.7),
-          strokeWidth: 3.0,
+          width: 3.0,
         ));
       }
 
@@ -350,43 +349,51 @@ class _RaceReplayViewerState extends ConsumerState<RaceReplayViewer> {
         final last = visiblePoints.last;
         final label =
             boat.sailNumber.isNotEmpty ? boat.sailNumber : boat.boatName;
-        markers.add(Marker(
-          point: LatLng(last.lat, last.lon),
-          width: 80,
-          height: 44,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 6, vertical: 3),
-                decoration: BoxDecoration(
-                  color: boat.color,
-                  borderRadius: BorderRadius.circular(8),
+        final pos = LatLng(last.lat, last.lon);
+        pins.add(RaceMapPin(
+          id: 'replay_pin_$boatId',
+          position: pos,
+          label: label.isEmpty ? 'Boat' : label,
+          subtitle: '${(last.speedKnots ?? 0).toStringAsFixed(1)} kn',
+          color: boat.color,
+          webMarker: Marker(
+            point: pos,
+            width: 80,
+            height: 44,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 6, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: boat.color,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.sailing,
+                          color: Colors.white, size: 11),
+                      const SizedBox(width: 3),
+                      Flexible(
+                        child: Text(label,
+                            style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold),
+                            overflow: TextOverflow.ellipsis),
+                      ),
+                    ],
+                  ),
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.sailing,
-                        color: Colors.white, size: 11),
-                    const SizedBox(width: 3),
-                    Flexible(
-                      child: Text(label,
-                          style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold),
-                          overflow: TextOverflow.ellipsis),
-                    ),
-                  ],
+                Text(
+                  '${(last.speedKnots ?? 0).toStringAsFixed(1)} kn',
+                  style: const TextStyle(
+                      fontSize: 8, fontWeight: FontWeight.bold),
                 ),
-              ),
-              Text(
-                '${(last.speedKnots ?? 0).toStringAsFixed(1)} kn',
-                style: const TextStyle(
-                    fontSize: 8, fontWeight: FontWeight.bold),
-              ),
-            ],
+              ],
+            ),
           ),
         ));
       }
@@ -399,20 +406,12 @@ class _RaceReplayViewerState extends ConsumerState<RaceReplayViewer> {
       center = LatLng(p.lat, p.lon);
     }
 
-    return FlutterMap(
-      mapController: _mapController,
-      options: MapOptions(
-        initialCenter: center,
-        initialZoom: 14.0,
-      ),
-      children: [
-        TileLayer(
-          urlTemplate:
-              MapConfig.cartoTileUrl,
-        ),
-        if (polylines.isNotEmpty) PolylineLayer(polylines: polylines),
-        if (markers.isNotEmpty) MarkerLayer(markers: markers),
-      ],
+    return RaceMapView(
+      controller: _mapController,
+      initialCenter: center,
+      initialZoom: 14.0,
+      lines: lines,
+      pins: pins,
     );
   }
 
