@@ -254,8 +254,8 @@ function chart({ marks, boats }) {
   const round = { "stroke-linejoin": "round", "stroke-linecap": "round" };
   for (const b of boats) {
     const pts = b.trail.map(([lat, lon]) => project(lat, lon));
-    line(pts, "#041a2b", 4.5, { opacity: 0.35, ...round }, dynamicLayer);
-    line(pts, b.stale ? "#a1adbb" : color(b), 2.5, round, dynamicLayer);
+    line(pts, "#041a2b", 2.8, { opacity: 0.28, ...round }, dynamicLayer);
+    line(pts, b.stale ? "#a1adbb" : color(b), 2, round, dynamicLayer);
   }
   for (const b of boats) {
     const [x, y] = point(b),

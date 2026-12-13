@@ -130,3 +130,18 @@ test("hosted demo loops from delayed prestart through all ten results", () => {
   assert.equal(race.devices[12].frame.results.length, 10);
   assert.equal(race.devices[13].frame.results.length, 10);
 });
+
+test("boats change leaderboard positions during the race in both classes", () => {
+  const orderAt = (fleet, t) =>
+    boats
+      .filter((b) => b.fleet === fleet)
+      .map((b) => ({ id: b.id, progress: position(b, t).progress }))
+      .sort((a, b) => b.progress - a.progress)
+      .map((x) => x.id)
+      .join(",");
+
+  assert.notEqual(orderAt("A", 420), orderAt("A", 900));
+  assert.notEqual(orderAt("A", 900), orderAt("A", 1300));
+  assert.notEqual(orderAt("B", 600), orderAt("B", 1100));
+  assert.notEqual(orderAt("B", 1100), orderAt("B", 1550));
+});

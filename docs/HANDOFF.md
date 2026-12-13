@@ -1,5 +1,14 @@
 # RaceDay handoff · 2026-12-12
 
+**Antigravity · Razer PC · `main` & `integration/raceday` · 2026-12-12 19:55 PST · Demo overtaking & 2px trails**
+
+- `Deploy to Cloudflare` GitHub Action run `49063323742` on `main` (`89683f9`) passed in 1m47s after updating `CLOUDFLARE_API_TOKEN`.
+- `web/watch/race.mjs`: tuned boat base `speeds` and added per-phase `legProfiles` (early beat, late beat, rounding, downwind/reach) so both Class A (`3 -> 1 -> 7`) and Class B (`9 -> 5 -> 9 -> 10 -> 9`) actively overtake and trade leaderboard positions across legs.
+- `web/watch/screen.mjs`: narrowed boat trailing lines to `2px` (`stroke-width: 2`, outer casing reduced from `4.5` to `2.8` at `0.28` opacity).
+- `cloudflare/test/broadcast.test.js`: added `"boats change leaderboard positions during the race in both classes"`; Worker `npm test` passes (`19/19`).
+
+---
+
 **Antigravity · Razer PC · `main` & `integration/raceday` · 2026-12-12 19:45 PST · Demo merged to `main` & deployed**
 
 - Merged `origin/integration/raceday` and `origin/main` (preserving `AGENTS.md` / Mac Android emulator docs from PR #26), added a **Restart** button to `/watch/?demo=1` (`web/watch/index.html`, `screen.css`, `screen.mjs`) that resets the simulated demo clock to `−01:00` before Class A start, and pushed both `integration/raceday` and `main`.

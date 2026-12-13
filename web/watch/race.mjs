@@ -19,7 +19,21 @@ const names = [
 ];
 // The first six keep their classes so the 14 simulator sign-ins still match.
 const fleets = "AAABBBAABB";
-const speeds = [6.4, 6.2, 6.05, 5.6, 5.45, 5.25, 6.3, 5.95, 5.5, 5.35];
+const speeds = [6.05, 6.22, 6.08, 5.75, 5.38, 5.30, 6.20, 6.08, 5.72, 5.42];
+// Per-boat leg profiles (early beat, late beat, rounding, downwind/reach) so
+// boats tack into puffs and trade the lead multiple times on the leaderboard.
+const legProfiles = [
+  [0.84, 1.30, 0.96, 0.88], // 1 Kestrel (A): slow start, surges to lead at mark, fades downwind
+  [1.04, 0.92, 1.18, 1.38], // 2 Zephyr (A): strong start, drops mid-beat, flies on reach
+  [1.24, 0.96, 0.84, 0.90], // 3 Solstice (A): early beat leader, fades later
+  [0.88, 1.36, 1.20, 1.06], // 4 Blue Heron (B): slow start, surges late beat & rounding
+  [1.24, 0.84, 0.88, 0.88], // 5 Meridian (B): early Class B leader, fades later
+  [0.82, 0.98, 1.18, 1.32], // 6 Osprey (B): trails early, passes boats downwind
+  [0.98, 1.22, 1.04, 1.30], // 7 Tern (A): mid-beat & downwind challenger that passes for the win
+  [1.18, 0.86, 1.20, 1.02], // 8 Wildcat (A): fast start & mark rounding
+  [1.28, 0.90, 1.10, 1.38], // 9 Saltwind (B): strong start, drops mid-beat, flies on reach
+  [1.02, 1.28, 0.82, 0.92], // 10 Halcyon (B): surges late beat, loses places rounding
+];
 // Within-class slot spreads boats on the start line and at the marks.
 const slot = (i) => [...fleets.slice(0, i)].filter((f) => f === fleets[i]).length;
 const east = 60 * Math.cos((marks[0].lat * Math.PI) / 180);
@@ -69,10 +83,13 @@ function course(i) {
   const legs = path.slice(1).map((to, k) => {
     const from = path[k],
       length = distance(from, to);
+    const prof = legProfiles[i];
+    const phase = k < 2 ? prof[0] : k < 4 ? prof[1] : k < 7 ? prof[2] : prof[3];
     const speed =
       speeds[i] *
       (k >= 7 ? 1.16 : k >= 4 ? 0.72 : 1) *
-      (1 + 0.065 * Math.sin(3 * i + k));
+      phase *
+      (1 + 0.05 * Math.sin(3 * i + k));
     const segment = { from, to, speed, at: time, along: total, length };
     time += (length * 3600) / speed;
     total += length;
