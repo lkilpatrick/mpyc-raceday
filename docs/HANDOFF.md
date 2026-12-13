@@ -119,6 +119,9 @@ for the local simulator and approval boundary.
   - Wired all 5 mobile map widgets to `RaceMapView`: `spectator_screen.dart`, `rc_home_screen.dart`, `rc_running_step.dart`, `course_map_widget.dart`, and `race_replay_viewer.dart`.
   - Android: added `com.google.android.geo.API_KEY` manifest placeholder in `android/app/src/main/AndroidManifest.xml` injected from `GOOGLE_MAPS_ANDROID_API_KEY` (env var or repo-root `.env`) in `android/app/build.gradle.kts` (key is never committed).
   - iOS: added `io.flutter.embedded_views_preview = true` in `ios/Runner/Info.plist` and uncommented `platform :ios, '15.0'` in `ios/Podfile`. `ios/Runner/AppDelegate.swift` confirmed free of Firebase imports.
+- **Course mini-maps & expandable mark list:**
+  - Added `lib/features/courses/presentation/widgets/course_mini_map.dart` (`CourseMiniMap` 60fps GPS-proportional thumbnail + `showCourseMapSheet` draggable bottom sheet with interactive `CourseMapWidget` and ordered Start → marks with PORT/STBD badges → Finish list).
+  - Wired into `course_selection_screen.dart`, `course_tab_screen.dart`, and `rc_setup_step.dart`.
 - **Android emulator UI fixes & verification (`MPYC_API_36`):**
   - Fixed low contrast on selected `ModeSwitcherScreen` card, duplicate name on `HomeScreen` when no boat is linked, blank `Member #` on `ProfileScreen`, missing empty state on `ChecklistListScreen`, duplicate FAB on empty `IncidentListScreen`, and bottom gesture-bar padding on `RulesHomeScreen`.
   - Verified live on `MPYC_API_36` across Onshore, Race Committee, Skipper, and Crew modes: zero crashes/exceptions, Supabase auth & weather live, native Google Maps renders Monterey Bay + MPYC marks cleanly.

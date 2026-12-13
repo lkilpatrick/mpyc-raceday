@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mpyc_raceday/core/theme.dart';
 
 import '../../data/models/course_config.dart';
+import '../../data/models/mark.dart';
 import '../courses_providers.dart';
+import '../widgets/course_mini_map.dart';
 
 class CourseSelectionScreen extends ConsumerStatefulWidget {
   const CourseSelectionScreen({super.key, required this.eventId});
@@ -21,6 +23,7 @@ class _CourseSelectionScreenState extends ConsumerState<CourseSelectionScreen> {
   @override
   Widget build(BuildContext context) {
     final coursesAsync = ref.watch(allCoursesProvider);
+    final marks = ref.watch(marksProvider).value ?? const <Mark>[];
     final selectedAsync = ref.watch(selectedCourseProvider(widget.eventId));
     final recommended = ref.watch(recommendedCoursesProvider(_windDir));
 
@@ -93,45 +96,102 @@ class _CourseSelectionScreenState extends ConsumerState<CourseSelectionScreen> {
                           ? AppColors.primary.withAlpha(20)
                           : null,
                       margin: const EdgeInsets.only(bottom: 8),
-                      child: ListTile(
-                        leading: CircleAvatar(
-                          backgroundColor: isSelected
-                              ? AppColors.primary
-                              : Colors.grey.shade300,
-                          child: Text(
-                            course.courseNumber,
-                            style: TextStyle(
-                              color: isSelected
-                                  ? Colors.white
-                                  : Colors.black87,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 12,
-                            ),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () => _selectCourse(course),
+                        child: Padding(
+                          padding: const EdgeInsets.all(10),
+                          child: Row(
+                            children: [
+                              CourseMiniMap(
+                                course: course,
+                                marks: marks,
+                                size: 64,
+                                onTap: () => showCourseMapSheet(
+                                  context,
+                                  course: course,
+                                  marks: marks,
+                                  isSelected: isSelected,
+                                  onSelect: () => _selectCourse(course),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        CircleAvatar(
+                                          radius: 13,
+                                          backgroundColor: isSelected
+                                              ? AppColors.primary
+                                              : Colors.grey.shade300,
+                                          child: Text(
+                                            course.courseNumber,
+                                            style: TextStyle(
+                                              color: isSelected
+                                                  ? Colors.white
+                                                  : Colors.black87,
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 11,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            course.courseName,
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.w600,
+                                              fontSize: 14,
+                                            ),
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      '${course.windDirectionBand} · ${course.distanceNm.toStringAsFixed(1)} nm · ${course.sequenceMarks.length} marks',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: Colors.grey.shade600,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      course.markSequenceDisplay,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: Colors.grey.shade700,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  _RecBadge(label: rec),
+                                  if (isSelected)
+                                    const Padding(
+                                      padding: EdgeInsets.only(top: 6),
+                                      child: Icon(
+                                        Icons.check_circle,
+                                        color: AppColors.primary,
+                                        size: 18,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ],
                           ),
                         ),
-                        title: Text(
-                          course.courseName,
-                          style: const TextStyle(
-                              fontWeight: FontWeight.w500, fontSize: 14),
-                        ),
-                        subtitle: Text(
-                          '${course.windDirectionBand} · ${course.distanceNm.toStringAsFixed(1)} nm · ${course.marks.length} marks',
-                          style: TextStyle(
-                              fontSize: 12, color: Colors.grey.shade600),
-                        ),
-                        trailing: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            _RecBadge(label: rec),
-                            if (isSelected)
-                              const Padding(
-                                padding: EdgeInsets.only(top: 4),
-                                child: Icon(Icons.check_circle,
-                                    color: AppColors.primary, size: 18),
-                              ),
-                          ],
-                        ),
-                        onTap: () => _selectCourse(course),
                       ),
                     );
                   },

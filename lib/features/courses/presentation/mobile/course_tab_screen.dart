@@ -6,7 +6,9 @@ import 'package:mpyc_raceday/core/theme.dart';
 import '../../../rc_race/presentation/rc_race_providers.dart';
 import '../../../weather/presentation/live_weather_providers.dart';
 import '../../data/models/course_config.dart';
+import '../../data/models/mark.dart';
 import '../courses_providers.dart';
+import '../widgets/course_mini_map.dart';
 
 /// Course tab: shows active course prominently, then course library
 /// with live wind direction from weather (adjustable).
@@ -24,6 +26,7 @@ class _CourseTabScreenState extends ConsumerState<CourseTabScreen> {
   Widget build(BuildContext context) {
     final weatherAsync = ref.watch(liveWeatherProvider);
     final coursesAsync = ref.watch(allCoursesProvider);
+    final marks = ref.watch(marksProvider).value ?? const <Mark>[];
 
     // Use live wind direction, allow manual override
     final liveWindDir =
@@ -138,9 +141,15 @@ class _CourseTabScreenState extends ConsumerState<CourseTabScreen> {
                 final rec = getCourseRecommendation(course, windDir);
                 return _CourseListItem(
                   course: course,
+                  marks: marks,
                   recommendation: rec,
                   onTap: () =>
                       context.push('/courses/display/${course.id}'),
+                  onExpandMap: () => showCourseMapSheet(
+                    context,
+                    course: course,
+                    marks: marks,
+                  ),
                 );
               }).toList(),
             );
@@ -334,13 +343,17 @@ class _ActiveCourseDetail extends ConsumerWidget {
 class _CourseListItem extends StatelessWidget {
   const _CourseListItem({
     required this.course,
+    required this.marks,
     required this.recommendation,
     required this.onTap,
+    required this.onExpandMap,
   });
 
   final CourseConfig course;
+  final List<Mark> marks;
   final String recommendation;
   final VoidCallback onTap;
+  final VoidCallback onExpandMap;
 
   @override
   Widget build(BuildContext context) {
@@ -352,43 +365,94 @@ class _CourseListItem extends StatelessWidget {
     };
 
     return Card(
-      margin: const EdgeInsets.only(bottom: 4),
-      child: ListTile(
-        dense: true,
-        leading: CircleAvatar(
-          backgroundColor: _parseHexColor(course.windGroup?.color),
-          radius: 18,
-          child: Text(
-            course.courseNumber,
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.bold,
-              fontSize: 11,
-            ),
-          ),
-        ),
-        title: Text(course.courseName,
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
-        subtitle: Text(
-          '${course.windGroup?.label ?? course.windDirectionBand} · ${course.distanceNm > 0 ? "${course.distanceNm.toStringAsFixed(1)} nm" : "Variable"}',
-          style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
-        ),
-        trailing: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-          decoration: BoxDecoration(
-            color: badgeBg,
-            borderRadius: BorderRadius.circular(4),
-          ),
-          child: Text(
-            recommendation,
-            style: TextStyle(
-              fontSize: 9,
-              fontWeight: FontWeight.w700,
-              color: badgeColor,
-            ),
-          ),
-        ),
+      margin: const EdgeInsets.only(bottom: 6),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
         onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: Row(
+            children: [
+              CourseMiniMap(
+                course: course,
+                marks: marks,
+                size: 56,
+                onTap: onExpandMap,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        CircleAvatar(
+                          backgroundColor: _parseHexColor(
+                            course.windGroup?.color,
+                          ),
+                          radius: 12,
+                          child: Text(
+                            course.courseNumber,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 10,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            course.courseName,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      '${course.windGroup?.label ?? course.windDirectionBand} · '
+                      '${course.distanceNm > 0 ? "${course.distanceNm.toStringAsFixed(1)} nm" : "Variable"}',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: Colors.grey.shade600,
+                      ),
+                    ),
+                    Text(
+                      course.markSequenceDisplay,
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: Colors.grey.shade700,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: badgeBg,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Text(
+                  recommendation,
+                  style: TextStyle(
+                    fontSize: 9,
+                    fontWeight: FontWeight.w700,
+                    color: badgeColor,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

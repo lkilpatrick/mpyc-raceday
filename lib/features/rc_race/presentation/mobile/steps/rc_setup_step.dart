@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../boat_checkin/presentation/boat_checkin_providers.dart';
 import '../../../../courses/data/models/course_config.dart';
 import '../../../../courses/data/models/fleet_broadcast.dart';
+import '../../../../courses/data/models/mark.dart';
 import '../../../../courses/presentation/courses_providers.dart';
+import '../../../../courses/presentation/widgets/course_mini_map.dart';
 import '../../../../weather/presentation/live_weather_providers.dart';
 import '../../../data/models/race_session.dart';
 import '../../rc_race_providers.dart';
@@ -84,6 +86,7 @@ class _RcSetupStepState extends ConsumerState<RcSetupStep> {
   Widget build(BuildContext context) {
     _initFromSession();
     final coursesAsync = ref.watch(allCoursesProvider);
+    final marks = ref.watch(marksProvider).value ?? const <Mark>[];
     final liveWindDir = ref.watch(liveWeatherProvider).value?.dirDeg.toDouble();
     final windDir = (_windOverride ?? liveWindDir ?? 0).clamp(0, 359).toDouble();
     final hasWind = _windOverride != null || liveWindDir != null;
@@ -234,6 +237,7 @@ class _RcSetupStepState extends ConsumerState<RcSetupStep> {
                           fleetName: _fleets[fi],
                           startOrder: fi + 1,
                           courses: sorted,
+                          marks: marks,
                           selectedCourseId: _fleetCourseIds[_fleets[fi]] ?? '',
                           recommendedIds: recommendedIds,
                           onCourseSelected: (courseId) {
@@ -461,6 +465,7 @@ class _FleetCourseCard extends StatelessWidget {
     required this.fleetName,
     this.startOrder,
     required this.courses,
+    required this.marks,
     required this.selectedCourseId,
     required this.recommendedIds,
     required this.onCourseSelected,
@@ -471,6 +476,7 @@ class _FleetCourseCard extends StatelessWidget {
   final String fleetName;
   final int? startOrder;
   final List<CourseConfig> courses;
+  final List<Mark> marks;
   final String selectedCourseId;
   final Set<String> recommendedIds;
   final ValueChanged<String> onCourseSelected;
@@ -589,12 +595,59 @@ class _FleetCourseCard extends StatelessWidget {
               },
             ),
 
-            // Show selected course details
+            // Show selected course details + expandable mini-map
             if (selectedCourse != null) ...[
-              const SizedBox(height: 6),
-              Text(
-                '${selectedCourse.windDirectionBand} · ${selectedCourse.distanceNm} nm · ${selectedCourse.marks.length} marks',
-                style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  CourseMiniMap(
+                    course: selectedCourse,
+                    marks: marks,
+                    size: 56,
+                    onTap: () => showCourseMapSheet(
+                      context,
+                      course: selectedCourse,
+                      marks: marks,
+                      isSelected: true,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${selectedCourse.windDirectionBand} · ${selectedCourse.distanceNm} nm · ${selectedCourse.sequenceMarks.length} marks',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.grey.shade700,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          selectedCourse.markSequenceDisplay,
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: Colors.grey.shade600,
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                  TextButton.icon(
+                    onPressed: () => showCourseMapSheet(
+                      context,
+                      course: selectedCourse,
+                      marks: marks,
+                      isSelected: true,
+                    ),
+                    icon: const Icon(Icons.map_outlined, size: 16),
+                    label: const Text('Map'),
+                  ),
+                ],
               ),
             ],
           ],
