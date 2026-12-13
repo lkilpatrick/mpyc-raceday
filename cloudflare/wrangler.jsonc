@@ -26,5 +26,8 @@
     "SUPABASE_URL": "https://gcwmbckpxspesswvxmeh.supabase.co",
     "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_Bq8PKw4FhQCHWLP4eW13QA_qu-JbzpK"
   },
+  // Every minute: drain the push outbox (and once a day enqueue reminders).
+  // A no-op until the push secrets are set (see docs/PUSH_SETUP.md).
+  "triggers": { "crons": ["* * * * *"] },
   "observability": { "enabled": true }
 }
