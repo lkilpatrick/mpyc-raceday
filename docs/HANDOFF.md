@@ -5,7 +5,6 @@
 - `web/watch/race.mjs`: 10 boats (added Tern, Wildcat, Saltwind, Halcyon; classes `AAABBBAABB`). Devices 1-14 keep their order and boats so the 14 simulator sign-ins and `club_access.dart` mapping still match. Skippers of boats 7-10 are devices 15-18. Each boat has its own lane and tack width, and frames carry the whole track from the start gun plus `entries`.
 - `web/watch/screen.mjs`: one colour per boat for hull, track and standings chip. Class headers keep their class colours. Smaller hulls, no numbered labels on the map, full tracks with a dark casing. The finished count uses `entries`.
 - Checks: a full simulated race has all 10 finishing. Headless Edge screenshots at prestart, mid-race and finish look right. `79b8be6` broke three Worker tests that pinned six boats and 14 devices. The follow-up commit updated them and kept the current point at the end of a prestart track. Worker `npm test` now passes 18/18.
-- Not deployed. Deploy needs owner approval: `npm run build:web` then `npm run deploy` in `cloudflare/`.
 
 ---
 
@@ -15,6 +14,34 @@
 - `web/watch/screen.mjs` now has a `__CARTO_BASEMAPS_API_KEY__` placeholder. `cloudflare/build-web.js` stamps the key into `build/web/watch/screen.mjs` after the Flutter build and fails if the placeholder is missing. The key never enters git.
 - Checks: `npm run build:web` with the `.env` key passed and staged `watch/screen.mjs` holds the key. Worker `npm test` passed.
 - With owner approval, deployed Worker version `03ec3b42-a1e6-499a-81dd-b13ad817c15b` to mpyc-raceday.app. Live `/watch/screen.mjs` carries the key and a keyed tile returns 200 PNG.
+
+---
+
+## Claude · Mac · `main` (no commits) · 2026-12-12 18:58 PST · Android emulator set up on the Mac
+
+### Done
+- Installed an Android toolchain on the Mac (M5, macOS 26.7). Nothing was installed before.
+  - JDK: Temurin 21.0.13 via mise (`mise where java@temurin-21.0.13+9.0.LTS`), not activated globally. Flutter 3.38.5 points at it via `flutter config --jdk-dir`.
+  - Android SDK at `~/Library/Android/sdk` (cmdline-tools latest, platform-tools, emulator 37.3, platforms 35 and 36, build-tools 36.0.0, CMake 3.22.1). Licenses accepted. Bootstrap `sdkmanager` came from the Homebrew cask `android-commandlinetools`.
+  - AVD `RaceDay_Pixel_API36`: Pixel 8, Android 36, `google_apis_playstore` arm64 image (has Play services, needed for FCM push tests).
+- `ANDROID_HOME` and `JAVA_HOME` are not exported in the shell profile. Flutter finds both from its own config; for `adb`/`emulator` use the full paths below.
+
+### Checks run (Mac · Flutter 3.38.5 via mise)
+- `flutter build apk --debug -t lib/main_mobile.dart`: passed (first build 5.5 min, Gradle downloaded platform 35 and CMake). This closes the open item to verify Android after removing `com.google.gms.google-services`.
+- `flutter run -d emulator-5554 -t lib/main_mobile.dart --dart-define-from-file=.env`: app installs and opens the sign-in screen with no Flutter errors in logcat. The first run lost the debugger connection (DDS "connection refused") but the app kept running; the second run attached normally with hot reload and DevTools.
+- `flutter doctor` still prints "Android license status unknown". The licenses are accepted (`~/Library/Android/sdk/licenses`); newer cmdline-tools dropped the `--licenses` flag that Flutter 3.38 uses to check them.
+- Skipped: signed-in walkthrough on Android, release APK.
+
+### How to run Android on the Mac
+```
+~/Library/Android/sdk/emulator/emulator -avd RaceDay_Pixel_API36 &
+mise exec flutter@3.38.5 -- flutter run -d emulator-5554 -t lib/main_mobile.dart --dart-define-from-file=.env
+```
+
+### Next steps
+1. Signed-in Android walkthrough (all four modes) on the emulator.
+2. Push notifications: the AVD uses a Play Store image so FCM can be tested once push is wired up.
+3. A stray worktree `../raceday-android` (detached at `4ba40f0`, only macOS xcconfig noise) was left by an earlier session. Remove with `git worktree remove --force ../raceday-android` if unused.
 
 ---
 
