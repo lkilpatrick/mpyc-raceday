@@ -304,6 +304,16 @@ function normalizeStationList(raw, type, defaults = {}) {
 
 function stationsFromFlat(cfg) {
   if (!cfg || typeof cfg !== "object") return null;
+  if (Array.isArray(cfg.stations) && cfg.stations.length > 0) {
+    const byType = (t) => cfg.stations.filter((s) => s && String(s.type || "").toLowerCase() === t);
+    const ambient = normalizeStationList(byType("ambient"), "ambient", { name: "Club Weather Station" });
+    const nws = normalizeStationList(byType("nws"), "nws");
+    const coops = normalizeStationList(byType("coops"), "coops", { name: "NOAA Tide" });
+    const wu = normalizeStationList(byType("wunderground"), "wunderground");
+    if (ambient.length || nws.length || coops.length || wu.length) {
+      return { ambient, nws, coops, wu };
+    }
+  }
   const ambient = [];
   if (cfg.ambient) {
     ambient.push(...normalizeStationList(cfg.ambient, "ambient", { isPrimary: true, name: "Club Weather Station" }));

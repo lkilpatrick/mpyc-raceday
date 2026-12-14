@@ -104,3 +104,24 @@ test("resolveStationConfig reads club settings and env for non-MPYC clubs", () =
     "CLUB_AMBIENT",
   );
 });
+
+test("resolveStationConfig parses full editable stations array with multiple types", () => {
+  const resolved = resolveStationConfig(
+    { CLUB_SLUG: "scyc" },
+    {
+      stations: [
+        { id: "CLUB_1", name: "Dock Wind", type: "ambient", dashboardId: "dash1", lat: 36.96, lon: -122.0, isPrimary: true },
+        { id: "CLUB_2", name: "Breakwater", type: "ambient", dashboardId: "dash2", lat: 36.95, lon: -122.01, isPrimary: false },
+        { id: "KWVI", name: "Watsonville Airport", type: "nws", lat: 36.93, lon: -121.79 },
+        { id: "9413745", name: "Santa Cruz Tide", type: "coops", lat: 36.96, lon: -122.02 },
+        { id: "KCASANTA1", name: "Harbor PWS", type: "wunderground", lat: 36.97, lon: -122.0 },
+      ],
+    },
+  );
+  assert.equal(resolved.ambient.length, 2);
+  assert.equal(resolved.ambient[0].dashboardId, "dash1");
+  assert.equal(resolved.ambient[1].dashboardId, "dash2");
+  assert.equal(resolved.nws[0].id, "KWVI");
+  assert.equal(resolved.coops[0].id, "9413745");
+  assert.equal(resolved.wu[0].id, "KCASANTA1");
+});

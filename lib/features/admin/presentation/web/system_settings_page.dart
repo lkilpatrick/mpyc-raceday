@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:mpyc_raceday/core/club_settings_store.dart';
+import 'package:mpyc_raceday/features/weather/presentation/widgets/weather_stations_editor.dart';
 import 'package:mpyc_raceday/shared/services/audit_service.dart';
 import 'package:raceday_domain/data.dart' show AuditEntry;
 
@@ -404,11 +405,7 @@ class _WeatherSettingsTabState extends State<_WeatherSettingsTab> {
   double _windAlertThreshold = 25;
   int _pollingMinutes = 15;
   String _units = 'imperial';
-  final _ambientDashboardCtrl = TextEditingController();
-  final _ambientNameCtrl = TextEditingController();
-  final _nwsStationsCtrl = TextEditingController();
-  final _coopsStationCtrl = TextEditingController();
-  final _wuStationsCtrl = TextEditingController();
+  Map<String, Object?> _rawDoc = const {};
   bool _loading = true;
 
   @override
@@ -417,53 +414,42 @@ class _WeatherSettingsTabState extends State<_WeatherSettingsTab> {
     _loadSettings();
   }
 
-  @override
-  void dispose() {
-    _ambientDashboardCtrl.dispose();
-    _ambientNameCtrl.dispose();
-    _nwsStationsCtrl.dispose();
-    _coopsStationCtrl.dispose();
-    _wuStationsCtrl.dispose();
-    super.dispose();
-  }
-
   Future<void> _loadSettings() async {
     try {
       final d = await ClubSettingsStore().get('weather');
+      _rawDoc = Map<String, Object?>.from(d);
       _windAlertThreshold = (d['windAlertThreshold'] as num?)?.toDouble() ?? 25;
       _pollingMinutes = (d['pollingMinutes'] as num?)?.toInt() ?? 15;
       _units = d['units'] as String? ?? 'imperial';
-      _ambientDashboardCtrl.text = d['ambientDashboardId'] as String? ?? '';
-      _ambientNameCtrl.text = d['ambientStationName'] as String? ?? '';
-      _nwsStationsCtrl.text = d['nwsStations'] as String? ?? '';
-      _coopsStationCtrl.text = d['coopsStationId'] as String? ?? '';
-      _wuStationsCtrl.text = d['wuStations'] as String? ?? '';
     } catch (_) {}
     if (mounted) setState(() => _loading = false);
   }
 
   Future<void> _save() async {
+    final latest = await ClubSettingsStore().get('weather');
     final payload = <String, Object?>{
+      ..._rawDoc,
+      ...latest,
       'windAlertThreshold': _windAlertThreshold,
       'pollingMinutes': _pollingMinutes,
       'units': _units,
-      'ambientDashboardId': _ambientDashboardCtrl.text.trim(),
-      'ambientStationName': _ambientNameCtrl.text.trim(),
-      'nwsStations': _nwsStationsCtrl.text.trim(),
-      'coopsStationId': _coopsStationCtrl.text.trim(),
-      'wuStations': _wuStationsCtrl.text.trim(),
     };
     await ClubSettingsStore().set('weather', payload);
+    _rawDoc = payload;
     unawaited(AuditService().log(
       action: 'update_settings',
       entityType: 'club_settings',
       entityId: 'weather',
       category: 'settings',
-      details: payload,
+      details: {
+        'windAlertThreshold': _windAlertThreshold,
+        'pollingMinutes': _pollingMinutes,
+        'units': _units,
+      },
     ));
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Weather settings saved')),
+        const SnackBar(content: Text('Weather alert settings saved')),
       );
     }
   }
@@ -525,80 +511,14 @@ class _WeatherSettingsTabState extends State<_WeatherSettingsTab> {
               onChanged: (v) => setState(() => _units = v ?? 'imperial'),
             ),
           ),
-          const SizedBox(height: 24),
-          const Text('Weather Stations',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-          const SizedBox(height: 4),
-          Text(
-            'Configure local weather feeds for this club. Leave blank to use deployment defaults.',
-            style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
-          ),
-          const SizedBox(height: 12),
-          SizedBox(
-            width: 420,
-            child: TextField(
-              controller: _ambientDashboardCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Ambient Weather Dashboard ID',
-                hintText: 'e.g. c9abd46f417ec863a55314fa860ddec2',
-                border: OutlineInputBorder(),
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          SizedBox(
-            width: 420,
-            child: TextField(
-              controller: _ambientNameCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Primary Station Display Name',
-                hintText: 'e.g. Club Weather Station',
-                border: OutlineInputBorder(),
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          SizedBox(
-            width: 420,
-            child: TextField(
-              controller: _nwsStationsCtrl,
-              decoration: const InputDecoration(
-                labelText: 'NWS / Airport Station IDs (comma-separated)',
-                hintText: 'e.g. KMRY, KOAR',
-                border: OutlineInputBorder(),
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          SizedBox(
-            width: 420,
-            child: TextField(
-              controller: _coopsStationCtrl,
-              decoration: const InputDecoration(
-                labelText: 'NOAA CO-OPS Tide Station ID',
-                hintText: 'e.g. 9413450',
-                border: OutlineInputBorder(),
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          SizedBox(
-            width: 420,
-            child: TextField(
-              controller: _wuStationsCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Weather Underground Station IDs (comma-separated)',
-                hintText: 'e.g. KCAMONTE115, KCAPACIF27',
-                border: OutlineInputBorder(),
-              ),
-            ),
-          ),
           const SizedBox(height: 16),
           FilledButton.icon(
             onPressed: _save,
             icon: const Icon(Icons.save),
-            label: const Text('Save'),
+            label: const Text('Save Alert Settings'),
           ),
+          const Divider(height: 40),
+          const WeatherStationsEditor(shrinkWrap: true),
         ],
       ),
     );
