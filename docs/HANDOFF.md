@@ -1,5 +1,18 @@
 # RaceDay handoff · 2026-12-13
 
+## Branch checkpoint (`feat/editable-weather-stations`)
+
+**Antigravity · Razer PC · `feat/editable-weather-stations` (from `main` `d6193dd`) · 2026-12-13 · Editable multi-station weather CRUD on Weather page & System Settings**
+
+- `cloudflare/src/weather.js` & `cloudflare/test/weather.test.js`: `resolveStationConfig` now reads a full `stations: [...]` array from `club_settings.weather` (supporting multiple AmbientWeather, NOAA NWS, NOAA CO-OPS, and Weather Underground stations with coordinates, distance, primary flag, and dashboard IDs).
+- `lib/features/weather/presentation/widgets/weather_stations_editor.dart`: added reusable `WeatherStationConfig` + `WeatherStationsEditor` widget for adding, editing, setting primary, deleting, and loading MPYC defaults (12 stations), persisting to `club_settings.weather.stations` and writing `AuditService` logs.
+- `lib/features/weather/presentation/web/weather_log_page.dart`: added a **Manage Stations** button (gated to `web_admin`) on the Current Weather page that opens `WeatherStationsEditor` and refreshes live station feeds on save.
+- `lib/features/admin/presentation/web/system_settings_page.dart`: embedded `WeatherStationsEditor` in the Weather settings tab while preserving `stations` when saving alert thresholds.
+- `supabase/seed/mpyc_club_settings.sql`: updated MPYC seed with all 12 stations in `club_settings.weather.stations`.
+- Checks: `flutter analyze` (`No issues found!`), `flutter test` (`490/490 passed`, including new `test/widget/weather_stations_editor_test.dart`), Worker `npm test` (`30/30 passed`). Not merged to `main` yet (awaiting owner approval to merge & deploy).
+
+---
+
 ## Branch checkpoint (`feat/club-configurable-settings`)
 
 **Antigravity · Razer PC · `feat/club-configurable-settings` (includes `fix/web-course-marks-first-click`) · 2026-12-13 12:06 PST · Unhardcode weather stations, map center, club branding, and de-brand docs**

@@ -9,8 +9,11 @@ import 'package:latlong2/latlong.dart';
 import 'package:mpyc_raceday/core/club_branding_provider.dart';
 import 'package:mpyc_raceday/core/map_config.dart';
 
+import '../../../auth/data/auth_providers.dart' show currentRolesProvider;
+import '../../../auth/data/models/member.dart' show MemberRole;
 import '../../data/models/live_weather.dart';
 import '../live_weather_providers.dart';
+import '../widgets/weather_stations_editor.dart';
 import '../widgets/wind_compass_widget.dart';
 
 class WeatherLogPage extends ConsumerStatefulWidget {
@@ -23,11 +26,53 @@ class WeatherLogPage extends ConsumerStatefulWidget {
 class _WeatherLogPageState extends ConsumerState<WeatherLogPage> {
   String? _selectedStationId;
 
+  void _openStationsManager() {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => Dialog(
+        child: SizedBox(
+          width: 760,
+          height: 600,
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    child: WeatherStationsEditor(
+                      shrinkWrap: true,
+                      onSaved: () {
+                        ref.invalidate(allStationsWeatherProvider);
+                        ref.invalidate(liveWeatherProvider);
+                      },
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: () => Navigator.pop(dialogContext),
+                    child: const Text('Done'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final weatherAsync = ref.watch(liveWeatherProvider);
     final stationsAsync = ref.watch(allStationsWeatherProvider);
     final unit = ref.watch(windSpeedUnitProvider);
+    final isAdmin = ref
+        .watch(currentRolesProvider)
+        .contains(MemberRole.webAdmin);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -47,6 +92,17 @@ class _WeatherLogPageState extends ConsumerState<WeatherLogPage> {
                           .headlineSmall
                           ?.copyWith(fontWeight: FontWeight.bold)),
                   const Spacer(),
+                  if (isAdmin) ...[
+                    OutlinedButton.icon(
+                      onPressed: _openStationsManager,
+                      icon: const Icon(Icons.tune, size: 16),
+                      label: const Text('Manage Stations'),
+                      style: OutlinedButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                  ],
                   SegmentedButton<WindSpeedUnit>(
                     segments: const [
                       ButtonSegment(value: WindSpeedUnit.kts, label: Text('kts')),
