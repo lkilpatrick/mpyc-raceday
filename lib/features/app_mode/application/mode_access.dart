@@ -127,10 +127,17 @@ final dutyEventIdsProvider = StreamProvider.autoDispose<Set<String>>((ref) {
 /// assignments are still loading.
 final allowedAppModesProvider = Provider<Set<AppMode>?>((ref) {
   final member = ref.watch(currentUserProvider);
+  bool loading(AsyncValue<Object?> v) => !v.hasValue && !v.hasError;
   if (AppConfig.useSupabase) {
-    final ids = ref.watch(dutyEventIdsProvider).value ?? const <String>{};
-    final races =
-        ref.watch(todaysRacesProvider).value ?? const <RaceDayStatus>[];
+    final idsAsync = ref.watch(dutyEventIdsProvider);
+    final racesAsync = ref.watch(todaysRacesProvider);
+    // Until roles and today's duty are known, keep the saved mode instead
+    // of falling back to Onshore (roles [] would allow only the viewer).
+    if (loading(member) || loading(idsAsync) || loading(racesAsync)) {
+      return null;
+    }
+    final ids = idsAsync.value ?? const <String>{};
+    final races = racesAsync.value ?? const <RaceDayStatus>[];
     return allowedAppModes(
       roles: member.value?.roles ?? const [],
       onRcDutyToday: races.any((r) => ids.contains(r.eventId)),
@@ -138,8 +145,7 @@ final allowedAppModesProvider = Provider<Set<AppMode>?>((ref) {
     );
   }
   final assignments = ref.watch(myAssignmentsProvider);
-  if (!member.hasValue && !member.hasError) return null;
-  if (!assignments.hasValue && !assignments.hasError) return null;
+  if (loading(member) || loading(assignments)) return null;
   final now = ref.watch(clockProvider)();
   return allowedAppModes(
     roles: member.value?.roles ?? const [],

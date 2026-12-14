@@ -30,7 +30,7 @@ class _TimingDashboardScreenState
           // Find current/latest race
           final activeStart = starts.isNotEmpty ? starts.last : null;
           final raceNumber = activeStart?.raceNumber ?? 0;
-          final totalRaces = starts.length;
+          final totalRaces = raceCountFor(starts);
 
           // Determine mode
           String mode;
@@ -250,4 +250,14 @@ class _StatChip extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Number of races in [starts]. A recall or postponement restarts the same
+/// race with a new start row and the same race number, so count distinct
+/// race numbers rather than rows.
+int raceCountFor(List<RaceStart> starts) {
+  final numbers = {for (final s in starts) s.raceNumber};
+  if (numbers.isEmpty) return 0;
+  final highest = numbers.reduce((a, b) => a > b ? a : b);
+  return numbers.length > highest ? numbers.length : highest;
 }

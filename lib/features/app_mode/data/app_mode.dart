@@ -63,16 +63,26 @@ final appModeProvider = StreamProvider<AppMode>((ref) {
 /// Read the current mode synchronously.
 AppMode currentAppMode() => _currentAppMode;
 
+/// Whether the saved mode has been read from the member row in this run.
+/// A relaunch with a stored session skips the sign-in screen, so the shell
+/// loads it when this is still false.
+bool get appModeLoaded => _appModeLoaded;
+bool _appModeLoaded = false;
+
 /// Call once at app startup to load the persisted mode from Firestore.
 /// Returns [true] if a persisted mode was found, [false] if the user
 /// has never explicitly set a mode (first-time login).
 Future<bool> loadAppMode(WidgetRef ref) async {
+  _modeSetDuringLoad = false;
   try {
     final repo = ref.read(memberRepositoryProvider);
     final club = await ref.read(currentClubProvider.future);
     if (club == null) return false;
     final member = await repo.watchMyMember(club.id).first;
     if (!ref.context.mounted) return false;
+    _appModeLoaded = true;
+    // A mode picked while this was loading wins over the stored one.
+    if (_modeSetDuringLoad) return true;
     _currentAppMode = appModeFromString(member?.appMode);
     _appModeController.add(_currentAppMode);
     return member?.appMode != null;
@@ -82,7 +92,10 @@ Future<bool> loadAppMode(WidgetRef ref) async {
 }
 
 /// Persist the mode on the member row and update the stream.
+bool _modeSetDuringLoad = false;
+
 Future<void> setAppMode(WidgetRef ref, AppMode mode) async {
+  _modeSetDuringLoad = true;
   _currentAppMode = mode;
   _appModeController.add(mode);
   try {

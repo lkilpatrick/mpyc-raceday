@@ -4,42 +4,91 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 
 /// Subtle banner shown at top of screen when device is offline.
+///
+/// The connectivity stream only reports changes, so a stale "offline" from
+/// the first check (seen after a hot restart, or when the radio wakes up
+/// slowly) would stick forever. While offline the banner re-checks every
+/// [recheckInterval] and on app resume, and a late initial check never
+/// overrides a newer stream event.
 class NetworkStatusBanner extends StatefulWidget {
-  const NetworkStatusBanner({super.key, required this.child});
+  const NetworkStatusBanner({
+    super.key,
+    required this.child,
+    this.checkConnectivity,
+    this.connectivityChanges,
+    this.recheckInterval = const Duration(seconds: 10),
+  });
 
   final Widget child;
+
+  /// Test seams; default to connectivity_plus.
+  final Future<List<ConnectivityResult>> Function()? checkConnectivity;
+  final Stream<List<ConnectivityResult>>? connectivityChanges;
+  final Duration recheckInterval;
 
   @override
   State<NetworkStatusBanner> createState() => _NetworkStatusBannerState();
 }
 
-class _NetworkStatusBannerState extends State<NetworkStatusBanner> {
+class _NetworkStatusBannerState extends State<NetworkStatusBanner>
+    with WidgetsBindingObserver {
   bool _isOffline = false;
   StreamSubscription<List<ConnectivityResult>>? _sub;
+  Timer? _recheck;
+  int _generation = 0;
+
+  static bool _offline(List<ConnectivityResult> r) =>
+      r.every((x) => x == ConnectivityResult.none);
+
+  Future<List<ConnectivityResult>> _check() =>
+      (widget.checkConnectivity ?? Connectivity().checkConnectivity)();
 
   @override
   void initState() {
     super.initState();
-    _sub = Connectivity().onConnectivityChanged.listen((results) {
-      final offline = results.every((r) => r == ConnectivityResult.none);
-      if (mounted && offline != _isOffline) {
-        setState(() => _isOffline = offline);
-      }
+    WidgetsBinding.instance.addObserver(this);
+    _sub = (widget.connectivityChanges ??
+            Connectivity().onConnectivityChanged)
+        .listen((results) {
+      _generation++;
+      _apply(_offline(results));
     });
-    _checkInitial();
+    _refresh();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _sub?.cancel();
+    _recheck?.cancel();
     super.dispose();
   }
 
-  Future<void> _checkInitial() async {
-    final results = await Connectivity().checkConnectivity();
-    if (mounted) {
-      setState(() =>
-          _isOffline = results.every((r) => r == ConnectivityResult.none));
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refresh();
+  }
+
+  Future<void> _refresh() async {
+    final gen = _generation;
+    try {
+      final results = await _check();
+      // A stream event that arrived meanwhile is newer than this answer.
+      if (gen != _generation) return;
+      _apply(_offline(results));
+    } catch (_) {
+      // Leave the current state; the next event or recheck will correct it.
+    }
+  }
+
+  void _apply(bool offline) {
+    if (!mounted) return;
+    if (offline != _isOffline) setState(() => _isOffline = offline);
+    if (offline) {
+      _recheck ??= Timer.periodic(widget.recheckInterval, (_) => _refresh());
+    } else {
+      _recheck?.cancel();
+      _recheck = null;
     }
   }
 

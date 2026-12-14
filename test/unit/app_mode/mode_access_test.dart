@@ -288,5 +288,24 @@ void main() {
       expect(c.read(raceInProgressProvider), isFalse);
       expect(c.read(allowedAppModesProvider), contains(AppMode.onshore));
     });
+
+    test('access stays unknown until roles load, so a saved RC mode is kept', () async {
+      final c = ProviderContainer(
+        overrides: [
+          clockProvider.overrideWithValue(() => _today),
+          // Roles still loading (cold launch with a stored session).
+          currentUserProvider.overrideWith((ref) => const Stream.empty()),
+          dutyEventIdsProvider.overrideWith((ref) => Stream.value(const {})),
+          myAssignmentsProvider.overrideWith((ref) => Stream.value(const [])),
+          todaysRacesProvider.overrideWith((ref) => Stream.value(const [])),
+        ],
+      );
+      addTearDown(c.dispose);
+      c.listen(allowedAppModesProvider, (_, _) {});
+      await c.read(todaysRacesProvider.future);
+      expect(c.read(allowedAppModesProvider), isNull);
+      expect(resolveAppMode(AppMode.raceCommittee, c.read(allowedAppModesProvider)),
+          AppMode.raceCommittee);
+    });
   });
 }
