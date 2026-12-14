@@ -27,6 +27,9 @@ const guides = [
   ['CREW.md', 'crew', 'Crew'],
   ['RACE_VIEWER.md', 'race-viewer', 'Race viewer'],
   ['CLUB_ADMIN.md', 'club-admin', 'Club administration'],
+  ['ON_THE_WATER.md', 'on-the-water', 'On the water'],
+  ['FAQ.md', 'faq', 'FAQ'],
+  ['GLOSSARY.md', 'glossary', 'Glossary'],
 ];
 const guideSlug = Object.fromEntries(guides.map(([file, slug]) => [file, slug]));
 
@@ -46,6 +49,14 @@ function rewriteHref(href) {
   }
   return href;
 }
+
+// Guides point at site images as ../../site/src/img/... so the pictures also
+// show on GitHub. The built guides live in dist/guides/, one level below img/.
+function rewriteSrc(src) {
+  return src.replace(/^(\.\.\/)+site\/src\/img\//, '../img/');
+}
+
+const imageLine = /^!\[([^\]]*)\]\(([^)\s]+)\)\s*$/;
 
 function inline(text) {
   const codes = [];
@@ -69,8 +80,9 @@ function splitRow(line) {
 }
 
 // A small Markdown renderer for the subset the guides use: headings,
-// paragraphs, ordered and unordered lists (with wrapped lines), tables,
-// block quotes and inline bold, italics, code and links.
+// paragraphs, ordered and unordered lists (with wrapped lines), "[ ]"
+// checklists, tables, block quotes, images on their own line and inline
+// bold, italics, code and links.
 export function renderMarkdown(markdown) {
   const lines = markdown.replace(/\r\n/g, '\n').split('\n');
   const html = [];
@@ -81,6 +93,19 @@ export function renderMarkdown(markdown) {
   while (i < lines.length) {
     const line = lines[i];
     if (!line.trim()) {
+      i++;
+      continue;
+    }
+
+    const image = line.match(imageLine);
+    if (image) {
+      const alt = escapeHtml(image[1]);
+      const src = escapeHtml(rewriteSrc(image[2]));
+      html.push(
+        `<figure class="shot"><a href="${src}"><img src="${src}" alt="${alt}" loading="lazy"></a>` +
+          (alt ? `<figcaption>${alt}</figcaption>` : '') +
+          '</figure>',
+      );
       i++;
       continue;
     }
@@ -145,7 +170,18 @@ export function renderMarkdown(markdown) {
         }
       }
       const tag = ordered ? 'ol' : 'ul';
-      html.push(`<${tag}>` + items.map((text) => `<li>${inline(text)}</li>`).join('') + `</${tag}>`);
+      const checklist = !ordered && items.every((text) => /^\[ \]\s/.test(text));
+      html.push(
+        (checklist ? `<${tag} class="checklist">` : `<${tag}>`) +
+          items
+            .map((text) =>
+              checklist
+                ? `<li><span class="box" aria-hidden="true"></span>${inline(text.replace(/^\[ \]\s+/, ''))}</li>`
+                : `<li>${inline(text)}</li>`,
+            )
+            .join('') +
+          `</${tag}>`,
+      );
       continue;
     }
 
@@ -153,6 +189,7 @@ export function renderMarkdown(markdown) {
     while (
       i < lines.length &&
       lines[i].trim() &&
+      !imageLine.test(lines[i]) &&
       !/^(#{1,4})\s/.test(lines[i]) &&
       !/^\s*([-*]|\d+\.)\s+/.test(lines[i]) &&
       !lines[i].trim().startsWith('|') &&

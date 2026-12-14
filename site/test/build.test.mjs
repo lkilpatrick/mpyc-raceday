@@ -18,6 +18,15 @@ test('renders headings, lists, tables and links', () => {
   assert.match(html, /<td><code>y<\/code><\/td>/);
 });
 
+test('renders screenshots and printable checklists', () => {
+  const { html } = renderMarkdown(
+    'Intro\n![The Members page](../../site/src/img/admin/members.jpg)\n\n- [ ] Radio checked\n- [ ] Flags aboard\n',
+  );
+  assert.match(html, /<p>Intro<\/p>/);
+  assert.match(html, /<figure class="shot"><a href="..\/img\/admin\/members.jpg"><img src="..\/img\/admin\/members.jpg" alt="The Members page" loading="lazy"><\/a><figcaption>The Members page<\/figcaption><\/figure>/);
+  assert.match(html, /<ul class="checklist"><li><span class="box" aria-hidden="true"><\/span>Radio checked<\/li>/);
+});
+
 test('escapes HTML in guide text', () => {
   assert.match(renderMarkdown('a <script> & b').html, /a &lt;script&gt; &amp; b/);
 });
@@ -51,9 +60,10 @@ test('every local link in the built site resolves', () => {
   assert.deepEqual(missing, []);
 });
 
-test('no em dashes in the site copy', () => {
-  for (const file of ['index.html', 'features.html', 'app.html', 'privacy.html', 'support.html']) {
-    assert.ok(!readFileSync(join(dist, file), 'utf8').includes('—'), file);
+test('no em dashes in the site copy or the guides', () => {
+  const guides = readdirSync(join(dist, 'guides')).map((name) => join('guides', name));
+  for (const file of ['index.html', 'features.html', 'app.html', 'privacy.html', 'support.html', ...guides]) {
+    assert.ok(!readFileSync(join(dist, file), 'utf8').includes('\u2014'), file);
   }
 });
 

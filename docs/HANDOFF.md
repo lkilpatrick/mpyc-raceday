@@ -45,6 +45,15 @@ with this section, this section wins.
   https://mpyc-raceday.app and https://mpyc-raceday.app/docs/.
 - `claude/docs-header-hover` (PR #35, Claude cloud): keeps the docs header Open the app
   button teal on hover and makes links in dark docs sections teal. Luke approved putting it live.
+- `claude/docs-deep-guides` (Claude cloud): deepens the user guides. CLUB_ADMIN is now an
+  end-to-end setup walkthrough (settings, fleets, boats, members and Club access, courses,
+  calendar CSV import, crew, checklists); new ON_THE_WATER (weak-signal behaviour taken from
+  the code, printable RC checklist), FAQ and GLOSSARY; troubleshooting in every guide;
+  screenshots inside guides (`site/src/img/admin/`, Members emails and phones hidden).
+  `site/build.mjs` renders `![alt](../../site/src/img/...)` images and `- [ ]` checklists,
+  with print CSS. Found in the code, not fixed: finishes have no offline queue, track points
+  are memory-only until uploaded, and web Auto-assign stores a made-up member id per slot.
+  Luke approved putting it live.
 - **Every push to `main` deploys production.** `.github/workflows/cloudflare-deploy.yml`
   builds web and runs `wrangler deploy` to Worker `mpyc-raceday-trial`, which serves
   https://mpyc-raceday.app. It overwrites any manual or branch deploy. The GitHub

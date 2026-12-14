@@ -15,7 +15,10 @@ These guides describe what the app does today. Anything marked
 | [Skipper](SKIPPER.md) | Skippers checking in and racing |
 | [Crew](CREW.md) | Everyone else aboard a racing boat |
 | [Race viewer and public display](RACE_VIEWER.md) | Members ashore, guests and the clubhouse screen |
-| [Club administration](CLUB_ADMIN.md) | Web Admins, RC Chairs and Club Board |
+| [Club administration](CLUB_ADMIN.md) | Web Admins, RC Chairs and Club Board: setting up the club from scratch |
+| [On the water](ON_THE_WATER.md) | Everyone racing: what works with weak signal, and a printable RC checklist |
+| [FAQ](FAQ.md) | Quick answers to common questions |
+| [Glossary](GLOSSARY.md) | Racing and app terms explained |
 
 ## Where to find the app
 

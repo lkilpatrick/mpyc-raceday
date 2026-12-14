@@ -32,3 +32,15 @@ boat. Include the details of the incident. Check any location and weather inform
 Once you are ashore, open **Home** and choose **Check Out** on the water
 check-in card. Look for the checkout time. The **Roster** button shows who
 is still on the water.
+
+## Troubleshooting
+
+| Problem | What to do |
+| --- | --- |
+| I can't see Crew mode | Ask the club for the **Crew** role. |
+| The timer says "No active race" | The race committee hasn't started yet, or your phone is out of signal. It counts from the official start once it arrives. |
+| My boat isn't in my profile list | The club keeps the fleet list. Ask the RC Chair to add the boat. |
+| A report won't send | Reports need signal. Try again when you have it, or tell the race committee on the radio. |
+| I forgot to check out | Check out as soon as you remember, so the roster of who is on the water stays right. |
+
+Racing words you don't know are in the [Glossary](GLOSSARY.md).
