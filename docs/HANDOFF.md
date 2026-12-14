@@ -43,7 +43,7 @@
 
 ## Current state (read this first)
 
-**Antigravity · Mac · `main` · 2026-12-13 · Codex handoff landed, PRs merged, mobile QA pass, and branch/worktree cleanup**
+**Claude · Mac · `main` · 2026-12-14 03:45 UTC · Both apps submitted to the stores; all PRs merged and deployed; branches and worktrees cleaned up**
 
 Entries below this section are a history log. Where an older entry disagrees
 with this section, this section wins.
@@ -125,24 +125,44 @@ with this section, this section wins.
   (Luke-approved); the SQL test passed 5/5 on live inside a rolled-back transaction
   with throwaway users (no leftovers). PR #36 is merged and deployed.
 
+### Store submission (2026-12-14)
+- **iOS:** 1.0.0 (build 1) from `main` `277a9c7` uploaded via `xcodebuild -exportArchive`
+  (destination upload, Xcode cloud signing) and **submitted for App Review**
+  2026-12-14 ~03:20 UTC. App Store Connect app id 6846843014, US + Canada, free,
+  4+ rating, universal (iPhone and iPad screenshots uploaded).
+- **Android:** release 1.0 (versionCode 1) live on Internal testing (tester list
+  "MPYC testers") and **sent to Google for Production review** 2026-12-14 03:36 UTC,
+  US + Canada. Play app id 4972861208077927520 in org account Pitter Patter Diving LLC.
+  Managed publishing is off, so it goes live as soon as Google approves.
+- Listing text, privacy and Data safety answers, ratings and review notes:
+  [STORE_LISTING](STORE_LISTING.md). Crew chat is hidden in 1.0 (no Report/Block).
+- **Reviewer account** `appreview@mpyc-raceday.app` (live Supabase, roles member,
+  crew, skipper, rc_chair; boat "Review Boat" 0000). Password only in Luke's Keychain
+  item "MPYC RaceDay App Review demo account" and in both consoles. It is checked in
+  on Demo Race Day; keep it until both reviews finish.
+- **Demo Race Day** (`14b236ef…`, `is_demo`): `session_status` was set to `running`
+  for ~2 minutes to record Play's foreground-location video, then reset to
+  `start_pending`. Video: Luke's Google Drive "MPYC Race Day - foreground location
+  demo.mp4" (anyone with link can view), copy in
+  `~/Developer/personal/mpyc-raceday-builds/store-assets/`.
+- **Signing and builds (Mac only, never in git):** Android upload keystore
+  `~/Developer/personal/mpyc-raceday-signing/` (`upload-keystore.jks` +
+  `key.properties`, password in Keychain item "MPYC RaceDay Android upload
+  keystore"; Luke to back it up). Point `android/key.properties` at it (symlink).
+  Release artifacts and screenshots: `~/Developer/personal/mpyc-raceday-builds/`.
+- **Next store build:** bump `version:` in `pubspec.yaml` (build number must
+  increase), `flutter clean`, then `flutter build ipa` / `flutter build appbundle`
+  with `-t lib/main_mobile.dart --dart-define-from-file=.env`. `flutter clean` matters:
+  a leftover simulator build puts a simulator `objective_c.framework` in the archive
+  and App Store upload fails. PR #43 added `MinimumOSVersion` to
+  `ios/Flutter/AppFrameworkInfo.plist` for the same validation.
+
 ### Open items (owner = who must act)
 The prioritized list for the first real race is [GO_LIVE](GO_LIVE.md) (2026-12-13).
 
-1. **Store upload** (Luke unless noted). App ID `org.sailsc.raceday`, Apple team `S3KNRH23V4`.
-   - iOS: Apple Distribution certificate + App Store provisioning profile, App Store
-     Connect app record, archive and upload, TestFlight internal testers, then review.
-   - Android: create an upload keystore (keep it out of git), `key.properties` +
-     release `signingConfig` in `android/app/build.gradle(.kts)` (agent can wire it),
-     Play Console app, Play App Signing, internal testing track with an AAB.
-   - Listings: name, description, keywords, category, support URL
-     `https://mpyc-raceday.app/docs/support.html`, privacy URL
-     `https://mpyc-raceday.app/docs/privacy.html`, App Privacy answers and Play Data
-     safety form (match `PrivacyInfo.xcprivacy`), account deletion URL
-     `https://mpyc-raceday.app/docs/privacy.html#delete-account`, content rating.
-   - Screenshots: iPhone 6.9" and 6.5" (plus iPad if iPad stays enabled), Play phone
-     screenshots and a 1024x500 feature graphic (agent can capture from simulators).
-   - Review access: a demo login for Apple and Google reviewers (the app needs an
-     approved account), with notes on how to reach RC and racer screens.
+1. **Store review** (Luke): watch for Apple and Google review emails and answer any
+   questions; declare trader status in both consoles (Play requires it by
+   February 2027). After approval, remove or keep the reviewer account.
 2. **Clubspot** (Luke): supply the live API key and club ID in System Settings, then
    run the first real roster preview ([CLUBSPOT](CLUBSPOT.md)).
 3. **Weather** (Luke): Worker lacks `AMBIENT_APP_KEY` / `AMBIENT_API_KEY`, so the MPYC
@@ -166,11 +186,12 @@ The prioritized list for the first real race is [GO_LIVE](GO_LIVE.md) (2026-12-1
     simulator; "Race 1 of 3" counts postponed starts. (Apple Maps red pins fixed and
     merged to `main`.)
 
-### Branches and PRs (2026-12-13)
-- Zero open PRs on GitHub. All merged remote feature/claude/codex branches and
-  stale local Mac worktrees (`raceday-web-review`, `raceday-mobile-qa`,
-  `mpyc-raceday-ios-signing`, `raceday-android`, `raceday-push-check`,
-  `raceday-push-e2e`) are pruned.
+### Branches and PRs (2026-12-14)
+- Zero open PRs. PRs #36 to #43 are merged and deployed. Merged remote branches and
+  the Mac worktrees `mpyc-raceday-golive` and `mpyc-raceday-store-release` are
+  removed; the Mac checkout is on a clean `main`.
+- `origin/integration/raceday` is left: one unmerged commit (`32a3970`, a stale
+  HANDOFF note from 2026-12-13). Delete it when nobody needs it.
 - `main` is the active primary branch. New work should use a fresh branch and a
   PR into `main`.
 
