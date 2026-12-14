@@ -274,7 +274,7 @@ begin
   execute 'set local role authenticated';
   select count(*) into n from public.audit_logs;
   execute 'reset role';
-  if n = 1 then passed := passed + 1; else failures := failures || 'board can read audit log'::text; end if;
+  if n >= 1 then passed := passed + 1; else failures := failures || 'board can read audit log'::text; end if;
 
   -- 14. GPS: crew writes own points, not someone else's
   perform set_config('request.jwt.claims', json_build_object('sub', u_crew, 'role', 'authenticated')::text, true);

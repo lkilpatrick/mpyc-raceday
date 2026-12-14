@@ -163,6 +163,7 @@ class WeatherPollingService {
       'openweather' => WeatherSource.openWeather,
       'noaa' => WeatherSource.noaa,
       'manual' => WeatherSource.manual,
+      'station' => WeatherSource.station,
       _ => WeatherSource.merged,
     },
     tag: WeatherEntryTag.values.firstWhere(

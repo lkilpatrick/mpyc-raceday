@@ -282,5 +282,80 @@ Sunset Series 1,"Wednesday, March 25, 2026",6:00 PM,All,MPYC,,Boats: DW,All,
       expect(find.textContaining('Unable to load audit log'), findsOneWidget);
       expect(find.text('No audit log entries'), findsNothing);
     });
+
+    test('formatAuditDetails summarises trigger changes and hides redacted values', () {
+      expect(
+        formatAuditDetails({
+          'label': 'Saturday Series R3',
+          'is_demo': true,
+          'changes': {
+            'session_status': {'from': 'setup', 'to': 'running'},
+            'email': {'changed': true},
+            'roles': {'from': ['crew'], 'to': ['crew', 'rc_chair']},
+          },
+          'event_id': 'e1',
+        }),
+        'Saturday Series R3, [demo], session_status: setup → running, '
+        'email changed, roles: crew → crew, rc_chair',
+      );
+      expect(formatAuditDetails({'role': 'rc_chair'}), 'role: rc_chair');
+      expect(formatAuditDetails(null), '');
+    });
+
+    testWidgets('AuditLogTab shows database-trigger entries under Race Control', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final entries = [
+        d.AuditEntry(
+          id: 3,
+          clubId: 'mpyc',
+          action: 'race_event.status_changed',
+          userName: 'Rita Chair',
+          category: 'race',
+          entityType: 'race_event',
+          entityId: 'e1',
+          details: const {
+            'label': 'Audit Race',
+            'changes': {
+              'session_status': {'from': 'setup', 'to': 'running'},
+            },
+          },
+          source: 'db',
+          createdAt: DateTime.utc(2026, 12, 13, 20),
+        ),
+        d.AuditEntry(
+          id: 4,
+          clubId: 'mpyc',
+          action: 'maintenance_request.created',
+          userName: 'system',
+          category: 'maintenance',
+          entityType: 'maintenance_request',
+          entityId: 'r1',
+          source: 'db',
+          createdAt: DateTime.utc(2026, 12, 13, 21),
+        ),
+      ];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: AuditLogTab(auditStream: Stream.value(entries))),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('race event.status changed'), findsOneWidget);
+      expect(
+        find.text('Audit Race, session_status: setup → running'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('All Actions'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Race Control').last);
+      await tester.pumpAndSettle();
+      expect(find.text('race event.status changed'), findsOneWidget);
+      expect(find.text('maintenance request.created'), findsNothing);
+    });
   });
 }

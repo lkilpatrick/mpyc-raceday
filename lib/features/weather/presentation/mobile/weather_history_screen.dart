@@ -134,6 +134,8 @@ class _WeatherHistoryScreenState extends ConsumerState<WeatherHistoryScreen> {
         return const Icon(Icons.person, size: 18, color: Colors.green);
       case WeatherSource.merged:
         return const Icon(Icons.merge, size: 18, color: Colors.purple);
+      case WeatherSource.station:
+        return const Icon(Icons.sensors, size: 18, color: Colors.teal);
     }
   }
 
