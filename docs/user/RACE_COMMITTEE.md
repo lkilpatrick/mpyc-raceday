@@ -90,9 +90,14 @@ your official start time. They do not need to sync anything.
 
 ### 5. Scoring
 
-- Tap a boat's sail number as it crosses the line. Each tap locks in that
-  boat's finish time and position.
-- Made a mistake? Tap the finish and choose **Undo**.
+- Tap the big **FINISH** button the moment a boat crosses the line. That
+  takes the time. Then pick the boat from the list to save its finish and
+  position.
+- Made a mistake? The last finish has an undo button for 30 seconds. After
+  that, fix it with the letter scores or before you finalize.
+- Each finish is saved straight away and needs signal. If a save fails, the
+  pending finish keeps the time you tapped; pick the boat again when signal
+  returns. See [On the water](ON_THE_WATER.md#finishes-with-weak-signal).
 - Use the **DNF**, **DNS**, **DSQ** and **OCS** buttons for letter scores.
   When a skipper reports a retirement, select **DNF** and the boat.
   Check the results before finalizing. Withdrawing on the phone updates
@@ -151,5 +156,14 @@ the demo touches real results.
 | --- | --- |
 | Race Committee mode is missing | You are not on today's RC duty. Ask the RC Chair to assign you. |
 | Horn not detected | Hold the phone away from wind noise and near the horn, or use manual start. |
-| A boat is missing from check-in | The skipper can check in from their phone at any time before the start. Their phone needs location turned on. |
-| No signal on the water | Keep the app open. A banner shows when you are offline, and the app reconnects when signal returns. |
+| Microphone is off | The app says so. Use manual start, or turn the microphone on for the app in your phone's settings. |
+| A boat is missing from check-in | The skipper can check in from their phone at any time before the start. Their phone needs location turned on and signal. |
+| A boat checked in by mistake | Use **Remove** on the Check-In step. |
+| No course fits the wind | Courses are filtered by wind direction. Ask the RC Chair to add the course on the dashboard, since only courses on the course sheet can be chosen. |
+| No signal on the water | A banner at the top shows you are offline. Starts, finishes and broadcasts need signal to save, so keep a paper finish sheet. Boat tracks catch up when signal returns. |
+| A finish was given to the wrong boat | Use the undo button within 30 seconds. After that, correct it before you finalize. |
+| I abandoned by mistake | **Undo Abandon: Resume Race** on Review puts the race back. |
+| A boat never finished | **DNF & FINALIZE** scores every checked-in boat with no finish as DNF. |
+
+For the full picture with weak signal, and a race day checklist to print,
+see [On the water](ON_THE_WATER.md).

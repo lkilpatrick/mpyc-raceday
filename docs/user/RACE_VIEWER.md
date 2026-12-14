@@ -25,6 +25,8 @@ No account is needed for these pages on mpyc-raceday.app:
   shows the race on a chart when the race committee has turned on the public
   broadcast. Guests see the event name, the course marks and anonymous boat
   positions delayed at least five minutes. Put it on the clubhouse TV.
+![The public replay archive](../../site/src/img/replays-desktop.jpg)
+
 - **Past race replays:**
   [mpyc-raceday.app/watch/?replays=1](https://mpyc-raceday.app/watch/?replays=1)
   lists races the club has chosen to publish. Pick a season and race, then
@@ -32,5 +34,17 @@ No account is needed for these pages on mpyc-raceday.app:
 - **Demo:** [mpyc-raceday.app/watch/?demo=1](https://mpyc-raceday.app/watch/?demo=1)
   loops a simulated race on Course 29 with fictional boats.
 
+![The public demo race](../../site/src/img/demo-desktop.jpg)
+
 The public display never shows boat names, sail numbers, people's names or
 real-time positions. Boat labels change for each broadcast.
+
+## Troubleshooting
+
+| Problem | What to do |
+| --- | --- |
+| The live page shows no race | The race committee hasn't started a public broadcast, or the broadcast has ended. Broadcasts end after 12 hours. |
+| The boats look behind | They are. Positions are delayed at least five minutes for members and the public. |
+| A race isn't in the replays | The club chooses which races to publish, after results are finalized. |
+| I'm racing and the viewer is gone | Racers can't use it while a race is running (rule 41). It comes back afterwards. |
+| The clubhouse screen went blank | Reload the page. If the broadcast ended, the page has nothing to show until the next one. |

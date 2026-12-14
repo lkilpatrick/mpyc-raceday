@@ -72,11 +72,26 @@ marked "(You)", with your position, elapsed time and any letter score.
 
 ## Rules help
 
+![The Situation Advisor on the web dashboard](../../site/src/img/dashboard/situation-advisor.jpg)
+
 The **Rules** tab is a quick reference to the Racing Rules of Sailing: right
 of way, mark-room, starting, penalties, protests and MPYC club notes. For
 the searchable rulebook and the **Situation Advisor**, which walks you
 through crossing, overtaking, mark rounding, start line and obstruction
 situations, open **More > Racing Rules**.
+
+## Troubleshooting
+
+| Problem | What to do |
+| --- | --- |
+| I can't see Skipper mode | Ask the club for the **Skipper** role. |
+| My boat isn't in the list | The club keeps the fleet list. Ask the RC Chair to add your boat, or choose **Check in with a different boat** if you are on another boat today. |
+| **Check In Now** doesn't work | Allow location access for the app, and check you have signal. Check in at the dock before you leave. |
+| The timer still says "Waiting for race start..." | The race committee hasn't started the race yet, or your phone is out of signal. It starts from the official start time once it arrives. |
+| I didn't get the course | Turn on push notifications, and check the course on Skipper Home. The race committee also gives it on VHF. |
+| My track has gaps | Keep the app open until you are back in signal; unsent points are kept until then. See [On the water](ON_THE_WATER.md#tracks-with-weak-signal). |
+| I can't open the live race viewer | Racers can't use it while a race is running (rule 41). It comes back afterwards. |
+| My result looks wrong | Tell the race committee before they finalize. Finalized results can't be edited in the app. |
 
 ## Privacy
 

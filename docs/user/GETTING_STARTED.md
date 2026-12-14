@@ -6,6 +6,8 @@ the guides without signing in. On the sign-in page, choose **Docs** under
 
 ## 1. Create your account
 
+![The sign-in page](../../site/src/img/web-sign-in.jpg)
+
 1. On a computer, go to [mpyc-raceday.app](https://mpyc-raceday.app).
 2. Choose **Create account**, enter your email and a password of at least
    8 characters.
@@ -79,3 +81,18 @@ Push notifications are sent for:
 You can turn push notifications on or off with the **Push Notifications**
 switch in **More > Profile**. Text message (SMS)
 alerts are **Coming soon**.
+
+## Troubleshooting
+
+| Problem | What to do |
+| --- | --- |
+| The confirmation email never came | Check your spam or junk folder. Make sure you typed the address correctly, and sign up again if needed. |
+| The app says an administrator must approve you | That's expected. Ask the RC Chair or a Web Admin to approve you; they do it from **Club access** on the web dashboard. |
+| A reset link says it has expired or was used | Each link works once. Ask for a new one with **Forgot password?** and open the newest email in the same browser. |
+| I only see the race viewer | New accounts start as **Member**. Ask for the Skipper, Crew or RC role you need. |
+| Race Committee mode is missing | It shows on your RC duty day, or always for RC Chairs and Web Admins. Check the duty was assigned to you. |
+| No notifications arrive | Turn on **Push Notifications** in **More > Profile** and allow notifications for the app in your phone's settings. |
+| The app keeps asking for location | Skippers need location to check in and track. You can say no, but you won't be able to check in. |
+
+Still stuck? The [FAQ](FAQ.md) covers more, and the [Glossary](GLOSSARY.md)
+explains the racing terms.
