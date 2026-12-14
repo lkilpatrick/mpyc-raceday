@@ -181,6 +181,13 @@ The prioritized list for the first real race is [GO_LIVE](GO_LIVE.md) (2026-12-1
 
 ## History
 
+**Claude · Mac · `claude/mobile-small-fixes` · 2026-12-14 · Mobile QA follow-ups**
+
+- Timing dashboard "Race N of M" counts distinct race numbers (`raceCountFor`); recalled/postponed restarts no longer add races.
+- Offline banner re-checks every 10 s while offline and on resume, and a late first check can't override a newer event (stale "offline" after hot restart).
+- Relaunch with a stored session opened Onshore: the saved mode was only read on the sign-in screens. `MobileShell` now loads it once per run, and `allowedAppModesProvider` returns null (keep saved mode) while roles, duty and today's races load on Supabase too.
+- Not changed: `getToken` (FID move needs the Worker and a device test). GO_LIVE item 2 corrected: Resend SMTP is live; only the round-trip test is left.
+
 **Claude · Mac · `claude/golive-prep` · 2026-12-13 · Go-live checklist, maintenance templates, audit triggers, weather history, demo protests**
 
 - [GO_LIVE](GO_LIVE.md): prioritized checklist for the first real race (owners, where to act).

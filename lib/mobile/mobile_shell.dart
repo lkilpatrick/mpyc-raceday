@@ -38,6 +38,9 @@ class _MobileShellState extends ConsumerState<MobileShell> {
   void initState() {
     super.initState();
     _index = widget.initialIndex;
+    // Relaunching with a stored session skips sign-in, which is where the
+    // saved mode used to be read; without this the app opened in Onshore.
+    if (!appModeLoaded) loadAppMode(ref);
   }
 
   @override

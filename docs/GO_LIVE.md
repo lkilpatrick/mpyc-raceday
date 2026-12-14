@@ -10,7 +10,7 @@ can follow.
 | # | Item | Owner | How / where |
 |---|------|-------|-------------|
 | 1 | **Clear test data** from live Supabase: the `Demo Race Day` event and its demo boats' tracks, the `DEMO-*` boats, demo protests and maintenance (`supabase/seed/clear_demo_ops.sql`), and revoke the six Role Test accounts' grants (one is an extra Web Admin). Keep the App Review account (`appreview@mpyc-raceday.app`). | Luke approves, agent runs | One SQL script against live, after a final export. Audit log will record every delete. |
-| 2 | **Real email delivery.** Supabase's built-in mailer only sends a few emails an hour and is meant for testing. Set up custom SMTP (for example Resend, Postmark or SES) under Supabase → Authentication → Emails → SMTP, from a `@mpyc-raceday.app` or club address, then test signup confirmation and password reset end to end. | Luke (SMTP account and DNS), agent tests | Supabase dashboard; DNS records (SPF/DKIM) at the domain registrar. |
+| 2 | **Email round trip.** Custom SMTP is already live: Resend, sender `team@mpyc-raceday.app` ("Race Day Admin"), domain verified through Cloudflare DNS. Not yet checked end to end: sign up with a fresh address and do one password reset, on a phone. | Luke or agent (5 minutes) | Any new email address; check spam on first send. |
 | 3 | **Load the real roster and boats.** Enter the live Clubspot API key and club ID in System Settings → Integrations, run a roster preview, then import. Add the club's real racing boats (sail numbers, classes, PHRF) and approve skipper/RC accounts. | Luke | [CLUBSPOT](CLUBSPOT.md). Without Clubspot, add boats on the web Fleet page. |
 | 4 | **Race committee roles.** Give the PRO and RC volunteers `rc_chair` (and a second `web_admin` besides Luke) so race day does not depend on one login. | Luke | Web → Members. Role changes now appear in the audit log. |
 | 5 | **Courses and marks check.** Confirm mark positions and the course list against the current sailing instructions; set the start/finish line. | Luke / PRO | Web → Courses. |
@@ -31,7 +31,7 @@ can follow.
 ## 3. After the first race
 
 - Score export to Clubspot (Clubspot Ready flag on finalize) and results posting.
-- `getToken` deprecation in `lib/core/push/push_service.dart` (firebase_messaging 17).
+- `getToken` deprecation in `lib/core/push/push_service.dart` (firebase_messaging 17). Still works; moving to Firebase Installation IDs also changes the Worker's send target, so do it with a real-device push test, not before the first race.
 - QA follow-ups from PR #28 (offline flag after hot restart; "Race 1 of 3" counting postponed starts).
 - Re-enable crew chat once report/block is built (hidden for 1.0, App Store guideline 1.2).
 
