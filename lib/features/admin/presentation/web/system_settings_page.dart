@@ -990,13 +990,18 @@ class _AuditLogTabState extends State<AuditLogTab> {
 
   static const _filters = [
     ('all', 'All Actions'),
+    ('race', 'Race Control'),
+    ('timing', 'Finishes / Timing'),
     ('checkin', 'Check-Ins'),
     ('checklist', 'Checklists'),
     ('course', 'Courses'),
+    ('fleet', 'Boats / Fleets'),
     ('crew', 'Crew / Events'),
-    ('incident', 'Incidents'),
+    ('incident', 'Protests / Incidents'),
     ('maintenance', 'Maintenance'),
-    ('settings', 'Settings / Members'),
+    ('member', 'Members / Roles'),
+    ('settings', 'Settings'),
+    ('weather', 'Weather'),
     ('sync', 'Sync'),
   ];
 
@@ -1113,11 +1118,14 @@ class _AuditLogTabState extends State<AuditLogTab> {
   }
 
   Widget _actionChip(String action) {
-    final color = switch (action) {
+    // Database-trigger actions look like "race_event.status_changed".
+    final verb = action.contains('.') ? action.split('.').last : action;
+    final color = switch (verb) {
       final String a when a.startsWith('create') || a.startsWith('save') =>
         Colors.green,
       final String a when a.startsWith('update') || a.startsWith('assign') =>
         Colors.blue,
+      final String a when a.startsWith('status') => Colors.orange,
       final String a when a.startsWith('delete') || a.startsWith('deactivate') =>
         Colors.red,
       final String a when a.contains('role') => Colors.purple,
@@ -1139,19 +1147,48 @@ class _AuditLogTabState extends State<AuditLogTab> {
     );
   }
 
-  String _formatDetails(dynamic details) {
-    if (details == null) return '';
-    if (details is String) return details;
-    if (details is Map) {
-      return details.entries
-          .where((e) => e.value != null && e.value.toString().isNotEmpty)
-          .map((e) => '${e.key}: ${e.value}')
-          .join(', ');
-    }
-    return details.toString();
-  }
+  String _formatDetails(dynamic details) => formatAuditDetails(details);
 
   late final Stream<List<AuditEntry>> _auditStream =
       widget.auditStream ?? ClubSettingsStore().watchAudit(limit: 500);
 
+}
+
+/// One-line summary of an audit entry's details for the log table.
+/// Database-trigger entries carry `label` and `changes` ({field: {from, to}}
+/// or {field: {changed: true}} for redacted personal/secret values).
+String formatAuditDetails(dynamic details) {
+  if (details == null) return '';
+  if (details is String) return details;
+  if (details is! Map) return details.toString();
+  String show(dynamic v) {
+    if (v == null) return '–';
+    if (v is List) return v.join(', ');
+    final s = v.toString();
+    return s.length > 40 ? '${s.substring(0, 37)}...' : s;
+  }
+
+  final parts = <String>[];
+  final label = details['label'];
+  if (label is String && label.isNotEmpty) parts.add(label);
+  if (details['is_demo'] == true) parts.add('[demo]');
+  final changes = details['changes'];
+  if (changes is Map) {
+    for (final e in changes.entries) {
+      final c = e.value;
+      if (c is Map && c['changed'] == true) {
+        parts.add('${e.key} changed');
+      } else if (c is Map) {
+        parts.add('${e.key}: ${show(c['from'])} → ${show(c['to'])}');
+      }
+    }
+  }
+  for (final e in details.entries) {
+    if (const {'label', 'is_demo', 'changes', 'event_id'}.contains(e.key)) {
+      continue;
+    }
+    if (e.value == null || e.value.toString().isEmpty) continue;
+    parts.add('${e.key}: ${e.value}');
+  }
+  return parts.join(', ');
 }

@@ -1,6 +1,6 @@
 const _sentinel = Object();
 
-enum WeatherSource { noaa, openWeather, manual, merged }
+enum WeatherSource { noaa, openWeather, manual, merged, station }
 
 enum SeaState { calm, smooth, slight, moderate, rough, veryRough, high }
 

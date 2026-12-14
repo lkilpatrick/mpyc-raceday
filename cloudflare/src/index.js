@@ -5,6 +5,7 @@ import { entryResponse } from "./entry.js";
 import { fetchAllStations, pickPrimary } from "./weather.js";
 import { handleDispatch, scheduledPush } from "./push.js";
 import { handleDeleteAccount } from "./account.js";
+import { recordWeather } from "./weather_log.js";
 
 const WEATHER_CACHE_SECONDS = 60;
 
@@ -161,5 +162,9 @@ export default {
   },
   async scheduled(controller, env, ctx) {
     ctx.waitUntil(scheduledPush(controller, env).catch((e) => console.error("push cron", e.message)));
+    ctx.waitUntil(
+      recordWeather(env, { now: new Date(controller.scheduledTime || Date.now()) })
+        .catch((e) => console.error("weather cron", e.message)),
+    );
   },
 };

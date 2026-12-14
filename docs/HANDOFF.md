@@ -104,6 +104,8 @@ with this section, this section wins.
   with throwaway users (no leftovers). PR #36 is merged and deployed.
 
 ### Open items (owner = who must act)
+The prioritized list for the first real race is [GO_LIVE](GO_LIVE.md) (2026-12-13).
+
 1. **Store upload** (Luke unless noted). App ID `org.sailsc.raceday`, Apple team `S3KNRH23V4`.
    - iOS: Apple Distribution certificate + App Store provisioning profile, App Store
      Connect app record, archive and upload, TestFlight internal testers, then review.
@@ -169,6 +171,15 @@ with this section, this section wins.
 ---
 
 ## History
+
+**Claude · Mac · `claude/golive-prep` · 2026-12-13 · Go-live checklist, maintenance templates, audit triggers, weather history, demo protests**
+
+- [GO_LIVE](GO_LIVE.md): prioritized checklist for the first real race (owners, where to act).
+- Audit: production `audit_logs` was empty (only a few web screens logged, best effort). Migration `20261213233000_audit_triggers_demo_flags` adds `private.audit_row_change()` row triggers on 30 tables (race events/starts, finishes, check-ins, protests, maintenance, boats, courses, members, roles, settings, crew, manual weather). Source `db`; PII/secret columns logged as `{changed: true}` only; touch-only updates skipped; automated weather skipped. Adds `is_demo` to incidents, maintenance_requests, scheduled_maintenance. Audit tab gained Race Control/Timing/Fleet/Members/Weather filters and readable change summaries. **Not yet applied to live** (needs Luke's OK).
+- Maintenance: 17 templates (`maintenance_templates.dart`) and an **Add from Templates** picker on the schedule page. Fixed new scheduled items failing to save (client sent a non-uuid id).
+- Weather: Worker cron `recordWeather` (`cloudflare/src/weather_log.js`) upserts `weather_current` for every station and appends the primary reading to `weather_entries` (source `station`) every 10 min, every 5 during a non-demo race (linked to it). Needs the migration-free tables only; works once deployed.
+- Demo data: `supabase/seed/golive_demo_ops.sql` (4 protests/redress/complaint, 3 maintenance requests, all `is_demo`, text starts `[DEMO]`), cleared by `clear_demo_ops.sql`. Not loaded to live yet.
+- Checks: `flutter analyze` clean, `flutter test` 496/496, Worker 42/42, SQL tests on a plain `supabase/postgres:17.4.1.054` container with `supabase/tests/plain_postgres_stubs.sql`: audit 11/11, rls 31/31, account deletion 5/5, push 21/21, abandonment 17/17, viewer 10/10, signup pass. Seed and clear scripts run twice idempotently there.
 
 **Antigravity · Mac · `feat/store-submission-readiness` · 2026-12-13 · App Store & Google Play compliance (account deletion, privacy/support docs, iOS privacy manifest)**
 
