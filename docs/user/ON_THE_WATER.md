@@ -120,7 +120,8 @@ Print this page and keep it aboard. Printing hides the menus and pictures.
 | Problem | What to do |
 | --- | --- |
 | The offline banner won't go away | Check the phone has mobile data on and isn't in airplane mode. Move to the side of the boat with the clearest view of shore. |
-| A finish didn't save | Pick the boat again on the pending finish once you have signal. If the pending finish was lost, add it from your paper sheet before finalizing. |
+| A finish is still marked saved on this phone | It sends by itself once the phone has signal. Keep the app open in signal for a minute, and don't finalize until it has gone. |
+| A red message says a finish could not be saved | The server turned it down. Add that boat by hand from your notes before finalizing. |
 | A racer says they never got the course | Their phone may have been out of signal or have notifications off. Give the course on VHF and show it on the board. |
-| A boat is grey on the live map | It hasn't reported for over a minute, usually because of signal. Its track catches up when signal returns, as long as the app stays open. |
-| The RC phone died | Carry on with the spare phone and the paper sheet. Signing in on the spare brings back everything already saved. |
+| A boat is grey on the live map | It hasn't reported for over a minute, usually because of signal. Its track catches up when signal returns. |
+| The RC phone died | Carry on with the spare phone, plus the paper sheet if you kept one. Signing in on the spare brings back everything the dead phone had already sent. Finishes still waiting on the dead phone send once it is charged and back in signal. |
