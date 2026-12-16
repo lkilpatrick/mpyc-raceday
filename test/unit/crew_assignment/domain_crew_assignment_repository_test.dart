@@ -151,14 +151,16 @@ class _Members implements d.MemberRepository {
 
 void main() {
   late _Events events;
+  late _Members members;
   late DomainCrewAssignmentRepository repo;
 
   setUp(() {
     events = _Events();
+    members = _Members();
     repo = DomainCrewAssignmentRepository(
       clubId: _club,
       events: events,
-      members: _Members(),
+      members: members,
     );
   });
 
@@ -354,6 +356,104 @@ void main() {
       ),
     ]);
     expect(await repo.suggestFairAssignments(_e1), ['Pat Lee', 'Busy']);
+  });
+
+  group('Auto-assign uses real roster members', () {
+    const m2 = '77777777-7777-4777-8777-777777777777';
+    const m3 = '55555555-5555-4555-8555-555555555555';
+    const m4 = '66666666-6666-4666-8666-666666666666';
+
+    setUp(() {
+      members.roster.addAll(const [
+        d.Member(
+          id: m2,
+          clubId: _club,
+          firstName: 'Sam',
+          lastName: 'Ortiz',
+          memberTags: ['rc_qualified'],
+        ),
+        d.Member(id: m3, clubId: _club, firstName: 'Kim', lastName: 'Ng'),
+        d.Member(id: m4, clubId: _club, firstName: 'Kim', lastName: 'Ng'),
+      ]);
+    });
+
+    test('candidates carry roster ids, fairest first', () async {
+      events.slots.addAll(const [
+        d.CrewSlot(
+          id: 'a',
+          eventId: _e1,
+          role: d.CrewRole.pro,
+          memberId: _m1,
+          memberName: 'Pat Lee',
+        ),
+        // Name-only slot that matches two members: not counted for either.
+        d.CrewSlot(
+          id: 'b',
+          eventId: _e1,
+          role: d.CrewRole.pro,
+          memberName: 'Kim Ng',
+        ),
+        // A name that is not on the roster at all is never offered.
+        d.CrewSlot(
+          id: 'c',
+          eventId: _e1,
+          role: d.CrewRole.pro,
+          memberName: 'Alex PRO',
+        ),
+      ]);
+      final list = await repo.crewCandidates(_e1);
+      expect(
+        [for (final c in list) (c.name, c.duties, c.eligible)],
+        [
+          ('Sam Ortiz', 0, true),
+          ('Pat Lee', 1, true),
+          ('Kim Ng', 0, false),
+          ('Kim Ng', 0, false),
+        ],
+      );
+      expect(list.first.memberId, m2);
+      expect(list.map((c) => c.name), isNot(contains('Alex PRO')));
+    });
+
+    test('fairCrewSlots gives each slot a different real member', () async {
+      final slots = [
+        const CrewSlot(role: CrewRole.pro),
+        const CrewSlot(role: CrewRole.signalBoat),
+        const CrewSlot(role: CrewRole.markBoat),
+      ];
+      final filled = fairCrewSlots(slots, await repo.crewCandidates(_e1));
+      // Only the two eligible members are used; the third slot is left
+      // empty rather than given a made-up name.
+      expect([for (final s in filled) s.memberId], [_m1, m2, null]);
+      expect(filled.last.memberName, isNull);
+      expect(
+        filled.every((s) => s.status == ConfirmationStatus.pending),
+        isTrue,
+      );
+    });
+
+    test('with nobody eligible, any active member can be picked', () {
+      final filled = fairCrewSlots(
+        [const CrewSlot(role: CrewRole.pro)],
+        const [CrewCandidate(memberId: m3, name: 'Kim Ng')],
+      );
+      expect(filled.single.memberId, m3);
+    });
+
+    test('a member kept in the same slot keeps their confirmation', () {
+      final filled = fairCrewSlots(
+        [
+          const CrewSlot(
+            role: CrewRole.pro,
+            memberId: m2,
+            memberName: 'Sam Ortiz',
+            status: ConfirmationStatus.confirmed,
+          ),
+        ],
+        const [CrewCandidate(memberId: m2, name: 'Sam Ortiz', eligible: true)],
+      );
+      expect(filled.single.status, ConfirmationStatus.confirmed);
+    });
   });
 
   test('csv rows round trip', () {

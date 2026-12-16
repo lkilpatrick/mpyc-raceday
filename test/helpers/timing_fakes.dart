@@ -53,10 +53,28 @@ class FakeTimingRepository implements TimingRepository {
     yield* _finishStream.stream;
   }
 
+  /// While set, every finish save fails like a phone with no signal.
+  Object? failFinishSavesWith;
+
+  /// How many finish saves reached the fake (failed ones not counted).
+  var finishSaves = 0;
+
   @override
   Future<FinishRecord> recordFinish(FinishRecord record) async {
-    final saved = record.copyWith(id: 'f${_nextFinishId++}');
-    finishes.add(saved);
+    final fail = failFinishSavesWith;
+    if (fail != null) throw fail;
+    finishSaves++;
+    // Like the real upsert: a record that has an id keeps it, and saving it
+    // again replaces the row instead of adding one.
+    final saved = record.id.isEmpty
+        ? record.copyWith(id: 'f${_nextFinishId++}')
+        : record;
+    final i = finishes.indexWhere((f) => f.id == saved.id);
+    if (i >= 0) {
+      finishes[i] = saved;
+    } else {
+      finishes.add(saved);
+    }
     _emitFinishes();
     return saved;
   }

@@ -1,5 +1,17 @@
 # RaceDay handoff · 2026-12-13
 
+## Branch checkpoint (`claude/offline-finishes-tracks`)
+
+**Claude Code · cloud · `claude/offline-finishes-tracks` (from `main` `b44085b`) · 2026-12-16 · Offline finishes, offline boat tracks, real members in crew Auto-assign**
+
+- Finishes: `lib/core/offline/offline_store.dart` and `lib/features/timing/application/finish_outbox.dart` add a SharedPreferences outbox. `FinishRecorder` gives each finish a client UUID and queues it when a save times out (10 s) or fails without a server refusal; `recordFinish` now upserts with that id, so a resend cannot duplicate. Undo works on queued finishes. The scoring step marks them "saved on this phone"; FINALIZE flushes first and refuses while any are waiting.
+- Tracks: `lib/features/race_mode/application/pending_tracks.dart` saves unsent points (debounced, every 3 s) and the summary. `RaceTrackRecorder` restores leftovers on start and `finish` returns false when the upload has to wait. `lib/shared/widgets/offline_sync.dart` (mobile only) resends finishes and tracks on launch, reconnect, resume and every 30 s.
+- Crew: `crewCandidates` and `fairCrewSlots` replace the hardcoded demo-name dropdown and the Auto-assign stub on the web event panel and bulk Reassign Crew. Slots now store real roster member ids, one person per event, fewest duties first.
+- Docs: On the water, Race committee, FAQ, Club admin and the features page updated; the paper finish sheet is now an optional backup.
+- Checks: `flutter analyze` (`No issues found!`), `flutter test` (`522 passed`), `raceday_domain` (`32/32`), `raceday_ui` (`5/5`), `raceday_backend_supabase` (`10/10`), `flutter build web --release -t lib/main_web.dart` (built), docs site tests (`6/6`). Not run: Worker `npm test` and Edge Function tests (untouched), device builds. Not merged; needs owner approval.
+
+---
+
 ## Branch checkpoint (`feat/editable-weather-stations`)
 
 **Antigravity · Razer PC · `feat/editable-weather-stations` (from `main` `d6193dd`) · 2026-12-13 · Editable multi-station weather CRUD on Weather page & System Settings**

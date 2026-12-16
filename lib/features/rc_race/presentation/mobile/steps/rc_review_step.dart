@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../../../boat_checkin/presentation/boat_checkin_providers.dart';
 import '../../../../courses/data/models/course_config.dart' show courseLabel;
+import '../../../../timing/application/finish_outbox.dart';
 import '../../../../timing/data/models/timing_models.dart';
 import '../../../../timing/presentation/timing_providers.dart';
 import '../../../application/race_control.dart';
@@ -498,6 +499,26 @@ class _RcReviewStepState extends ConsumerState<RcReviewStep> {
     // Checked-in boats with no finish record would otherwise vanish from
     // the results; offer to score them DNF before locking.
     final raceStartId = widget.session.raceStartId ?? '';
+    // Finishes taken without signal must reach the server first, or those
+    // boats would be scored DNF.
+    final outbox = ref.read(finishOutboxProvider.notifier);
+    if (outbox.forStart(raceStartId).isNotEmpty) await outbox.flush();
+    final stillWaiting = outbox.forStart(raceStartId).length;
+    if (stillWaiting > 0) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: Colors.orange,
+          content: Text(
+            '$stillWaiting ${stillWaiting == 1 ? 'finish is' : 'finishes are'} '
+            'still on this phone waiting for signal. Finalize once '
+            '${stillWaiting == 1 ? 'it has' : 'they have'} been sent.',
+          ),
+        ),
+      );
+      return;
+    }
+    if (!mounted) return;
     final checkins =
         ref.read(eventCheckinsProvider(widget.session.id)).value ?? [];
     final finishes = ref.read(finishRecordsProvider(raceStartId)).value ?? [];

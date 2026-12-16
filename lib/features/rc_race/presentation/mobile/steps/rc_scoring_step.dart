@@ -7,6 +7,7 @@ import 'package:mpyc_raceday/shared/utils/sail_badge.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../../../boat_checkin/presentation/boat_checkin_providers.dart';
+import '../../../../timing/application/finish_outbox.dart';
 import '../../../../timing/application/finish_recorder.dart';
 import '../../../../timing/data/models/timing_models.dart';
 import '../../../../timing/presentation/timing_providers.dart';
@@ -29,23 +30,43 @@ class _RcScoringStepState extends ConsumerState<RcScoringStep> {
   DateTime? _lastUndoDeadline;
   String? _lastFinishId;
   bool _autoReviewTriggered = false;
+  StreamSubscription<FinishRejection>? _rejections;
 
   @override
   void initState() {
     super.initState();
     WakelockPlus.enable();
+    _rejections = ref
+        .read(finishOutboxProvider.notifier)
+        .rejections
+        .listen(_showRejected);
   }
 
   @override
   void dispose() {
+    _rejections?.cancel();
     WakelockPlus.disable();
     super.dispose();
+  }
+
+  void _showRejected(FinishRejection r) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('$r'), backgroundColor: Colors.red));
   }
 
   @override
   Widget build(BuildContext context) {
     final raceStartId = widget.session.raceStartId ?? '';
     final finishesAsync = ref.watch(finishRecordsProvider(raceStartId));
+    // Saved finishes plus any taken without signal, still on this phone.
+    final allFinishes = ref.watch(finishRecorderProvider(raceStartId));
+    final waiting = ref
+        .watch(finishOutboxProvider)
+        .where((r) => r.raceStartId == raceStartId)
+        .map((r) => r.id)
+        .toSet();
     final checkinsAsync = ref.watch(eventCheckinsProvider(widget.session.id));
 
     return Column(
@@ -89,10 +110,12 @@ class _RcScoringStepState extends ConsumerState<RcScoringStep> {
             pendingTime: _pendingFinishTime!,
             startTime: widget.session.startTime,
             checkins: checkinsAsync.value ?? [],
-            finishes: finishesAsync.value ?? [],
+            finishes: allFinishes,
             onBoatSelected: _confirmFinishForBoat,
             onCancel: () => setState(() => _pendingFinishTime = null),
           ),
+
+        if (waiting.isNotEmpty) _WaitingBanner(count: waiting.length),
 
         // Special score buttons
         Padding(
@@ -131,7 +154,8 @@ class _RcScoringStepState extends ConsumerState<RcScoringStep> {
           child: finishesAsync.when(
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (e, _) => Center(child: Text('Error: $e')),
-            data: (finishes) {
+            data: (_) {
+              final finishes = allFinishes;
 
               // Auto-move to review when all boats have a finish record
               final checkins = checkinsAsync.value ?? [];
@@ -187,7 +211,11 @@ class _RcScoringStepState extends ConsumerState<RcScoringStep> {
                         '${f.sailNumber}${f.boatName.isNotEmpty ? ' — ${f.boatName}' : ''}',
                         style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
-                      subtitle: Text(label),
+                      subtitle: Text(
+                        waiting.contains(f.id)
+                            ? '$label · saved on this phone'
+                            : label,
+                      ),
                       trailing: canUndo
                           ? IconButton(
                               icon: const Icon(
@@ -310,9 +338,9 @@ class _RcScoringStepState extends ConsumerState<RcScoringStep> {
   void _showClosed(RaceClosedException e) {
     if (!mounted) return;
     setState(() => _pendingFinishTime = null);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$e'), backgroundColor: Colors.red),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('$e'), backgroundColor: Colors.red));
   }
 
   void _showDuplicate(DuplicateFinishException e) {
@@ -586,6 +614,40 @@ class _PendingFinishCard extends StatelessWidget {
                 onPressed: () => onBoatSelected(c.sailNumber, c.boatName),
               );
             }).toList(),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Shown while finishes taken without signal are still on this phone.
+class _WaitingBanner extends StatelessWidget {
+  const _WaitingBanner({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final noun = count == 1 ? 'finish is' : 'finishes are';
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: Colors.amber.shade100,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.cloud_off, size: 18),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              '$count $noun saved on this phone and will send when '
+              'signal returns.',
+              style: const TextStyle(fontSize: 12),
+            ),
           ),
         ],
       ),

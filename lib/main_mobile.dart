@@ -6,6 +6,7 @@ import 'package:mpyc_raceday/core/club_branding_provider.dart';
 import 'package:mpyc_raceday/mobile/mobile_router.dart';
 import 'package:mpyc_raceday/shared/widgets/broadcast_listener.dart';
 import 'package:mpyc_raceday/shared/widgets/network_status_banner.dart';
+import 'package:mpyc_raceday/shared/widgets/offline_sync.dart';
 import 'package:mpyc_raceday/shared/widgets/push_listener.dart';
 import 'package:raceday_ui/raceday_ui.dart';
 
@@ -27,7 +28,7 @@ class MobileApp extends ConsumerWidget {
         router: mobileRouter,
         child: BroadcastListener(
           navigatorKey: mobileRouter.routerDelegate.navigatorKey,
-          child: NetworkStatusBanner(child: child),
+          child: OfflineSync(child: NetworkStatusBanner(child: child)),
         ),
       ),
     );

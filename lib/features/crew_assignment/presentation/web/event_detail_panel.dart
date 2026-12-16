@@ -44,7 +44,8 @@ class _EventDetailPanelState extends ConsumerState<EventDetailPanel>
   @override
   Widget build(BuildContext context) {
     final detailAsync = ref.watch(eventDetailProvider(widget.eventId));
-    final finalized = ref.watch(sessionByIdProvider(widget.eventId)).value?.status ==
+    final finalized =
+        ref.watch(sessionByIdProvider(widget.eventId)).value?.status ==
         RaceSessionStatus.finalized;
 
     return SizedBox(
@@ -98,17 +99,22 @@ class _EventDetailPanelState extends ConsumerState<EventDetailPanel>
                               onPressed: () {
                                 final router = GoRouter.of(context);
                                 Navigator.of(context).pop();
-                                router.push(Uri(
-                                  path: '/race-replay/${event.id}',
-                                  queryParameters: {'name': event.name},
-                                ).toString());
+                                router.push(
+                                  Uri(
+                                    path: '/race-replay/${event.id}',
+                                    queryParameters: {'name': event.name},
+                                  ).toString(),
+                                );
                               },
                               icon: const Icon(Icons.replay, size: 16),
                               label: const Text('Race Replay'),
                             ),
                           BroadcastButton(eventId: widget.eventId),
                           if (finalized)
-                            BroadcastButton(eventId: widget.eventId, replay: true),
+                            BroadcastButton(
+                              eventId: widget.eventId,
+                              replay: true,
+                            ),
                           Chip(label: Text(event.seriesName)),
                           Chip(label: Text(eventStatusLabel(event.status))),
                           Chip(
@@ -694,26 +700,10 @@ class _EventDetailPanelState extends ConsumerState<EventDetailPanel>
               child: DragTarget<CrewSlot>(
                 onAcceptWithDetails: (dragged) =>
                     _swapRoles(event, slot, dragged.data),
-                builder: (_, _, _) => DropdownButtonFormField<String>(
-                  initialValue: slot.memberName,
-                  hint: const Text('Assign member'),
-                  items:
-                      const [
-                            'Alex PRO',
-                            'Sam Signal',
-                            'Morgan Mark',
-                            'Taylor Safety',
-                            'Jordan Mark',
-                            'Casey Safety',
-                          ]
-                          .map(
-                            (name) => DropdownMenuItem(
-                              value: name,
-                              child: Text(name),
-                            ),
-                          )
-                          .toList(),
-                  onChanged: (value) => _assignMember(event, slot.role, value),
+                builder: (_, _, _) => _MemberPicker(
+                  eventId: event.id,
+                  slot: slot,
+                  onChanged: (c) => _assignMember(event, slot.role, c),
                 ),
               ),
             ),
@@ -726,15 +716,21 @@ class _EventDetailPanelState extends ConsumerState<EventDetailPanel>
   Future<void> _assignMember(
     RaceEvent event,
     CrewRole role,
-    String? memberName,
+    CrewCandidate? member,
   ) async {
-    if (memberName == null) return;
+    if (member == null) return;
+    // The slot keeps the member's real roster id, so notifications and
+    // "my duties" reach the right person.
     final slots = event.crewSlots
         .map(
           (s) => s.role == role
-              ? s.copyWith(
-                  memberName: memberName,
-                  memberId: 'user_${memberName.hashCode.abs()}',
+              ? CrewSlot(
+                  role: s.role,
+                  memberId: member.memberId,
+                  memberName: member.name,
+                  status: s.memberId == member.memberId
+                      ? s.status
+                      : ConfirmationStatus.pending,
                 )
               : s,
         )
@@ -776,20 +772,66 @@ class _EventDetailPanelState extends ConsumerState<EventDetailPanel>
   }
 
   Future<void> _autoAssign(RaceEvent event) async {
-    final suggestions = await ref
+    final candidates = await ref
         .read(crewAssignmentRepositoryProvider)
-        .suggestFairAssignments(event.id);
-    final slots = event.crewSlots.asMap().entries.map((entry) {
-      final name = suggestions.isNotEmpty
-          ? suggestions[entry.key % suggestions.length]
-          : 'Unassigned';
-      return entry.value.copyWith(
-        memberName: name,
-        memberId: 'user_${name.hashCode.abs()}',
+        .crewCandidates(event.id);
+    if (candidates.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No active members to assign. Add members first.'),
+        ),
       );
-    }).toList();
+      return;
+    }
     await ref
         .read(crewAssignmentRepositoryProvider)
-        .updateCrewSlots(event.id, slots);
+        .updateCrewSlots(event.id, fairCrewSlots(event.crewSlots, candidates));
+    ref.invalidate(crewCandidatesProvider(event.id));
+  }
+}
+
+/// Picks a club member for one RC duty slot. Lists active members, RC
+/// qualified and fewest duties first.
+class _MemberPicker extends ConsumerWidget {
+  const _MemberPicker({
+    required this.eventId,
+    required this.slot,
+    required this.onChanged,
+  });
+
+  final String eventId;
+  final CrewSlot slot;
+  final ValueChanged<CrewCandidate?> onChanged;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final candidates =
+        ref.watch(crewCandidatesProvider(eventId)).value ??
+        const <CrewCandidate>[];
+    final byId = {for (final c in candidates) c.memberId: c};
+    final current = byId.containsKey(slot.memberId) ? slot.memberId : null;
+    return DropdownButtonFormField<String>(
+      key: ValueKey('${slot.role.name}-$current-${candidates.length}'),
+      initialValue: current,
+      isExpanded: true,
+      hint: Text(
+        current == null && (slot.memberName?.isNotEmpty ?? false)
+            ? slot.memberName!
+            : 'Assign member',
+        overflow: TextOverflow.ellipsis,
+      ),
+      items: [
+        for (final c in candidates)
+          DropdownMenuItem(
+            value: c.memberId,
+            child: Text(
+              c.duties == 0 ? c.name : '${c.name} (${c.duties})',
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+      ],
+      onChanged: (id) => onChanged(id == null ? null : byId[id]),
+    );
   }
 }

@@ -537,6 +537,50 @@ class DomainCrewAssignmentRepository implements CrewAssignmentRepository {
       ..sort((a, b) => a.value.compareTo(b.value));
     return sorted.take(4).map((e) => e.key).toList();
   }
+
+  @override
+  Future<List<CrewCandidate>> crewCandidates(String eventId) async {
+    final roster = await members.watchMembers(clubId, activeOnly: true).first;
+    String nameOf(d.Member m) => '${m.firstName} ${m.lastName}'.trim();
+    final ids = {for (final m in roster) m.id};
+    final idsByName = <String, List<String>>{};
+    for (final m in roster) {
+      idsByName.putIfAbsent(nameOf(m).toLowerCase(), () => []).add(m.id);
+    }
+
+    // Duties so far, counted per member: by id, or by name only when that
+    // name belongs to exactly one member (older slots kept just a name).
+    final duties = <String, int>{};
+    final slots = await events.watchClubCrewSlots(clubId).first;
+    for (final s in slots) {
+      var id = ids.contains(s.memberId) ? s.memberId : null;
+      if (id == null) {
+        final same = idsByName[s.memberName?.trim().toLowerCase() ?? ''];
+        if (same != null && same.length == 1) id = same.single;
+      }
+      if (id != null) duties.update(id, (v) => v + 1, ifAbsent: () => 1);
+    }
+
+    final out = [
+      for (final m in roster)
+        if (nameOf(m).isNotEmpty)
+          CrewCandidate(
+            memberId: m.id,
+            name: nameOf(m),
+            duties: duties[m.id] ?? 0,
+            eligible:
+                m.memberTags.contains('rc_qualified') ||
+                duties.containsKey(m.id),
+          ),
+    ];
+    out.sort((a, b) {
+      if (a.eligible != b.eligible) return a.eligible ? -1 : 1;
+      final byDuties = a.duties.compareTo(b.duties);
+      if (byDuties != 0) return byDuties;
+      return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+    });
+    return out;
+  }
 }
 
 /// Latest-value combination of three streams; emits once all three have.

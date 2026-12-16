@@ -67,3 +67,10 @@ final nextDutyProvider = Provider<AsyncValue<MyAssignment?>>((ref) {
     return sorted.first;
   });
 });
+
+/// Active members who can take an RC duty slot, fairest first.
+final crewCandidatesProvider = FutureProvider.autoDispose
+    .family<List<CrewCandidate>, String>(
+      (ref, eventId) =>
+          ref.watch(crewAssignmentRepositoryProvider).crewCandidates(eventId),
+    );

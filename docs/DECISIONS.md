@@ -135,3 +135,14 @@ Worker through FCM HTTP v1 with a service account. Supabase triggers queue
 ping. Consequence: `firebase_core` and `firebase_messaging` stay in the app and
 each club needs a Firebase project, APNs key and Worker secrets. See
 [plan](PUSH_NOTIFICATIONS_PLAN.md) and [setup](PUSH_SETUP.md).
+
+## 2026-12-16 · Offline finishes and tracks are kept on the phone
+
+Status: on branch `claude/offline-finishes-tracks`, not merged. Finishes get a
+client-generated UUID and go to a SharedPreferences outbox when a save fails
+for lack of signal, so a resend is an idempotent upsert. A save the server
+refuses (Postgres or PostgREST error) is not queued; the RC is told to put
+that boat on paper. Unsent track points and the race summary are also kept
+in SharedPreferences and resent on launch, reconnect and resume. Finalizing
+results waits until no finishes are waiting, so a queued boat is never scored
+DNF. Consequence: queued data lives on one phone until it sends.

@@ -229,9 +229,12 @@ Click an event to open its details.
 
 ![An event's Crew & Notes tab](../../site/src/img/admin/event-crew.jpg)
 
-- **Crew & Notes:** each duty slot has an **Assign member** picker. Drag one
-  slot onto another to swap the people. **Auto-assign** fills the slots with a
-  fair rotation suggestion, so check each name before you send anything.
+- **Crew & Notes:** each duty slot has an **Assign member** picker that lists
+  your active members, RC-qualified people first, with how many duties each
+  already has. Drag one slot onto another to swap the people. **Auto-assign**
+  fills the slots from the same list, giving each duty to the member with the
+  fewest duties so far and never putting one person in two slots. Check the
+  names before you send anything.
   **Notify All** sends every assigned person a notification; **Notify
   Unconfirmed** only reminds those who haven't confirmed. Write **PRO
   instructions / notes** and choose **Save Notes**.
@@ -312,7 +315,7 @@ CSV export.
 | The calendar import rejects my file | The importer reads .csv only. Save the spreadsheet as CSV, keep one header row and check dates in the **Validation Preview**. |
 | A boat import added nothing | The first row must be the headings, with one called `Sail`. Rows without a sail number are skipped. |
 | An event has no duty slots | Events created with **Add Event** get PRO, Signal Boat, Mark Boat and Safety Boat. Imported events and older events may have none. |
-| Nobody got the crew notification | Check the names after **Auto-assign**, then use **Notify All**. Members need push notifications turned on in the phone app. |
+| Nobody got the crew notification | Check each slot has a member, then use **Notify All**. Members need push notifications turned on in the phone app. |
 | The race isn't on the public display | Check **Start broadcast** was chosen for that event. Only one event can be on air, and a broadcast ends after 12 hours. |
 | A course is missing on the water | Add it under **Courses**. The RC can only pick courses on the course sheet. |
 | Weather shows an old reading | Check the station IDs on the **Weather** settings tab. The app shows how old each reading is and falls back to other stations. |

@@ -11,6 +11,7 @@ import '../../../../core/backend_providers.dart';
 import '../../../../core/location_stream.dart';
 import '../../../../core/race_day_providers.dart';
 import '../../../auth/data/auth_providers.dart';
+import '../../application/pending_tracks.dart';
 import '../../application/race_location_settings.dart';
 import '../../application/race_track_recorder.dart';
 import '../../data/models/race_track.dart';
@@ -58,6 +59,8 @@ class _RaceModeScreenState extends ConsumerState<RaceModeScreen> {
       boatName: member?.boatName ?? '',
       boatClass: member?.boatClass,
       tracking: ref.read(trackingRepositoryProvider),
+      // Keeps unsent points on the phone if the app closes without signal.
+      pending: ref.read(pendingTrackStoreProvider),
     );
   }
 
@@ -119,7 +122,9 @@ class _RaceModeScreenState extends ConsumerState<RaceModeScreen> {
         perm == LocationPermission.deniedForever) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Location permission required for race tracking')),
+          const SnackBar(
+            content: Text('Location permission required for race tracking'),
+          ),
         );
       }
       return false;
@@ -176,7 +181,10 @@ class _RaceModeScreenState extends ConsumerState<RaceModeScreen> {
     if (_trackPoints.isNotEmpty) {
       final last = _trackPoints.last;
       final distMeters = Geolocator.distanceBetween(
-        last.lat, last.lon, pos.latitude, pos.longitude,
+        last.lat,
+        last.lon,
+        pos.latitude,
+        pos.longitude,
       );
       _totalDistanceNm += distMeters / 1852.0; // meters to nautical miles
     }
@@ -253,9 +261,9 @@ class _RaceModeScreenState extends ConsumerState<RaceModeScreen> {
 
   Future<void> _uploadTrack() async {
     if (_trackPoints.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No GPS data to upload')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('No GPS data to upload')));
       return;
     }
 
@@ -263,17 +271,15 @@ class _RaceModeScreenState extends ConsumerState<RaceModeScreen> {
 
     try {
       final avgSpeed = _trackPoints.isNotEmpty
-          ? _trackPoints
-                  .map((p) => p.speedKnots ?? 0)
-                  .reduce((a, b) => a + b) /
-              _trackPoints.length
+          ? _trackPoints.map((p) => p.speedKnots ?? 0).reduce((a, b) => a + b) /
+                _trackPoints.length
           : 0.0;
 
       final rec = _rec;
       if (rec == null) {
         throw StateError('No race today to attach this track to');
       }
-      await rec.finish(
+      final uploaded = await rec.finish(
         startedAt: _startTime,
         finishedAt: _finishTime,
         distanceNm: _totalDistanceNm,
@@ -286,8 +292,11 @@ class _RaceModeScreenState extends ConsumerState<RaceModeScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Track uploaded! ${_trackPoints.length} points, '
-              '${_totalDistanceNm.toStringAsFixed(2)} NM',
+              uploaded
+                  ? 'Track uploaded! ${_trackPoints.length} points, '
+                        '${_totalDistanceNm.toStringAsFixed(2)} NM'
+                  : 'No signal: your track is saved on this phone and '
+                        'will upload when you are back in range.',
             ),
           ),
         );
@@ -295,9 +304,9 @@ class _RaceModeScreenState extends ConsumerState<RaceModeScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Upload failed: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Upload failed: $e')));
       }
     } finally {
       if (mounted) setState(() => _uploading = false);
@@ -339,26 +348,30 @@ class _RaceModeScreenState extends ConsumerState<RaceModeScreen> {
                 padding: const EdgeInsets.all(12),
                 child: Row(
                   children: [
-                    Icon(Icons.sailing,
-                        color: isRacing ? Colors.white70 : Colors.indigo),
+                    Icon(
+                      Icons.sailing,
+                      color: isRacing ? Colors.white70 : Colors.indigo,
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(_eventName,
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                color: isRacing ? Colors.white : null,
-                              )),
+                          Text(
+                            _eventName,
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: isRacing ? Colors.white : null,
+                            ),
+                          ),
                           if (_courseId.isNotEmpty)
-                            Text('Course: $_courseId',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: isRacing
-                                      ? Colors.white60
-                                      : Colors.grey,
-                                )),
+                            Text(
+                              'Course: $_courseId',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: isRacing ? Colors.white60 : Colors.grey,
+                              ),
+                            ),
                         ],
                       ),
                     ),
@@ -375,10 +388,9 @@ class _RaceModeScreenState extends ConsumerState<RaceModeScreen> {
             const SizedBox(height: 12),
             Text(
               'Ready to Track',
-              style: Theme.of(context)
-                  .textTheme
-                  .headlineSmall
-                  ?.copyWith(fontWeight: FontWeight.bold),
+              style: Theme.of(
+                context,
+              ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 6),
             Text(
@@ -462,8 +474,10 @@ class _RaceModeScreenState extends ConsumerState<RaceModeScreen> {
               child: FilledButton.icon(
                 onPressed: _startRace,
                 icon: const Icon(Icons.play_arrow, size: 32),
-                label: const Text('Start GPS Tracking',
-                    style: TextStyle(fontSize: 20)),
+                label: const Text(
+                  'Start GPS Tracking',
+                  style: TextStyle(fontSize: 20),
+                ),
                 style: FilledButton.styleFrom(
                   backgroundColor: Colors.green,
                   shape: RoundedRectangleBorder(
@@ -484,11 +498,11 @@ class _RaceModeScreenState extends ConsumerState<RaceModeScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.gps_fixed,
-                    size: 14,
-                    color: _trackPoints.isNotEmpty
-                        ? Colors.green
-                        : Colors.orange),
+                Icon(
+                  Icons.gps_fixed,
+                  size: 14,
+                  color: _trackPoints.isNotEmpty ? Colors.green : Colors.orange,
+                ),
                 const SizedBox(width: 4),
                 Text(
                   _trackPoints.isNotEmpty
@@ -510,8 +524,10 @@ class _RaceModeScreenState extends ConsumerState<RaceModeScreen> {
               child: FilledButton.icon(
                 onPressed: _finishRace,
                 icon: const Icon(Icons.stop, size: 32),
-                label: const Text('STOP TRACKING',
-                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+                label: const Text(
+                  'STOP TRACKING',
+                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                ),
                 style: FilledButton.styleFrom(
                   backgroundColor: Colors.red,
                   shape: RoundedRectangleBorder(
@@ -533,7 +549,10 @@ class _RaceModeScreenState extends ConsumerState<RaceModeScreen> {
                         width: 20,
                         height: 20,
                         child: CircularProgressIndicator(
-                            strokeWidth: 2, color: Colors.white))
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
                     : const Icon(Icons.cloud_upload),
                 label: Text(_uploading ? 'Uploading...' : 'Upload Track'),
                 style: FilledButton.styleFrom(
@@ -554,16 +573,16 @@ class _RaceModeScreenState extends ConsumerState<RaceModeScreen> {
           if (_state == _RaceState.uploaded) ...[
             const Icon(Icons.check_circle, size: 48, color: Colors.green),
             const SizedBox(height: 8),
-            const Text('Track uploaded successfully!',
-                style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.green)),
-            const SizedBox(height: 16),
-            FilledButton(
-              onPressed: _resetRace,
-              child: const Text('New Race'),
+            const Text(
+              'Track uploaded successfully!',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: Colors.green,
+              ),
             ),
+            const SizedBox(height: 16),
+            FilledButton(onPressed: _resetRace, child: const Text('New Race')),
             const SizedBox(height: 8),
             OutlinedButton(
               onPressed: () {
@@ -605,7 +624,10 @@ class _RaceModeScreenState extends ConsumerState<RaceModeScreen> {
     final body = _buildBody(isRacing);
 
     if (widget.embedded) {
-      return Container(color: bgColor, child: SafeArea(child: body));
+      return Container(
+        color: bgColor,
+        child: SafeArea(child: body),
+      );
     }
 
     return Scaffold(
@@ -641,29 +663,37 @@ class _StatTile extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
         decoration: BoxDecoration(
-          color: isRacing ? Colors.white.withValues(alpha: 0.08) : Colors.grey.shade100,
+          color: isRacing
+              ? Colors.white.withValues(alpha: 0.08)
+              : Colors.grey.shade100,
           borderRadius: BorderRadius.circular(10),
         ),
         child: Column(
           children: [
-            Text(label,
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 10,
+                color: isRacing ? Colors.white60 : Colors.grey,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              value,
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: isRacing ? Colors.white : null,
+              ),
+            ),
+            if (unit.isNotEmpty)
+              Text(
+                unit,
                 style: TextStyle(
                   fontSize: 10,
                   color: isRacing ? Colors.white60 : Colors.grey,
-                )),
-            const SizedBox(height: 2),
-            Text(value,
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: isRacing ? Colors.white : null,
-                )),
-            if (unit.isNotEmpty)
-              Text(unit,
-                  style: TextStyle(
-                    fontSize: 10,
-                    color: isRacing ? Colors.white60 : Colors.grey,
-                  )),
+                ),
+              ),
           ],
         ),
       ),

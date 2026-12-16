@@ -1,7 +1,7 @@
 # On the water
 
 Signal on a race course comes and goes. This page explains what RaceDay does
-when a phone loses its connection, what you should keep on paper, and ends
+when a phone loses its connection, what is worth keeping on paper, and ends
 with a race day checklist the committee boat can print.
 
 ## What needs a connection
@@ -15,8 +15,8 @@ across the top of the app says you are offline.
 | **Skipper check-in** | Doesn't go through. Check in at the dock before you leave. |
 | **Course posting and fleet broadcasts** | The RC can't send them, and racers who are out of signal get them when their phone reconnects. Use the VHF channel for anything urgent. |
 | **Recording the start** | The RC phone needs signal to save the start. Racers' timers start from the official start time as soon as it reaches their phone, so a late arrival is still right. |
-| **Recording finishes** | Each finish is saved to the server straight away. There is no offline queue, so a finish taken with no signal is not saved. See below. |
-| **Boat tracking** | Keeps working. Positions are collected on the phone and sent in batches about every 20 seconds. A batch that fails is kept and sent with the next one. |
+| **Recording finishes** | Keeps working. A finish taken with no signal is saved on the phone and sent when signal returns, even if the app was closed in between. See below. |
+| **Boat tracking** | Keeps working. Positions are saved on the phone and sent in batches about every 20 seconds. Anything not yet sent uploads when signal returns, even if the app was closed in between. |
 | **Live map on the RC phone** | Shows the last position each boat sent. A grey marker means a boat hasn't reported for over a minute. |
 | **Weather** | Shows the last reading with its age. |
 | **Protests and incident reports** | Need signal to send. Write it up ashore if you have to. |
@@ -26,22 +26,28 @@ across the top of the app says you are offline.
 The scoring screen works like this: tap **FINISH** the moment a boat crosses
 the line, which takes the time, then pick the boat from the list.
 
-- If the save fails, the pending finish stays on screen with the time you
-  tapped. Pick the boat again once you have signal. Don't tap **FINISH** again
-  for that boat, because a new tap takes a new time.
-- Only one finish can be pending at a time. If boats are finishing close
-  together in a dead spot, write the sail numbers and times on paper.
-- Only the last finish can be undone, and only for 30 seconds.
-- Keep a paper finish sheet for every race, whatever the signal. It is the
-  backup if a phone fails or a finish was taken in a dead spot.
+- With no signal, the finish is saved on the phone. It shows **saved on this
+  phone** in the list, and a banner counts the finishes still waiting to send.
+  Carry on taking finishes as normal; each one keeps the time you tapped.
+- The app sends waiting finishes as soon as it has signal again, including
+  after the app was closed and reopened. Keep the phone that took them: the
+  finishes are on that phone only until they send.
+- **FINALIZE** waits until every finish has been sent, so a boat isn't scored
+  DNF by mistake. Get the phone into signal first.
+- If the server turns a finish down, a red message names the boat. Write that
+  one on your paper sheet and add it before you finalize.
+- Only the last finish can be undone, and only for 30 seconds. This works for
+  a finish that is still waiting to send too.
+- A paper finish sheet is now an optional backup, useful if a phone is lost,
+  breaks or runs flat before its finishes have sent.
 
 ## Tracks with weak signal
 
-- Track points are held in the app's memory until they are sent, not saved on
-  the phone. Keep the app open until you are back in signal. If you close the
-  app while offline, the points it hasn't sent are lost.
-- If you can, tap **FINISH RACE** where you have signal, so the last part of
-  your track and the race summary upload.
+- Track points are saved on the phone until they are sent. If the app is
+  closed while offline, the points it hasn't sent upload the next time the app
+  is open with signal.
+- If you tap **FINISH RACE** with no signal, the app says your track is saved
+  on the phone and will upload when you are back in range.
 - Positions shown to the race committee during the race are a best effort.
   Gaps on the live map don't mean a boat's recorded track has gaps.
 
@@ -76,7 +82,7 @@ Print this page and keep it aboard. Printing hides the menus and pictures.
 - [ ] VHF radio checked and the race channel agreed
 - [ ] Signal flags aboard: class flags, the preparatory flag, X, First Substitute, AP, S, N and the orange flag for the line
 - [ ] Horn and spare horn aboard
-- [ ] Paper finish sheet, pencils and a watch set to the phone's time
+- [ ] Optional backup: paper finish sheet, pencils and a watch set to the phone's time
 - [ ] Skippers reminded to check in before leaving the dock
 
 ### On station
@@ -91,15 +97,15 @@ Print this page and keep it aboard. Printing hides the menus and pictures.
 ### The start
 
 - [ ] Start sequence running from the horn or with manual start
-- [ ] Start time also written on the paper sheet
+- [ ] Start time also written on the paper sheet, if you keep one
 - [ ] Boats over the line noted for an individual or general recall
 
 ### Finishing
 
 - [ ] **Begin Scoring** before the first boat arrives
-- [ ] Each finish tapped and its boat picked, and also written on paper
+- [ ] Each finish tapped and its boat picked
 - [ ] Letter scores (DNF, DNS, DSQ, OCS) entered
-- [ ] Paper sheet checked against the app before **FINALIZE**
+- [ ] No finishes still marked **saved on this phone** before **FINALIZE**
 
 ### Ashore
 
