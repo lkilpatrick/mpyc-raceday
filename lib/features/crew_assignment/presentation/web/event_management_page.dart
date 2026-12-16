@@ -224,18 +224,11 @@ class _EventManagementPageState extends ConsumerState<EventManagementPage> {
     for (final id in _selectedIds) {
       final event = events.where((e) => e.id == id).firstOrNull;
       if (event == null) continue;
-      final suggestions = await ref
+      final candidates = await ref
           .read(crewAssignmentRepositoryProvider)
-          .suggestFairAssignments(id);
-      final updated = event.crewSlots.asMap().entries.map((entry) {
-        final name = suggestions.isNotEmpty
-            ? suggestions[entry.key % suggestions.length]
-            : null;
-        return entry.value.copyWith(
-          memberName: name,
-          memberId: name == null ? null : 'user_${name.hashCode.abs()}',
-        );
-      }).toList();
+          .crewCandidates(id);
+      if (candidates.isEmpty) continue;
+      final updated = fairCrewSlots(event.crewSlots, candidates);
       await ref
           .read(crewAssignmentRepositoryProvider)
           .updateCrewSlots(id, updated);

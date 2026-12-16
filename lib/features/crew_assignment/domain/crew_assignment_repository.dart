@@ -217,4 +217,55 @@ abstract class CrewAssignmentRepository {
     required bool onlyUnconfirmed,
   });
   Future<List<String>> suggestFairAssignments(String eventId);
+
+  /// Active roster members for RC duty, fairest first. See [CrewCandidate].
+  Future<List<CrewCandidate>> crewCandidates(String eventId);
+}
+
+/// A roster member who can take an RC duty slot.
+class CrewCandidate {
+  const CrewCandidate({
+    required this.memberId,
+    required this.name,
+    this.duties = 0,
+    this.eligible = false,
+  });
+
+  /// The member's roster id, which crew notifications go to.
+  final String memberId;
+  final String name;
+
+  /// RC duty slots this member already holds this season.
+  final int duties;
+
+  /// Tagged RC-qualified, or has served on RC before. Auto-assign picks
+  /// from these first.
+  final bool eligible;
+}
+
+/// Fills [slots] with [candidates] for Auto-assign: each member at most
+/// once, eligible members first, fewest duties first. Slots left over are
+/// emptied rather than given a made-up name. A slot that keeps its member
+/// keeps its confirmation; a new member starts as pending.
+List<CrewSlot> fairCrewSlots(
+  List<CrewSlot> slots,
+  List<CrewCandidate> candidates,
+) {
+  final pool = candidates.any((c) => c.eligible)
+      ? candidates.where((c) => c.eligible).toList()
+      : candidates;
+  return [
+    for (var i = 0; i < slots.length; i++)
+      if (i < pool.length)
+        CrewSlot(
+          role: slots[i].role,
+          memberId: pool[i].memberId,
+          memberName: pool[i].name,
+          status: slots[i].memberId == pool[i].memberId
+              ? slots[i].status
+              : ConfirmationStatus.pending,
+        )
+      else
+        CrewSlot(role: slots[i].role),
+  ];
 }
