@@ -43,9 +43,10 @@ past race replays, and you can sign in or create an account on the web.
 
 ### Does the app work with no signal?
 
-Partly. Boat tracking keeps recording and catches up when signal returns, as
-long as the app stays open. Check-in, broadcasts, starts and finishes need a
-connection at the moment you use them. See [On the water](ON_THE_WATER.md).
+Partly. Finishes and boat tracks are saved on the phone and sent when signal
+returns, even if the app was closed in between. Check-in, broadcasts and
+starts need a connection at the moment you use them. See
+[On the water](ON_THE_WATER.md).
 
 ### Does the app drain my battery?
 

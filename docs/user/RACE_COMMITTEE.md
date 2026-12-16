@@ -1,8 +1,8 @@
 # Race committee guide
 
 This guide is for the PRO, timer and RC crew on duty. It follows a race day
-in order. Keep the phone charged, and keep a paper backup of sail numbers and
-finish times until your club has run a few races on the app.
+in order. Keep the phone charged. A paper backup of sail numbers and finish
+times is optional, and handy if a phone fails before its finishes have sent.
 
 ## Before you leave the dock
 
@@ -95,9 +95,9 @@ your official start time. They do not need to sync anything.
   position.
 - Made a mistake? The last finish has an undo button for 30 seconds. After
   that, fix it with the letter scores or before you finalize.
-- Each finish is saved straight away and needs signal. If a save fails, the
-  pending finish keeps the time you tapped; pick the boat again when signal
-  returns. See [On the water](ON_THE_WATER.md#finishes-with-weak-signal).
+- With no signal, each finish is saved on the phone, marked **saved on this
+  phone**, and sent when signal returns. **FINALIZE** waits until they have
+  all sent. See [On the water](ON_THE_WATER.md#finishes-with-weak-signal).
 - Use the **DNF**, **DNS**, **DSQ** and **OCS** buttons for letter scores.
   When a skipper reports a retirement, select **DNF** and the boat.
   Check the results before finalizing. Withdrawing on the phone updates
@@ -160,7 +160,7 @@ the demo touches real results.
 | A boat is missing from check-in | The skipper can check in from their phone at any time before the start. Their phone needs location turned on and signal. |
 | A boat checked in by mistake | Use **Remove** on the Check-In step. |
 | No course fits the wind | Courses are filtered by wind direction. Ask the RC Chair to add the course on the dashboard, since only courses on the course sheet can be chosen. |
-| No signal on the water | A banner at the top shows you are offline. Starts, finishes and broadcasts need signal to save, so keep a paper finish sheet. Boat tracks catch up when signal returns. |
+| No signal on the water | A banner at the top shows you are offline. Starts and broadcasts need signal. Finishes and boat tracks are saved on the phone and send when signal returns. |
 | A finish was given to the wrong boat | Use the undo button within 30 seconds. After that, correct it before you finalize. |
 | I abandoned by mistake | **Undo Abandon: Resume Race** on Review puts the race back. |
 | A boat never finished | **DNF & FINALIZE** scores every checked-in boat with no finish as DNF. |

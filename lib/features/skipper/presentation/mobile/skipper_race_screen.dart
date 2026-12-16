@@ -12,6 +12,7 @@ import '../../../../core/location_stream.dart';
 import '../../../../core/race_day_providers.dart';
 
 import '../../../auth/data/auth_providers.dart';
+import '../../../race_mode/application/pending_tracks.dart';
 import '../../../race_mode/application/race_location_settings.dart';
 import '../../../race_mode/application/race_track_recorder.dart';
 import '../../../race_mode/data/models/race_track.dart';
@@ -75,6 +76,8 @@ class _SkipperRaceScreenState extends ConsumerState<SkipperRaceScreen> {
       boatName: member?.boatName ?? '',
       boatClass: member?.boatClass,
       tracking: ref.read(trackingRepositoryProvider),
+      // Keeps unsent points on the phone if the app closes without signal.
+      pending: ref.read(pendingTrackStoreProvider),
     );
   }
 
@@ -270,7 +273,9 @@ class _SkipperRaceScreenState extends ConsumerState<SkipperRaceScreen> {
         (c) => uid != null && (c.skipperUserId == uid || c.checkedInBy == uid),
       );
       if (mine.isEmpty) return;
-      await ref.read(checkinRepositoryProvider).updateStatus(
+      await ref
+          .read(checkinRepositoryProvider)
+          .updateStatus(
             mine.first.id,
             status == 'dnf' ? CheckinStatus.dnf : CheckinStatus.finished,
             finishedAt: DateTime.now(),
@@ -290,7 +295,7 @@ class _SkipperRaceScreenState extends ConsumerState<SkipperRaceScreen> {
 
       final rec = _rec;
       if (rec == null) throw StateError('Not signed in');
-      await rec.finish(
+      final uploaded = await rec.finish(
         startedAt: _raceStartTime,
         finishedAt: _finishTime,
         distanceNm: _totalDistanceNm,
@@ -306,8 +311,11 @@ class _SkipperRaceScreenState extends ConsumerState<SkipperRaceScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Track uploaded! ${_trackPoints.length} points, '
-              '${_totalDistanceNm.toStringAsFixed(2)} NM',
+              uploaded
+                  ? 'Track uploaded! ${_trackPoints.length} points, '
+                        '${_totalDistanceNm.toStringAsFixed(2)} NM'
+                  : 'No signal: your track is saved on this phone and '
+                        'will upload when you are back in range.',
             ),
           ),
         );
@@ -360,7 +368,8 @@ class _SkipperRaceScreenState extends ConsumerState<SkipperRaceScreen> {
                 final finishLat = ev.finishLat;
                 final finishLon = ev.finishLon;
                 final finishRadius =
-                    ev.finishZoneRadiusM?.toDouble() ?? _defaultFinishZoneRadius;
+                    ev.finishZoneRadiusM?.toDouble() ??
+                    _defaultFinishZoneRadius;
 
                 WidgetsBinding.instance.addPostFrameCallback((_) {
                   if (mounted) {

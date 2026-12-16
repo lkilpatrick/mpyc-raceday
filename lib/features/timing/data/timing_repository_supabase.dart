@@ -142,9 +142,9 @@ class DomainTimingRepository extends TimingRepository {
 
   @override
   Future<FinishRecord> recordFinish(FinishRecord record) async {
-    final id = await finishes.saveFinish(
-      await _toFinish(record.copyWith(id: '')),
-    );
+    // A record taken without signal already has its id, so sending it again
+    // updates the same row instead of adding a second one.
+    final id = await finishes.saveFinish(await _toFinish(record));
     return record.copyWith(id: id);
   }
 
