@@ -89,7 +89,7 @@ situations, open **More > Racing Rules**.
 | **Check In Now** doesn't work | Allow location access for the app, and check you have signal. Check in at the dock before you leave. |
 | The timer still says "Waiting for race start..." | The race committee hasn't started the race yet, or your phone is out of signal. It starts from the official start time once it arrives. |
 | I didn't get the course | Turn on push notifications, and check the course on Skipper Home. The race committee also gives it on VHF. |
-| My track has gaps | Keep the app open until you are back in signal; unsent points are kept until then. See [On the water](ON_THE_WATER.md#tracks-with-weak-signal). |
+| My track has gaps | Unsent points are saved on the phone and upload once you are back in signal, even if you closed the app. See [On the water](ON_THE_WATER.md#tracks-with-weak-signal). |
 | I can't open the live race viewer | Racers can't use it while a race is running (rule 41). It comes back afterwards. |
 | My result looks wrong | Tell the race committee before they finalize. Finalized results can't be edited in the app. |
 
