@@ -146,3 +146,14 @@ that boat on paper. Unsent track points and the race summary are also kept
 in SharedPreferences and resent on launch, reconnect and resume. Finalizing
 results waits until no finishes are waiting, so a queued boat is never scored
 DNF. Consequence: queued data lives on one phone until it sends.
+
+## 2026-12-24 · Google Analytics on the docs site only
+
+Status: on branch `add-google-analytics-site`, draft PR, not merged. The
+docs site (`site/`, served at `/docs/`) loads GA4 measurement ID
+G-Z80TDK5XGK from `site/src/layout.html`, with Google signals and ad
+personalization off. Custom events in `site/src/site.js` record only which
+link or page was used, never typed input. The Flutter app, the web dashboard,
+the mobile entry page and `/watch/` are not tagged. The privacy page says so.
+Consequence: the website now sets analytics cookies; no CSP change was needed
+because neither the Worker nor the static assets send a CSP header today.
