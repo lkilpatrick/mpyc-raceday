@@ -76,3 +76,33 @@ test('both live demo buttons target the simulator and keep the chart opt-in', ()
     assert.match(page, /href="https:\/\/mpyc-raceday\.app\/\?web=1"/);
   }
 });
+
+test('every page loads Google Analytics once in the head, with signals and ad personalization off', () => {
+  build();
+  const pages = [];
+  const walk = (dir) => {
+    for (const name of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, name.name);
+      if (name.isDirectory()) walk(path);
+      else if (path.endsWith('.html')) pages.push(path);
+    }
+  };
+  walk(dist);
+  assert.ok(pages.length > 5);
+  for (const page of pages) {
+    const head = readFileSync(page, 'utf8').split('</head>')[0];
+    const tags = head.match(/googletagmanager\.com\/gtag\/js\?id=G-Z80TDK5XGK/g) || [];
+    assert.equal(tags.length, 1, page);
+    assert.match(head, /gtag\('config', 'G-Z80TDK5XGK', \{ allow_google_signals: false, allow_ad_personalization_signals: false \}\)/, page);
+  }
+});
+
+test('site events only fire through a guarded gtag call', () => {
+  const script = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'site.js'), 'utf8');
+  assert.match(script, /typeof gtag === 'function'/);
+  const direct = script.split('\n').filter((line) => /gtag\(/.test(line) && !/typeof gtag/.test(line));
+  assert.deepEqual(direct, []);
+  for (const name of ['app_download_click', 'open_web_app', 'open_race_display', 'play_live_demo', 'generate_lead', 'guide_read']) {
+    assert.ok(script.includes(`'${name}'`), name);
+  }
+});

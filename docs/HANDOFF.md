@@ -1,5 +1,17 @@
 # RaceDay handoff · 2026-12-13
 
+## Branch checkpoint (`add-google-analytics-site`)
+
+**Claude Code · cloud · `add-google-analytics-site` (from `main` `d85e4b4`) · 2026-12-24 · Google Analytics on the docs site**
+
+- `site/src/layout.html`: gtag.js for G-Z80TDK5XGK in every page head, `allow_google_signals: false`, `allow_ad_personalization_signals: false`.
+- `site/src/site.js`: guarded events `open_web_app`, `open_race_display` (mode live/replays/demo), `play_live_demo`, `app_download_click` (store ios/android/web; fires for App Store or Google Play links or `data-store`, none on the site yet), `contact_club_click` (mpyc.org), `guide_section_click`, `guide_read` (reader reached the end of a guide), `generate_lead` on any form submit (no forms yet). Each event also carries `page_section`.
+- `site/src/pages/privacy.html`: new "Analytics on this website" section; app statements unchanged.
+- No CSP exists for `/docs/` (static assets, no `_headers`, Worker sets none), so nothing to update.
+- Checks: docs site tests (`8/8`, two new), Worker `npm test` (`43/43`). Not run: Flutter checks (no Dart changes). Draft PR, not merged; needs owner approval. To see events, register the custom parameters in GA if wanted.
+
+---
+
 ## Branch checkpoint (`claude/offline-finishes-tracks`)
 
 **Claude Code · cloud · `claude/offline-finishes-tracks` (from `main` `b44085b`) · 2026-12-16 · Offline finishes, offline boat tracks, real members in crew Auto-assign**
