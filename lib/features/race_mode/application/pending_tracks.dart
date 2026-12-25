@@ -19,6 +19,7 @@ class PendingTrack {
     this.points = const [],
     this.stored = 0,
     this.summary,
+    this.refused = false,
   });
 
   final String clubId;
@@ -36,6 +37,18 @@ class PendingTrack {
   /// The race summary, when the race was finished without signal.
   final d.RaceTrackSummary? summary;
 
+  /// Permanent refusals need attention rather than another timed resend.
+  final bool refused;
+
+  /// The backend attributes every uploaded point to the current login.
+  /// Older recordings used the skipper's uid as the boat key.
+  bool belongsTo(String? club, String? uid) =>
+      uid != null &&
+      uid.isNotEmpty &&
+      club == clubId &&
+      (userId ?? boatKey) == uid &&
+      (summary?.userId == null || summary!.userId == uid);
+
   String get key => keyOf(eventId, boatKey);
   static String keyOf(String eventId, String boatKey) => '$eventId|$boatKey';
 
@@ -46,6 +59,7 @@ class PendingTrack {
     int? stored,
     d.RaceTrackSummary? summary,
     bool clearSummary = false,
+    bool? refused,
   }) => PendingTrack(
     clubId: clubId,
     eventId: eventId,
@@ -55,6 +69,7 @@ class PendingTrack {
     sailNumber: sailNumber,
     boatName: boatName,
     points: points ?? this.points,
+    refused: refused ?? this.refused,
     stored: stored ?? this.stored,
     summary: clearSummary ? null : (summary ?? this.summary),
   );
@@ -68,6 +83,7 @@ class PendingTrack {
     'sailNumber': sailNumber,
     'boatName': boatName,
     'stored': stored,
+    if (refused) 'refused': true,
     'points': [
       for (final p in points)
         [
@@ -95,6 +111,7 @@ class PendingTrack {
         sailNumber: (json['sailNumber'] as String?) ?? '',
         boatName: (json['boatName'] as String?) ?? '',
         stored: (json['stored'] as num?)?.toInt() ?? 0,
+        refused: json['refused'] == true,
         points: [
           for (final p in (json['points'] as List? ?? const []))
             d.TrackPoint(
@@ -161,9 +178,24 @@ class PendingTrackStore {
   PendingTrackStore(this._store);
 
   static const storeKey = 'raceday.track_outbox.v1';
-  static Future<void> _chain = Future.value();
+  // Recorders sharing this store share its write queue. Independent stores
+  // must not wait on a previous session's pending I/O.
+  late Future<void> _chain = Future.value();
 
   final OfflineStore _store;
+  final _changes = StreamController<String>.broadcast();
+  Stream<String> get changes => _changes.stream;
+  void dispose() => _changes.close();
+
+  // Only one uploader can own a race/boat at a time. A recorder opened
+  // during a resend waits for the current batch before reading its leftovers.
+  static final _resending = <String, Completer<void>>{};
+
+  Future<PendingTrack?> resume(String key) async {
+    active.add(key);
+    await _resending[key]?.future;
+    return get(key);
+  }
 
   /// Races being recorded right now; [resendPendingTracks] leaves them to
   /// their recorder.
@@ -206,84 +238,140 @@ class PendingTrackStore {
       all[track.key] = track;
     }
     await _writeAll(all);
+    if (!_changes.isClosed) _changes.add(track.key);
   });
 }
 
-final pendingTrackStoreProvider = Provider<PendingTrackStore>(
-  (ref) => PendingTrackStore(ref.watch(offlineStoreProvider)),
-);
+final pendingTrackStoreProvider = Provider<PendingTrackStore>((ref) {
+  final store = PendingTrackStore(ref.watch(offlineStoreProvider));
+  ref.onDispose(store.dispose);
+  return store;
+});
 
-/// Uploads tracks left on the phone by a race that ended (or an app that
-/// was closed) without signal. Returns how many points were sent.
+final pendingTrackProvider = FutureProvider.autoDispose
+    .family<PendingTrack?, String>((ref, key) {
+      final store = ref.watch(pendingTrackStoreProvider);
+      final sub = store.changes
+          .where((k) => k == key)
+          .listen((_) => ref.invalidateSelf());
+      ref.onDispose(sub.cancel);
+      return store.get(key);
+    });
+
+/// Upload inactive tracks belonging to the current session. Recheck ownership
+/// before every network request because the account can change mid-upload.
 Future<int> resendPendingTracks(
   d.TrackingRepository tracking,
   PendingTrackStore store, {
+  required bool Function(PendingTrack) canUpload,
   int chunk = 300,
+  String? retryKey,
 }) async {
+  if (chunk <= 0) throw ArgumentError.value(chunk, 'chunk');
   var sent = 0;
-  for (var track in await store.all()) {
-    if (PendingTrackStore.active.contains(track.key)) continue;
-    var refused = false;
-    while (track.points.isNotEmpty) {
-      final batch = track.points.take(chunk).toList();
-      try {
-        await tracking
-            .uploadBatch(
-              track.clubId,
-              track.eventId,
-              track.boatKey,
-              batch,
-              boatId: track.boatId,
-              sailNumber: track.sailNumber,
-              boatName: track.boatName,
-            )
-            .timeout(offlineSendTimeout);
-      } catch (e) {
-        if (!refusedByServer(e)) break;
-        refused = true; // the server will not take these points
-      }
-      track = track.copyWith(
-        points: track.points.skip(batch.length).toList(),
-        stored: refused ? track.stored : track.stored + batch.length,
+  for (final saved in await store.all()) {
+    final key = saved.key;
+    if ((retryKey != null && key != retryKey) ||
+        (saved.refused && retryKey == null) ||
+        !canUpload(saved) ||
+        PendingTrackStore.active.contains(key) ||
+        PendingTrackStore._resending.containsKey(key)) {
+      continue;
+    }
+    final done = PendingTrackStore._resending[key] = Completer<void>();
+    try {
+      // Another sync may have advanced the queue since all() was read.
+      final track = await store.get(key);
+      if (track == null || (track.refused && retryKey == null)) continue;
+      sent += await _resendTrack(
+        tracking,
+        store,
+        track,
+        chunk,
+        () => !PendingTrackStore.active.contains(key) && canUpload(track),
       );
-      if (!refused) sent += batch.length;
-      await store.put(track);
-      if (refused) break;
+    } finally {
+      PendingTrackStore._resending.remove(key);
+      done.complete();
     }
-    if (refused) {
-      track = track.copyWith(points: const []);
-      await store.put(track);
-    }
-    if (track.points.isNotEmpty) continue; // still no signal
-    final summary = track.summary;
-    if (summary != null) {
-      try {
-        await tracking
-            .saveTrackSummary(
-              track.clubId,
-              d.RaceTrackSummary(
-                id: '',
-                eventId: summary.eventId,
-                boatKey: summary.boatKey,
-                userId: summary.userId,
-                courseId: summary.courseId,
-                boatName: summary.boatName,
-                sailNumber: summary.sailNumber,
-                boatClass: summary.boatClass,
-                startedAt: summary.startedAt,
-                finishedAt: summary.finishedAt,
-                distanceNm: summary.distanceNm,
-                maxSpeedKts: summary.maxSpeedKts,
-                avgSpeedKts: summary.avgSpeedKts,
-                pointCount: track.stored,
-              ),
-            )
-            .timeout(offlineSendTimeout);
-      } catch (e) {
-        if (!refusedByServer(e)) continue;
-      }
-    }
-    await store.put(track.copyWith(points: const [], clearSummary: true));
   }
   return sent;
+}
+
+Future<int> _resendTrack(
+  d.TrackingRepository tracking,
+  PendingTrackStore store,
+  PendingTrack track,
+  int chunk,
+  bool Function() canContinue,
+) async {
+  var sent = 0;
+  while (track.points.isNotEmpty) {
+    if (!canContinue()) return sent;
+    final batch = track.points.take(chunk).toList();
+    try {
+      await tracking
+          .uploadBatch(
+            track.clubId,
+            track.eventId,
+            track.boatKey,
+            batch,
+            boatId: track.boatId,
+            sailNumber: track.sailNumber,
+            boatName: track.boatName,
+          )
+          .timeout(offlineSendTimeout);
+    } catch (e) {
+      await _markFailure(store, track, e);
+      return sent;
+    }
+    sent += batch.length;
+    track = track.copyWith(
+      points: track.points.skip(batch.length).toList(),
+      stored: track.stored + batch.length,
+      refused: false,
+    );
+    await store.put(track);
+  }
+  final summary = track.summary;
+  if (summary == null || !canContinue()) return sent;
+  try {
+    await tracking
+        .saveTrackSummary(
+          track.clubId,
+          d.RaceTrackSummary(
+            id: '',
+            eventId: summary.eventId,
+            boatKey: summary.boatKey,
+            userId: summary.userId,
+            courseId: summary.courseId,
+            boatName: summary.boatName,
+            sailNumber: summary.sailNumber,
+            boatClass: summary.boatClass,
+            startedAt: summary.startedAt,
+            finishedAt: summary.finishedAt,
+            distanceNm: summary.distanceNm,
+            maxSpeedKts: summary.maxSpeedKts,
+            avgSpeedKts: summary.avgSpeedKts,
+            pointCount: track.stored,
+          ),
+        )
+        .timeout(offlineSendTimeout);
+  } catch (e) {
+    await _markFailure(store, track, e);
+    return sent;
+  }
+  await store.put(track.copyWith(clearSummary: true));
+  return sent;
+}
+
+Future<void> _markFailure(
+  PendingTrackStore store,
+  PendingTrack track,
+  Object error,
+) async {
+  final refused = refusedByServer(error);
+  if (track.refused != refused) {
+    await store.put(track.copyWith(refused: refused));
+  }
 }

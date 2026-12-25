@@ -31,11 +31,10 @@ class PrefsOfflineStore implements OfflineStore {
   @override
   Future<void> write(String key, Object? value) async {
     final prefs = await SharedPreferences.getInstance();
-    if (value == null) {
-      await prefs.remove(key);
-    } else {
-      await prefs.setString(key, jsonEncode(value));
-    }
+    final saved = value == null
+        ? await prefs.remove(key)
+        : await prefs.setString(key, jsonEncode(value));
+    if (!saved) throw StateError('Could not save data on this phone');
   }
 }
 

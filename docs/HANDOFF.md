@@ -2,7 +2,7 @@
 
 ## Branch checkpoint (`codex/raceday-reliability`)
 
-**Codex · Razer PC · 2026-12-24 18:04 PST · from `origin/main` at `14f2873` · WIP**
+**Codex · Razer PC · 2026-12-24 22:17 PST · from `origin/main` at `14f2873`**
 
 - RC Scoring now queues close crossings in tap order, scrolls through large
   fleets, links finishes to check-ins and rechecks the fleet before advancing.
@@ -13,13 +13,21 @@
   and after confirmation, then saves confirmed DNFs in a batch. Finalizing
   the event is a separate call. Synthetic tests cover late results, temporary
   outages, undo, abandonment, a 36-boat phone view and two close finishes.
-- Flutter 3.38.5 pub get and analyze passed. Focused timing and mobile QA
-  76 passed. Domain 32, UI 5, Supabase package 10, Worker 43 (including 8
-  weather), Edge 5 and docs site 8 passed. Full suite and web/Android builds
-  follow after the GPS review. iOS requires Mac.
+- GPS uploads check the original club and skipper between batches. Skipper
+  Home shows pending tracks and offers a manual retry for refused uploads.
+  Race Mode waits for an existing retry before reopening a recording. Both
+  the timing and track queues report failed writes to phone storage.
+- Flutter 3.38.5 pub get, analyze, all 543 app tests, web release and Android
+  debug builds passed. Domain 32, UI 5, Supabase package 10, Worker 43
+  (including 8 weather), Edge 5 and docs site 8 passed. A workstation
+  interruption required restarting the checks. The full Flutter test suite
+  passed after isolating the GPS store's write queue between tests.
+- Next, use two RC phones and a skipper on a weak connection to check race
+  recovery, late results and account switches. Assign any outstanding
+  crossing times before leaving Scoring. iOS still requires a Mac.
 - Worktree `C:/developer/raceday-review`. Original checkout and its local
   firebase.json remain untouched. No live writes, schema or deployment.
-  Push this checkpoint to the development branch only. Main needs approval.
+  Development branch only. Main needs approval.
 
 ---
 

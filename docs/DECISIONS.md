@@ -171,3 +171,12 @@ Review checks a fresh race, roster of check-ins and finish sheet before
 confirmation and again before writing. Batch any confirmed DNFs together.
 The final event update is still a separate request. This reduces conflicts
 between phones but does not provide a database transaction across devices.
+
+## 2026-12-24 · Recover queued GPS tracks under the original skipper
+
+Implemented on `codex/raceday-reliability`. The server attributes GPS points
+to the current login. Check the original club and skipper on each background
+batch and summary. When reopening the race, let any batch already in flight
+finish before loading the remaining points. Preserve refused batches and
+summaries for a manual retry from Skipper Home. Show a successful upload only
+after delivery. No new database schema or provider is required.

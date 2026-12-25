@@ -15,6 +15,7 @@ import '../../application/pending_tracks.dart';
 import '../../application/race_location_settings.dart';
 import '../../application/race_track_recorder.dart';
 import '../../data/models/race_track.dart';
+import 'track_upload_status.dart';
 
 class RaceModeScreen extends ConsumerStatefulWidget {
   const RaceModeScreen({super.key, this.embedded = false});
@@ -50,7 +51,9 @@ class _RaceModeScreenState extends ConsumerState<RaceModeScreen> {
     final uid = ref.read(currentUidProvider);
     if (clubId == null || uid == null || _eventId.isEmpty) return null;
     final member = ref.read(currentUserProvider).value;
+    final auth = ref.read(authServiceProvider);
     return _recorder = RaceTrackRecorder(
+      isCurrentUser: () => auth.currentUser?.id == uid,
       clubId: clubId,
       eventId: _eventId,
       boatKey: uid,
@@ -251,7 +254,7 @@ class _RaceModeScreenState extends ConsumerState<RaceModeScreen> {
     _elapsedTimer?.cancel();
     unawaited(WakelockPlus.disable());
 
-    unawaited(_recorder?.dispose());
+    unawaited(_recorder?.flush());
 
     setState(() {
       _state = _RaceState.finished;
@@ -295,12 +298,13 @@ class _RaceModeScreenState extends ConsumerState<RaceModeScreen> {
               uploaded
                   ? 'Track uploaded! ${_trackPoints.length} points, '
                         '${_totalDistanceNm.toStringAsFixed(2)} NM'
-                  : 'No signal: your track is saved on this phone and '
-                        'will upload when you are back in range.',
+                  : 'Track saved on this phone. Check the upload status below.',
             ),
           ),
         );
-        setState(() => _state = _RaceState.uploaded);
+        setState(
+          () => _state = uploaded ? _RaceState.uploaded : _RaceState.queued,
+        );
       }
     } catch (e) {
       if (mounted) {
@@ -314,6 +318,7 @@ class _RaceModeScreenState extends ConsumerState<RaceModeScreen> {
   }
 
   void _resetRace() {
+    unawaited(_recorder?.dispose());
     setState(() {
       _state = _RaceState.idle;
       _startTime = null;
@@ -565,21 +570,15 @@ class _RaceModeScreenState extends ConsumerState<RaceModeScreen> {
             ),
             const SizedBox(height: 8),
             OutlinedButton(
-              onPressed: _resetRace,
-              child: const Text('Discard & Start Over'),
+              onPressed: _uploading ? null : _resetRace,
+              child: const Text('Start Over'),
             ),
           ],
 
-          if (_state == _RaceState.uploaded) ...[
-            const Icon(Icons.check_circle, size: 48, color: Colors.green),
-            const SizedBox(height: 8),
-            const Text(
-              'Track uploaded successfully!',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                color: Colors.green,
-              ),
+          if (_state == _RaceState.uploaded || _state == _RaceState.queued) ...[
+            TrackUploadStatus(
+              trackKey: _recorder!.key,
+              uploaded: _state == _RaceState.uploaded,
             ),
             const SizedBox(height: 16),
             FilledButton(onPressed: _resetRace, child: const Text('New Race')),
@@ -642,7 +641,7 @@ class _RaceModeScreenState extends ConsumerState<RaceModeScreen> {
   }
 }
 
-enum _RaceState { idle, racing, finished, uploaded }
+enum _RaceState { idle, racing, finished, queued, uploaded }
 
 class _StatTile extends StatelessWidget {
   const _StatTile({

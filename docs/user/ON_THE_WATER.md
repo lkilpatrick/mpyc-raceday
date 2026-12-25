@@ -50,8 +50,13 @@ leave Scoring. Only assigned times are saved on the phone.
 - Track points are saved on the phone until they are sent. If the app is
   closed while offline, the points it hasn't sent upload the next time the app
   is open with signal.
-- If you tap **FINISH RACE** with no signal, the app says your track is saved
-  on the phone and will upload when you are back in range.
+- After **FINISH RACE**, tap **Upload Track**. **Waiting to sync** means the
+  phone has a copy. Keep the app signed in to the original skipper's account.
+  The upload resumes when the phone has signal. **Track uploaded** confirms
+  delivery.
+- If you see **Upload refused**, the phone keeps the remaining points and
+  summary. Check your club access, then choose **Retry upload**. You can
+  find the same action on Skipper Home after closing the race.
 - Positions shown to the race committee during the race are a best effort.
   Gaps on the live map don't mean a boat's recorded track has gaps.
 

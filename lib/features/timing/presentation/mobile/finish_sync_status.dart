@@ -18,13 +18,26 @@ class FinishSyncStatus extends ConsumerWidget {
     final queue = ref.watch(finishOutboxProvider);
     final waiting = queue.waiting.where((f) => f.raceStartId == raceStartId);
     final rejected = queue.rejectedFor(raceStartId);
-    if (waiting.isEmpty && rejected.isEmpty) return const SizedBox.shrink();
+    if (waiting.isEmpty && rejected.isEmpty && !queue.storageFailed) {
+      return const SizedBox.shrink();
+    }
     final saved = ref.watch(finishRecordsProvider(raceStartId)).value;
     final colors = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (waiting.isNotEmpty)
+        if (queue.storageFailed)
+          Card(
+            color: colors.errorContainer,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Text(
+                'Device storage failed. Keep the app open and copy the finish sheet to paper.',
+                style: TextStyle(color: colors.onErrorContainer),
+              ),
+            ),
+          )
+        else if (waiting.isNotEmpty)
           Card(
             color: colors.secondaryContainer,
             child: Padding(

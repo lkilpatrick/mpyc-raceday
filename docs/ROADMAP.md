@@ -32,8 +32,10 @@ This is a proposed sequence. Current open items are in [HANDOFF](HANDOFF.md).
       Supabase or the Worker and remove Firebase except FCM (2026-12-13).
 - [ ] Verify migrations, course seed, membership roles, cross-club isolation,
       delayed viewer access and private Realtime channels in staging.
-- [ ] Validate check-in, starts, finishes, scoring and race recovery under
-      weak connectivity. Move remaining screens, GPS, files and accounts.
+- [x] Exercise offline scoring, finalization and GPS recovery in synthetic
+      races, including a restart, simultaneous crossings and account changes.
+- [ ] Validate check-in, starts, finishes, scoring and recovery under weak
+      connectivity on physical devices, including two RC phones at once.
 - [x] Decide push provider: keep FCM, sent by the club Worker (PR #25).
 - [ ] Test Clubspot, login verification, reminders and push delivery end to end.
 

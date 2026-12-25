@@ -71,7 +71,10 @@ class _OfflineSyncState extends ConsumerState<OfflineSync>
   Future<void> _sync() async {
     if (_running || !mounted) return;
     // Nothing can be sent until someone is signed in to a club.
-    if (ref.read(currentClubIdProvider) == null) return;
+    if (ref.read(currentClubIdProvider) == null ||
+        ref.read(currentUidProvider) == null) {
+      return;
+    }
     _running = true;
     try {
       try {
@@ -82,6 +85,12 @@ class _OfflineSyncState extends ConsumerState<OfflineSync>
         await resendPendingTracks(
           ref.read(trackingRepositoryProvider),
           ref.read(pendingTrackStoreProvider),
+          canUpload: (track) =>
+              mounted &&
+              track.belongsTo(
+                ref.read(currentClubIdProvider),
+                ref.read(currentUidProvider),
+              ),
         );
       } catch (_) {}
     } finally {

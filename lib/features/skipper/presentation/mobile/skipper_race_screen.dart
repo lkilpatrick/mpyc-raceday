@@ -16,6 +16,7 @@ import '../../../race_mode/application/pending_tracks.dart';
 import '../../../race_mode/application/race_location_settings.dart';
 import '../../../race_mode/application/race_track_recorder.dart';
 import '../../../race_mode/data/models/race_track.dart';
+import '../../../race_mode/presentation/mobile/track_upload_status.dart';
 import '../widgets/weather_header.dart';
 
 /// Skipper Race screen — live timer from RC start, GPS tracking,
@@ -40,13 +41,13 @@ class _SkipperRaceScreenState extends ConsumerState<SkipperRaceScreen> {
   DateTime? _lastLiveWrite;
   bool _trackingActive = false;
 
-  // Race state from Firestore
+  // Race state from the event stream
   DateTime? _raceStartTime;
   String _raceStatus = '';
   bool _finished = false;
   DateTime? _finishTime;
   bool _uploading = false;
-  bool _uploaded = false;
+  bool? _uploaded;
 
   // Finish zone
   bool _inFinishZone = false;
@@ -67,7 +68,9 @@ class _SkipperRaceScreenState extends ConsumerState<SkipperRaceScreen> {
     final uid = ref.read(currentUidProvider);
     if (clubId == null || uid == null) return null;
     final member = ref.read(currentUserProvider).value;
+    final auth = ref.read(authServiceProvider);
     return _recorder = RaceTrackRecorder(
+      isCurrentUser: () => auth.currentUser?.id == uid,
       clubId: clubId,
       eventId: widget.eventId,
       boatKey: uid,
@@ -259,7 +262,7 @@ class _SkipperRaceScreenState extends ConsumerState<SkipperRaceScreen> {
     _elapsedTimer?.cancel();
     WakelockPlus.disable();
     setState(() => _trackingActive = false);
-    unawaited(_rec?.dispose());
+    unawaited(_recorder?.flush());
   }
 
   Future<void> _updateCheckinStatus(String status) async {
@@ -306,7 +309,7 @@ class _SkipperRaceScreenState extends ConsumerState<SkipperRaceScreen> {
       if (mounted) {
         setState(() {
           _uploading = false;
-          _uploaded = true;
+          _uploaded = uploaded;
         });
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -314,8 +317,7 @@ class _SkipperRaceScreenState extends ConsumerState<SkipperRaceScreen> {
               uploaded
                   ? 'Track uploaded! ${_trackPoints.length} points, '
                         '${_totalDistanceNm.toStringAsFixed(2)} NM'
-                  : 'No signal: your track is saved on this phone and '
-                        'will upload when you are back in range.',
+                  : 'Track saved on this phone. Check the upload status below.',
             ),
           ),
         );
@@ -678,7 +680,7 @@ class _SkipperRaceScreenState extends ConsumerState<SkipperRaceScreen> {
 
                   // Post-finish actions
                   if (_finished) ...[
-                    if (!_uploaded)
+                    if (_uploaded == null)
                       SizedBox(
                         width: double.infinity,
                         height: 52,
@@ -707,21 +709,11 @@ class _SkipperRaceScreenState extends ConsumerState<SkipperRaceScreen> {
                           ),
                         ),
                       ),
-                    if (_uploaded) ...[
-                      const Icon(
-                        Icons.check_circle,
-                        size: 40,
-                        color: Colors.green,
+                    if (_uploaded != null)
+                      TrackUploadStatus(
+                        trackKey: _recorder!.key,
+                        uploaded: _uploaded!,
                       ),
-                      const SizedBox(height: 4),
-                      const Text(
-                        'Track uploaded!',
-                        style: TextStyle(
-                          color: Colors.green,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
                     const SizedBox(height: 12),
                     FilledButton(
                       onPressed: () => Navigator.of(context).pop(),

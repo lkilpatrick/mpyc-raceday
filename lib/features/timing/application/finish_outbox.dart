@@ -55,10 +55,15 @@ FinishRecord? finishFromJson(Object? json) {
 /// Refused finishes need a decision by the committee. Keep them separate
 /// from automatic retries and retain the original times across restarts.
 class FinishQueue {
-  const FinishQueue({this.waiting = const [], this.rejected = const []});
+  const FinishQueue({
+    this.waiting = const [],
+    this.rejected = const [],
+    this.storageFailed = false,
+  });
 
   final List<FinishRecord> waiting;
   final List<FinishRecord> rejected;
+  final bool storageFailed;
 
   List<FinishRecord> rejectedFor(String startId) =>
       rejected.where((r) => r.raceStartId == startId).toList();
@@ -125,7 +130,16 @@ class FinishOutbox extends Notifier<FinishQueue> {
       try {
         await store.write(storeKey, rows);
       } catch (_) {
-        // Still held in memory for this session.
+        if (!ref.mounted) return;
+        state = FinishQueue(
+          waiting: state.waiting,
+          rejected: state.rejected,
+          storageFailed: true,
+        );
+        return;
+      }
+      if (ref.mounted && state.storageFailed) {
+        state = FinishQueue(waiting: state.waiting, rejected: state.rejected);
       }
     });
   }

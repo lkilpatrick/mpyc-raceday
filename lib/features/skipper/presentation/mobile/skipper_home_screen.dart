@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../../../core/race_day_providers.dart';
 
 import '../../../auth/data/auth_providers.dart';
+import '../../../race_mode/presentation/mobile/track_upload_status.dart';
 import '../../../water_checkin/presentation/widgets/water_checkin_card.dart';
 import '../widgets/weather_header.dart';
 
@@ -46,6 +47,7 @@ class SkipperHomeScreen extends ConsumerWidget {
               // Skipper profile badge
               const _SkipperProfileBadge(),
               const SizedBox(height: 12),
+              const PendingTrackNotices(),
 
               // On-water safety check-in / check-out
               const WaterCheckinCard(role: 'skipper'),

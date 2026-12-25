@@ -11,6 +11,12 @@ import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../../helpers/timing_fakes.dart';
 
+class _FullStore extends MemoryOfflineStore {
+  @override
+  Future<void> write(String key, Object? value) async =>
+      throw StateError('storage full');
+}
+
 void main() {
   late FakeTimingRepository repo;
   late MemoryOfflineStore store;
@@ -41,6 +47,22 @@ void main() {
   });
 
   tearDown(() => container.dispose());
+
+  test(
+    'storage failure is visible and the in-memory finish can still sync',
+    () async {
+      container.dispose();
+      store = _FullStore();
+      container = open();
+      repo.failFinishSavesWith = StateError('no signal');
+      await recorder().recordFinish(sailNumber: '606', finishedAt: at(20));
+      expect(outbox().state.storageFailed, isTrue);
+      expect(outbox().forStart('rs1').single.sailNumber, '606');
+      repo.failFinishSavesWith = null;
+      expect(await outbox().flush(), 1);
+      expect(repo.finishes.single.finishTimestamp, at(20));
+    },
+  );
 
   test(
     'a save reaches storage before the network replies and is not resent in flight',

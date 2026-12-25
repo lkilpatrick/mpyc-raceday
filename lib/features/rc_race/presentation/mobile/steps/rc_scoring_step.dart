@@ -247,7 +247,7 @@ class _RcScoringStepState extends ConsumerState<RcScoringStep> {
                         ),
                         subtitle: Text(
                           waiting.contains(f.id)
-                              ? '$label · saved on this phone'
+                              ? '$label · ${queue.storageFailed ? "copy to paper" : "saved on this phone"}'
                               : label,
                         ),
                         trailing: canUndo

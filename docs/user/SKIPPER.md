@@ -42,7 +42,10 @@ Open the **Race** tab.
 - During the race you see elapsed time, speed, distance in nautical miles and
   how many track points have been recorded. The screen stays on.
 - Near the finish the app shows **In Finish Zone** and the **FINISH RACE**
-  button. Tap it when you finish to stop tracking and upload your track.
+  button. Tap it when you finish to stop tracking, then choose **Upload Track**.
+  If the track is waiting to sync, reopen the app on the same phone and
+  account with signal. Check Skipper Home for pending uploads and use
+  **Retry upload** if the server refused one.
 - Retiring? Tap **Withdraw / DNF**. Tracking stops. Confirm your
   retirement with the race committee so it can record your DNF.
 - If the RC abandons the race, tracking stops automatically and you get a

@@ -32,10 +32,10 @@ class RaceTrackRecorder {
     this.boatClass,
     this.flushEvery = const Duration(seconds: 20),
     this.pending,
+    this.isCurrentUser,
     this.persistEvery = const Duration(seconds: 3),
   }) {
     if (pending != null) {
-      PendingTrackStore.active.add(_key);
       _restored = _restore();
     }
   }
@@ -51,6 +51,8 @@ class RaceTrackRecorder {
   final String? boatClass;
   final Duration flushEvery;
   final PendingTrackStore? pending;
+  final bool Function()? isCurrentUser;
+  bool get _authorized => isCurrentUser?.call() ?? true;
   final Duration persistEvery;
 
   final List<d.TrackPoint> _buffer = [];
@@ -63,30 +65,34 @@ class RaceTrackRecorder {
   int _stored = 0;
   Future<void>? _inFlight;
   bool _disposed = false;
+  bool _refused = false;
+  Future<bool>? _ending;
 
   int get storedPoints => _stored;
 
   /// Points recorded but not yet on the server.
   int get unsentPoints => _buffer.length + _sending.length;
 
-  String get _key => PendingTrack.keyOf(eventId, boatKey);
+  String get key => PendingTrack.keyOf(eventId, boatKey);
 
   /// Takes over points left on the phone by an earlier recorder for the
   /// same race and boat (the app was closed without signal).
   Future<void> _restore() async {
     try {
-      final left = await pending!.get(_key);
-      if (left == null) return;
+      final left = await pending!.resume(key);
+      if (left == null || !left.belongsTo(clubId, userId ?? boatKey)) return;
+      _unsentSummary = left.summary;
       _buffer.insertAll(0, left.points);
       _stored += left.stored;
     } catch (_) {}
   }
 
-  Future<void> _persist() async {
+  Future<void> _persist({bool requireSave = false}) async {
     _persistTimer?.cancel();
     _persistTimer = null;
     final store = pending;
     if (store == null) return;
+    await _restored;
     try {
       await store.put(
         PendingTrack(
@@ -100,9 +106,12 @@ class RaceTrackRecorder {
           points: [..._sending, ..._buffer],
           stored: _stored,
           summary: _unsentSummary,
+          refused: _refused,
         ),
       );
-    } catch (_) {}
+    } catch (_) {
+      if (requireSave) rethrow;
+    }
   }
 
   void _schedulePersist() {
@@ -120,6 +129,7 @@ class RaceTrackRecorder {
   );
 
   Future<void> publish(TrackPoint p, {String status = 'racing'}) async {
+    if (_disposed || _ending != null || !_authorized) return;
     try {
       await tracking.publishLive(
         clubId,
@@ -146,6 +156,7 @@ class RaceTrackRecorder {
   }
 
   Future<void> record(TrackPoint p) async {
+    if (_disposed || _ending != null || !_authorized) return;
     _buffer.add(toDomain(p));
     _schedulePersist();
     final now = DateTime.now();
@@ -167,7 +178,7 @@ class RaceTrackRecorder {
     _flushTimer?.cancel();
     _flushTimer = null;
     if (_inFlight != null) return _inFlight;
-    if (_buffer.isEmpty) return;
+    if (_buffer.isEmpty || !_authorized) return;
     final batch = List<d.TrackPoint>.of(_buffer);
     _buffer.clear();
     _sending = batch;
@@ -183,11 +194,14 @@ class RaceTrackRecorder {
           boatName: boatName,
         )
         .timeout(offlineSendTimeout)
-        .then((_) => _stored += batch.length)
-        .catchError((Object _) {
+        .then((_) {
+          _refused = false;
+          _stored += batch.length;
+        })
+        .catchError((Object error) {
+          _refused = refusedByServer(error);
           // Keep the points for the next attempt (weak signal on the water).
           _buffer.insertAll(0, batch);
-          return 0;
         })
         .whenComplete(() {
           _sending = const [];
@@ -212,9 +226,33 @@ class RaceTrackRecorder {
     double? maxSpeedKts,
     double? avgSpeedKts,
     String? courseId,
+  }) {
+    return _ending ??=
+        _finish(
+          startedAt: startedAt,
+          finishedAt: finishedAt,
+          distanceNm: distanceNm,
+          maxSpeedKts: maxSpeedKts,
+          avgSpeedKts: avgSpeedKts,
+          courseId: courseId,
+        ).catchError((Object error, StackTrace stack) {
+          _ending = null;
+          Error.throwWithStackTrace(error, stack);
+        });
+  }
+
+  Future<bool> _finish({
+    DateTime? startedAt,
+    DateTime? finishedAt,
+    double? distanceNm,
+    double? maxSpeedKts,
+    double? avgSpeedKts,
+    String? courseId,
   }) async {
     _flushTimer?.cancel();
     _flushTimer = null;
+    // A point can arrive after an earlier batch left the phone.
+    await _inFlight;
     await flush();
     final summary = d.RaceTrackSummary(
       id: '',
@@ -232,7 +270,7 @@ class RaceTrackRecorder {
       avgSpeedKts: avgSpeedKts,
       pointCount: _stored,
     );
-    if (_buffer.isNotEmpty) {
+    if (_buffer.isNotEmpty || !_authorized) {
       // No signal: the summary waits until the last points are up.
       return _keepForLater(summary);
     }
@@ -241,12 +279,13 @@ class RaceTrackRecorder {
           .saveTrackSummary(clubId, summary)
           .timeout(offlineSendTimeout);
     } catch (e) {
-      if (refusedByServer(e)) rethrow;
+      _refused = refusedByServer(e);
+      if (pending == null && _refused) rethrow;
       return _keepForLater(summary);
     }
     _unsentSummary = null;
     await _persist();
-    PendingTrackStore.active.remove(_key);
+    PendingTrackStore.active.remove(key);
     return true;
   }
 
@@ -255,21 +294,33 @@ class RaceTrackRecorder {
       throw StateError('No signal: the track could not be uploaded');
     }
     _unsentSummary = summary;
-    await _persist();
-    PendingTrackStore.active.remove(_key);
+    await _persist(requireSave: true);
+    PendingTrackStore.active.remove(key);
     return false;
   }
 
   /// Cancels any pending periodic flush timer and flushes buffered points.
   Future<void> dispose() async {
+    if (_disposed) return;
     _disposed = true;
+    // Once finish() has handed this track to background sync, never write
+    // our old buffer back over a successful resend when the screen closes.
+    final ending = _ending;
+    if (ending != null) {
+      try {
+        await ending;
+        return;
+      } catch (_) {
+        // A failed finish still needs to release its recorder.
+      }
+    }
     _flushTimer?.cancel();
     _flushTimer = null;
     try {
       await flush();
     } finally {
       await _persist();
-      PendingTrackStore.active.remove(_key);
+      PendingTrackStore.active.remove(key);
     }
   }
 }
