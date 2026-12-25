@@ -15,7 +15,7 @@ across the top of the app says you are offline.
 | **Skipper check-in** | Doesn't go through. Check in at the dock before you leave. |
 | **Course posting and fleet broadcasts** | The RC can't send them, and racers who are out of signal get them when their phone reconnects. Use the VHF channel for anything urgent. |
 | **Recording the start** | The RC phone needs signal to save the start. Racers' timers start from the official start time as soon as it reaches their phone, so a late arrival is still right. |
-| **Recording finishes** | Keeps working. A finish taken with no signal is saved on the phone and sent when signal returns, even if the app was closed in between. See below. |
+| **Recording finishes** | Assign a boat to each crossing time. Check for **saved on this phone** before closing the app. The phone sends saved results when the app is open with signal. |
 | **Boat tracking** | Keeps working. Positions are saved on the phone and sent in batches about every 20 seconds. Anything not yet sent uploads when signal returns, even if the app was closed in between. |
 | **Live map on the RC phone** | Shows the last position each boat sent. A grey marker means a boat hasn't reported for over a minute. |
 | **Weather** | Shows the last reading with its age. |
@@ -29,12 +29,16 @@ leave Scoring. Only assigned times are saved on the phone.
 
 - With no signal, the finish is saved on the phone. It shows **saved on this
   phone** in the list, and a banner counts the finishes still waiting to send.
-  Carry on taking finishes as normal; each one keeps the time you tapped.
+  Each finish keeps the time you tapped.
+- If you see **Device storage failed**, keep the app open. Copy the sail
+  numbers, times, places and letter scores to paper before leaving Scoring.
+  Compare the paper sheet with the synced results once signal returns.
 - The app sends waiting finishes as soon as it has signal again, including
   after the app was closed and reopened. Keep the phone that took them: the
   finishes are on that phone only until they send.
-- **FINALIZE** waits until every finish has been sent, so a boat isn't scored
-  DNF by mistake. Get the phone into signal first.
+- **FINALIZE** waits for finishes on this phone. Another phone may still
+  have unsent results. Check that every RC phone has synced and compare
+  the proposed DNF list with your finish sheet before confirming.
 - If the server refuses a result, **needs review** shows the sail, time and
   place or letter score. Copy it to paper. Choose **Retry** to send the
   original result after resolving the problem. If the correct score is

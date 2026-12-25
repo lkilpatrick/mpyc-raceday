@@ -1,4 +1,36 @@
-# Race Day feature verification · December 13, 2026
+# Race Day feature verification
+
+## Rehearse a close finish and loss of signal · December 24, 2026
+
+From the repository root, run these 35 checks with Flutter 3.38.5. They use
+fictional boats, an in-memory store and fake repositories. No sign-in, GPS
+permission or database seed is needed.
+
+```sh
+flutter pub get
+flutter test --no-pub test/widget/rc_finish_flow_test.dart test/unit/timing/offline_finishes_test.dart test/unit/skipper/offline_tracks_test.dart test/widget/track_upload_status_test.dart
+```
+
+| Sample race | Expected result |
+|---|---|
+| Tap **FINISH** twice, 450 ms apart. Assign 101 and then 202. | The two times stay 450 ms apart. Sail 101 places first and 202 second. Undo during the countdown keeps Scoring open. |
+| Check in sails 100 through 135 on a 360 × 560 screen. | Scroll to 135 and select it. The finish links to check-in `entry-135`. |
+| Start Review with 101 scored. Record 202 while the DNF confirmation is open. | Confirmation stops, both finishes survive and the next review offers **FINALIZE** without a DNF. |
+| Refuse the save for 101, reopen Review and retry. | Finalization stays blocked until the refusal is resolved. Retry keeps the original timestamp and ID. |
+| Refuse GPS uploads for skippers 101 and 909 sharing a phone. | Each skipper sees only their own track on Skipper Home. A retry sends only the outstanding data. |
+
+### Field check still needed
+
+Use a disposable test race with two RC phones and a skipper. Start online
+and check in 101 and 202. On the first RC phone, score 101, disconnect
+and assign a finish to 202. Keep the skipper offline during **Upload Track**.
+On the second RC phone, open the DNF confirmation and leave it open.
+Reconnect the first phone and wait for 202 to sync before confirming on the
+second. Verify that Review stops for the changed scores. Then reconnect
+the skipper and check that the track appears once with its final position.
+Record the device models and app versions with any discrepancies.
+
+## Feature inventory · December 13, 2026
 
 Coverage follows the [Features page](../site/src/pages/features.html) in order. The 11 Coming soon entries include repeated roadmap items and are excluded. Each row describes the scope actually checked.
 

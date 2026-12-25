@@ -2,7 +2,7 @@
 
 ## Branch checkpoint (`codex/raceday-reliability`)
 
-**Codex · Razer PC · 2026-12-24 22:17 PST · from `origin/main` at `14f2873`**
+**Codex · Razer PC · 2026-12-24 22:19 PST · from `origin/main` at `14f2873`**
 
 - RC Scoring now queues close crossings in tap order, scrolls through large
   fleets, links finishes to check-ins and rechecks the fleet before advancing.
@@ -22,6 +22,8 @@
   (including 8 weather), Edge 5 and docs site 8 passed. A workstation
   interruption required restarting the checks. The full Flutter test suite
   passed after isolating the GPS store's write queue between tests.
+- Rebuilt web release at `a08ddbe` and reran the [sample race checks](FEATURE_QA.md)
+  with all 35 passing. These are a subset of the 543 app tests.
 - Next, use two RC phones and a skipper on a weak connection to check race
   recovery, late results and account switches. Assign any outstanding
   crossing times before leaving Scoring. iOS still requires a Mac.

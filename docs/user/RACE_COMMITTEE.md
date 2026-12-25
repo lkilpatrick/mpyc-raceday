@@ -24,7 +24,7 @@ times is optional, and handy if a phone fails before its finishes have sent.
 
 Tap **Run Race** on RC Home. The guided flow has six steps:
 **Setup > Check-In > Start > Racing > Scoring > Review**. The bar at the top
-shows where you are. You can go back a step at any time without losing data.
+shows where you are. Assign any waiting crossing times before leaving Scoring.
 
 ### 1. Setup: courses and VHF channel
 
@@ -99,8 +99,9 @@ your official start time. They do not need to sync anything.
 - Made a mistake? The last finish has an undo button for 30 seconds. After
   that, fix it with the letter scores or before you finalize.
 - With no signal, each finish is saved on the phone, marked **saved on this
-  phone**, and sent when signal returns. **FINALIZE** waits until they have
-  all sent. See [On the water](ON_THE_WATER.md#finishes-with-weak-signal).
+  phone**, and sent when signal returns. If storage fails, copy the finish
+  sheet to paper. Check that all RC phones have synced before finalizing.
+  See [On the water](ON_THE_WATER.md#finishes-with-weak-signal).
 - Use the **DNF**, **DNS**, **DSQ** and **OCS** buttons for letter scores.
   When a skipper reports a retirement, select **DNF** and the boat.
   Check the results before finalizing. Withdrawing on the phone updates
