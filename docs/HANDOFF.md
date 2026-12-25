@@ -1,4 +1,27 @@
-# RaceDay handoff · 2026-12-13
+# RaceDay handoff · 2026-12-24
+
+## Branch checkpoint (`codex/raceday-reliability`)
+
+**Codex · Razer PC · 2026-12-24 18:04 PST · from `origin/main` at `14f2873` · WIP**
+
+- RC Scoring now queues close crossings in tap order, scrolls through large
+  fleets, links finishes to check-ins and rechecks the fleet before advancing.
+  Assigned results go to local storage before the first upload. Refusals
+  survive restart for manual retry or confirmed discard. See DECISIONS and
+  the RC and On the water guides for the recovery path.
+- Review waits for the outbox, reloads the start, check-ins and scores before
+  and after confirmation, then saves confirmed DNFs in a batch. Finalizing
+  the event is a separate call. Synthetic tests cover late results, temporary
+  outages, undo, abandonment, a 36-boat phone view and two close finishes.
+- Flutter 3.38.5 pub get and analyze passed. Focused timing and mobile QA
+  76 passed. Domain 32, UI 5, Supabase package 10, Worker 43 (including 8
+  weather), Edge 5 and docs site 8 passed. Full suite and web/Android builds
+  follow after the GPS review. iOS requires Mac.
+- Worktree `C:/developer/raceday-review`. Original checkout and its local
+  firebase.json remain untouched. No live writes, schema or deployment.
+  Push this checkpoint to the development branch only. Main needs approval.
+
+---
 
 ## Branch checkpoint (`add-google-analytics-site`)
 

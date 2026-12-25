@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mpyc_raceday/core/backend_providers.dart';
+import 'package:mpyc_raceday/core/offline/offline_store.dart';
 import 'package:mpyc_raceday/core/race_day_providers.dart';
 import 'package:mpyc_raceday/features/auth/data/auth_providers.dart';
 import 'package:mpyc_raceday/features/auth/data/models/member.dart';
@@ -166,6 +167,7 @@ void registerMobileFeatureQaTests() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            offlineStoreProvider.overrideWithValue(MemoryOfflineStore()),
             rcRaceRepositoryProvider.overrideWithValue(rcRepo),
             timingRepositoryProvider.overrideWithValue(timing),
             eventCheckinsProvider('evt-score').overrideWith(
@@ -250,6 +252,7 @@ void registerMobileFeatureQaTests() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            offlineStoreProvider.overrideWithValue(MemoryOfflineStore()),
             rcRaceRepositoryProvider.overrideWithValue(rcRepo),
             timingRepositoryProvider.overrideWithValue(timing),
             eventCheckinsProvider('evt-review').overrideWith(
@@ -288,6 +291,7 @@ void registerMobileFeatureQaTests() {
 
       final finalizeBtn = find.text('Finalize Results');
       await tester.ensureVisible(finalizeBtn);
+      await tester.pump();
       await tester.tap(finalizeBtn);
       await tester.pumpAndSettle();
 

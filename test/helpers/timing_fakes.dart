@@ -55,12 +55,14 @@ class FakeTimingRepository implements TimingRepository {
 
   /// While set, every finish save fails like a phone with no signal.
   Object? failFinishSavesWith;
+  Completer<void>? holdFinishSave;
 
   /// How many finish saves reached the fake (failed ones not counted).
   var finishSaves = 0;
 
   @override
   Future<FinishRecord> recordFinish(FinishRecord record) async {
+    if (holdFinishSave != null) await holdFinishSave!.future;
     final fail = failFinishSavesWith;
     if (fail != null) throw fail;
     finishSaves++;
@@ -77,6 +79,16 @@ class FakeTimingRepository implements TimingRepository {
     }
     _emitFinishes();
     return saved;
+  }
+
+  @override
+  Future<void> publishResults(
+    String raceStartId,
+    List<FinishRecord> results,
+  ) async {
+    for (final record in results) {
+      await recordFinish(record);
+    }
   }
 
   @override

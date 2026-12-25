@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpyc_raceday/core/offline/offline_store.dart';
@@ -39,6 +41,49 @@ void main() {
   });
 
   tearDown(() => container.dispose());
+
+  test(
+    'a save reaches storage before the network replies and is not resent in flight',
+    () async {
+      repo.holdFinishSave = Completer<void>();
+      final first = recorder().recordFinish(
+        sailNumber: '101',
+        finishedAt: at(12),
+      );
+      final second = recorder().recordFinish(
+        sailNumber: '202',
+        finishedAt: at(13),
+      );
+      await pumpEventQueue();
+      final rows = await store.read(FinishOutbox.storeKey) as List;
+      final kept = rows.map(finishFromJson).whereType<FinishRecord>();
+      expect(kept.map((f) => (f.sailNumber, f.position)), [
+        ('101', 1),
+        ('202', 2),
+      ]);
+      expect(await outbox().flush(), 0);
+      repo.holdFinishSave!.complete();
+      await Future.wait([first, second]);
+      expect(repo.finishSaves, 2);
+      expect(await store.read(FinishOutbox.storeKey), isEmpty);
+    },
+  );
+
+  test('a save in flight survives leaving the scoring screen', () async {
+    repo.holdFinishSave = Completer<void>();
+    final provider = finishRecorderProvider('rs2');
+    final sub = container.listen(provider, (_, _) {});
+    final save = container
+        .read(provider.notifier)
+        .recordFinish(sailNumber: '303', finishedAt: at(42));
+    await pumpEventQueue();
+    sub.close();
+    await pumpEventQueue();
+    repo.failFinishSavesWith = StateError('offline');
+    repo.holdFinishSave!.complete();
+    final record = await save;
+    expect(outbox().forStart('rs2').single.id, record.id);
+  });
 
   test('a finish taken with no signal is kept and shown', () async {
     repo.failFinishSavesWith = StateError('no signal');
@@ -82,7 +127,7 @@ void main() {
     expect(await outbox().flush(), 2);
     await pumpEventQueue();
 
-    expect(outbox().state, isEmpty);
+    expect(outbox().state.waiting, isEmpty);
     expect(
       [for (final f in repo.finishes) (f.sailNumber, f.position)],
       [('A', 1), ('B', 2)],
@@ -158,9 +203,24 @@ void main() {
     expect(await outbox().flush(), 0);
     await pumpEventQueue();
 
-    expect(outbox().state, isEmpty);
+    expect(outbox().state.waiting, isEmpty);
     expect(rejected.single.record.sailNumber, 'A');
+    expect(recorder().contains('A'), isFalse);
+    expect(recorder().nextPosition, 1);
     await sub.cancel();
+
+    container.dispose();
+    container = open();
+    await outbox().ready();
+    final rejectedFinish = outbox().state.rejectedFor('rs1').single;
+    expect(rejectedFinish.finishTimestamp, at(1));
+    expect(outbox().state.rejectedFor('rs2'), isEmpty);
+    repo.failFinishSavesWith = null;
+    expect(await outbox().flush(), 0);
+    await outbox().add(rejectedFinish);
+    expect(await outbox().flush(), 1);
+    expect(repo.finishes.single.id, rejectedFinish.id);
+    expect(outbox().state.rejected, isEmpty);
   });
 
   test('a refusal while saving straight away is shown at once', () async {
@@ -172,7 +232,7 @@ void main() {
       recorder().recordFinish(sailNumber: 'A', finishedAt: at(1)),
       throwsA(isA<PostgrestException>()),
     );
-    expect(outbox().state, isEmpty);
+    expect(outbox().state.waiting, isEmpty);
     expect(recorder().contains('A'), isFalse);
   });
 

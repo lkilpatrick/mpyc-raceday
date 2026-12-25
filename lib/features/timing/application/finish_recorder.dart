@@ -1,9 +1,7 @@
-import 'dart:async';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:raceday_domain/raceday_domain.dart';
 
-import '../../../core/offline/offline_store.dart';
+import '../../../core/offline/offline_store.dart' show newRecordId;
 import '../data/models/timing_models.dart';
 import '../presentation/timing_providers.dart';
 import 'finish_outbox.dart';
@@ -60,6 +58,7 @@ class FinishRecorder extends Notifier<List<FinishRecord>> {
     final saved = ref.watch(finishRecordsProvider(raceStartId)).value ?? [];
     final waiting = ref
         .watch(finishOutboxProvider)
+        .waiting
         .where((r) => r.raceStartId == raceStartId)
         .toList();
     return _merge(saved, waiting);
@@ -174,32 +173,36 @@ class FinishRecorder extends Notifier<List<FinishRecord>> {
   }
 
   Future<FinishRecord> _save(FinishRecord record) async {
-    final start = _start;
-    if (start != null && start.isVoid) throw RaceClosedException(start);
-    if (contains(record.sailNumber)) {
-      throw DuplicateFinishException(record.sailNumber);
-    }
-    // The id is made here, so the same finish can be sent again later
-    // without becoming two rows.
-    final withId = record.id.isEmpty
-        ? record.copyWith(id: newRecordId())
-        : record;
-    _pending.add(withId);
-    state = [...state, withId];
+    final link = ref.keepAlive();
     try {
-      return await ref
-          .read(timingRepositoryProvider)
-          .recordFinish(withId)
-          .timeout(offlineSendTimeout);
-    } catch (e) {
-      if (refusedByServer(e)) {
+      final outbox = ref.read(finishOutboxProvider.notifier);
+      await outbox.ready();
+      final start = _start;
+      if (start != null && start.isVoid) throw RaceClosedException(start);
+      if (contains(record.sailNumber)) {
+        throw DuplicateFinishException(record.sailNumber);
+      }
+      final withId = record.copyWith(
+        id: newRecordId(),
+        position: record.letterScore == LetterScore.finished ? nextPosition : 0,
+      );
+      _pending.add(withId);
+      state = [...state, withId];
+      try {
+        final saved = await outbox.submit(withId);
+        // Offline records are now owned by the outbox alone. Keeping a
+        // second optimistic copy here would resurrect an undo or refusal.
+        if (outbox.contains(withId.id)) {
+          _pending.removeWhere((p) => p.id == withId.id);
+        }
+        return saved;
+      } catch (_) {
         _pending.removeWhere((p) => p.id == withId.id);
         state = state.where((r) => r.id != withId.id).toList();
         rethrow;
       }
-      // No signal: keep it on the phone and send it when signal returns.
-      await ref.read(finishOutboxProvider.notifier).add(withId);
-      return withId;
+    } finally {
+      link.close();
     }
   }
 }

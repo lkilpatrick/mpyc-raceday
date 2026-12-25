@@ -52,12 +52,24 @@ FinishRecord? finishFromJson(Object? json) {
   }
 }
 
+/// Refused finishes need a decision by the committee. Keep them separate
+/// from automatic retries and retain the original times across restarts.
+class FinishQueue {
+  const FinishQueue({this.waiting = const [], this.rejected = const []});
+
+  final List<FinishRecord> waiting;
+  final List<FinishRecord> rejected;
+
+  List<FinishRecord> rejectedFor(String startId) =>
+      rejected.where((r) => r.raceStartId == startId).toList();
+}
+
 /// Finishes and letter scores taken without signal, kept on the phone and
 /// sent when the connection comes back.
 ///
 /// Each record already carries its final id, so sending one twice (a reply
 /// lost on the way back) updates the same row instead of adding another.
-class FinishOutbox extends Notifier<List<FinishRecord>> {
+class FinishOutbox extends Notifier<FinishQueue> {
   static const storeKey = 'raceday.finish_outbox.v1';
 
   final _rejections = StreamController<FinishRejection>.broadcast();
@@ -68,10 +80,10 @@ class FinishOutbox extends Notifier<List<FinishRecord>> {
   Stream<FinishRejection> get rejections => _rejections.stream;
 
   @override
-  List<FinishRecord> build() {
+  FinishQueue build() {
     ref.onDispose(_rejections.close);
     _loaded = _load();
-    return const [];
+    return const FinishQueue();
   }
 
   OfflineStore get _store => ref.read(offlineStoreProvider);
@@ -84,30 +96,54 @@ class FinishOutbox extends Notifier<List<FinishRecord>> {
       return; // nothing kept (or no storage): start empty
     }
     if (raw is! List) return;
-    final saved = raw.map(finishFromJson).whereType<FinishRecord>();
-    final ids = state.map((r) => r.id).toSet();
-    state = [...saved.where((r) => !ids.contains(r.id)), ...state];
+    final waiting = <FinishRecord>[];
+    final rejected = <FinishRecord>[];
+    for (final item in raw) {
+      // Original v1 entries were bare records. A nested entry is never
+      // mistaken for an automatic retry by an older app.
+      if (item is Map && item.containsKey('rejected')) {
+        final record = finishFromJson(item['rejected']);
+        if (record != null) rejected.add(record);
+      } else {
+        final record = finishFromJson(item);
+        if (record != null) waiting.add(record);
+      }
+    }
+    if (ref.mounted) state = FinishQueue(waiting: waiting, rejected: rejected);
   }
 
-  Future<void> _persist() async {
-    try {
-      await _store.write(storeKey, [for (final r in state) finishToJson(r)]);
-    } catch (_) {
-      // Still held in memory for this session.
-    }
+  Future<void> _writes = Future.value();
+
+  Future<void> _persist() {
+    // Overlapping taps and background retries must reach disk in order.
+    final store = _store;
+    final rows = [
+      for (final r in state.waiting) finishToJson(r),
+      for (final r in state.rejected) {'rejected': finishToJson(r)},
+    ];
+    return _writes = _writes.then((_) async {
+      try {
+        await store.write(storeKey, rows);
+      } catch (_) {
+        // Still held in memory for this session.
+      }
+    });
   }
 
   /// Waits until finishes kept from an earlier session are loaded.
   Future<void> ready() => _loaded ?? Future.value();
 
-  bool contains(String id) => state.any((r) => r.id == id);
+  bool contains(String id) => state.waiting.any((r) => r.id == id);
 
   List<FinishRecord> forStart(String raceStartId) =>
-      state.where((r) => r.raceStartId == raceStartId).toList();
+      state.waiting.where((r) => r.raceStartId == raceStartId).toList();
 
   Future<void> add(FinishRecord record) async {
     await ready();
-    state = [...state.where((r) => r.id != record.id), record];
+    state = FinishQueue(
+      waiting: [...state.waiting.where((r) => r.id != record.id), record],
+      rejected: state.rejected.where((r) => r.id != record.id).toList(),
+    );
     await _persist();
   }
 
@@ -115,18 +151,34 @@ class FinishOutbox extends Notifier<List<FinishRecord>> {
   Future<void> replace(FinishRecord record) async {
     await ready();
     if (!contains(record.id)) return;
-    state = [
-      for (final r in state)
-        if (r.id == record.id) record else r,
-    ];
+    state = FinishQueue(
+      waiting: [for (final r in state.waiting) r.id == record.id ? record : r],
+      rejected: state.rejected,
+    );
     await _persist();
   }
 
   Future<void> remove(String id) async {
     await ready();
-    if (!contains(id)) return;
-    state = state.where((r) => r.id != id).toList();
+    state = FinishQueue(
+      waiting: state.waiting.where((r) => r.id != id).toList(),
+      rejected: state.rejected.where((r) => r.id != id).toList(),
+    );
     await _persist();
+  }
+
+  final _saving = <String>{};
+
+  /// Save locally before starting the network request. A phone losing power
+  /// during the timeout must have the same recovery path as an offline one.
+  Future<FinishRecord> submit(FinishRecord record) async {
+    _saving.add(record.id);
+    try {
+      await add(record);
+      return await _send(record, reportImmediately: true) ?? record;
+    } finally {
+      _saving.remove(record.id);
+    }
   }
 
   /// Sends every waiting finish, oldest first. Returns how many were sent.
@@ -139,49 +191,60 @@ class FinishOutbox extends Notifier<List<FinishRecord>> {
 
   Future<int> _flush() async {
     await ready();
-    if (state.isEmpty) return 0;
+    if (state.waiting.isEmpty) return 0;
     var sent = 0;
-    for (final record in List<FinishRecord>.of(state)) {
-      if (!contains(record.id)) continue; // undone before it was sent
-      final repo = ref.read(timingRepositoryProvider);
-      var refused = false;
-      try {
-        await repo.recordFinish(record).timeout(offlineSendTimeout);
-      } catch (e) {
-        if (!refusedByServer(e)) break; // still no signal: try later
-        refused = true;
-        if (!_rejections.isClosed) {
-          _rejections.add(FinishRejection(record, e));
-        }
+    for (final queued in state.waiting) {
+      if (_saving.contains(queued.id) || !contains(queued.id)) continue;
+      final record = state.waiting.firstWhere((r) => r.id == queued.id);
+      final saved = await _send(record);
+      if (saved != null) {
+        sent++;
+      } else if (contains(record.id)) {
+        break; // Still no signal. Leave this and later finishes queued.
       }
-      if (!contains(record.id)) {
-        // Undone while it was being sent: take it off the server too.
-        if (!refused) {
-          try {
-            await repo
-                .deleteFinishRecord(record.id)
-                .timeout(offlineSendTimeout);
-          } catch (_) {}
-        }
-        continue;
-      }
-      final current = state.firstWhere((r) => r.id == record.id);
-      if (!refused && current.position != record.position) {
-        // An undo moved it up a place while it was being sent.
-        try {
-          await repo.updateFinishRecord(current).timeout(offlineSendTimeout);
-        } catch (_) {
-          continue; // keep it; the next flush sends the new position
-        }
-      }
-      state = state.where((r) => r.id != record.id).toList();
-      await _persist();
-      if (!refused) sent++;
     }
     return sent;
   }
+
+  Future<FinishRecord?> _send(
+    FinishRecord record, {
+    bool reportImmediately = false,
+  }) async {
+    final repo = ref.read(timingRepositoryProvider);
+    FinishRecord saved;
+    try {
+      saved = await repo.recordFinish(record).timeout(offlineSendTimeout);
+    } catch (e) {
+      if (!refusedByServer(e) || !contains(record.id)) return null;
+      final current = state.waiting.firstWhere((r) => r.id == record.id);
+      state = FinishQueue(
+        waiting: state.waiting.where((r) => r.id != record.id).toList(),
+        rejected: [...state.rejected, current],
+      );
+      await _persist();
+      if (reportImmediately) rethrow;
+      if (!_rejections.isClosed) _rejections.add(FinishRejection(current, e));
+      return null;
+    }
+    if (!contains(record.id)) {
+      // Undone while it was being sent: take it off the server too.
+      await repo.deleteFinishRecord(record.id).timeout(offlineSendTimeout);
+      return null;
+    }
+    final current = state.waiting.firstWhere((r) => r.id == record.id);
+    if (current.position != record.position) {
+      // An undo moved it up a place while it was being sent.
+      try {
+        await repo.updateFinishRecord(current).timeout(offlineSendTimeout);
+      } catch (_) {
+        return null; // keep it for the next flush
+      }
+    }
+    await remove(record.id);
+    return saved;
+  }
 }
 
-final finishOutboxProvider = NotifierProvider<FinishOutbox, List<FinishRecord>>(
+final finishOutboxProvider = NotifierProvider<FinishOutbox, FinishQueue>(
   FinishOutbox.new,
 );

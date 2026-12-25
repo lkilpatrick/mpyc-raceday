@@ -23,8 +23,9 @@ across the top of the app says you are offline.
 
 ## Finishes with weak signal
 
-The scoring screen works like this: tap **FINISH** the moment a boat crosses
-the line, which takes the time, then pick the boat from the list.
+Tap **FINISH** as each boat crosses. For a tight group, tap once per boat
+and assign sail numbers in crossing order. Assign every time before you
+leave Scoring. Only assigned times are saved on the phone.
 
 - With no signal, the finish is saved on the phone. It shows **saved on this
   phone** in the list, and a banner counts the finishes still waiting to send.
@@ -34,8 +35,11 @@ the line, which takes the time, then pick the boat from the list.
   finishes are on that phone only until they send.
 - **FINALIZE** waits until every finish has been sent, so a boat isn't scored
   DNF by mistake. Get the phone into signal first.
-- If the server turns a finish down, a red message names the boat. Write that
-  one on your paper sheet and add it before you finalize.
+- If the server refuses a result, **needs review** shows the sail, time and
+  place or letter score. Copy it to paper. Choose **Retry** to send the
+  original result after resolving the problem. If the correct score is
+  already on the sheet, **Discard local copy** clears the warning after
+  confirmation. Check the sheet before finalizing.
 - Only the last finish can be undone, and only for 30 seconds. This works for
   a finish that is still waiting to send too.
 - A paper finish sheet is now an optional backup, useful if a phone is lost,

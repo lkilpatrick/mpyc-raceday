@@ -92,7 +92,10 @@ your official start time. They do not need to sync anything.
 
 - Tap the big **FINISH** button the moment a boat crosses the line. That
   takes the time. Then pick the boat from the list to save its finish and
-  position.
+  position. For a close group, tap once per crossing and select the boats
+  in the order they crossed. The oldest time appears first. The × removes
+  that time. Assign all times before leaving the screen, as an unassigned
+  time is only held on this screen.
 - Made a mistake? The last finish has an undo button for 30 seconds. After
   that, fix it with the letter scores or before you finalize.
 - With no signal, each finish is saved on the phone, marked **saved on this
@@ -102,8 +105,10 @@ your official start time. They do not need to sync anything.
   When a skipper reports a retirement, select **DNF** and the boat.
   Check the results before finalizing. Withdrawing on the phone updates
   check-in status but does not create a scored finish.
-- Tap **Review Results** when the last boat is in. If every boat is scored,
-  the app moves on by itself.
+- Tap **Review Results** when the last boat is in. Once every checked-in boat
+  has a saved result and all local finishes have synced, the app moves on
+  by itself. A result marked **needs review** stays on the phone until
+  you retry it or confirm that you want to discard the local copy.
 
 ### 6. Review and finalize
 
@@ -111,9 +116,11 @@ your official start time. They do not need to sync anything.
   recorded (horn or manual), boats checked in and the results with elapsed
   times.
 - Add race notes if needed.
-- Tap **FINALIZE** to lock the results. Use **DNF & FINALIZE** to score any
-  boat that has not finished as DNF. After finalizing, results cannot be
-  edited, and the race is marked **Ready for Clubspot Export**.
+- Tap **Finalize Results** with a connection. Check each sail listed for
+  DNF before choosing **DNF & FINALIZE**. If another phone changes the
+  sheet while you are checking, review the updated list and confirm again.
+  After finalizing, results are locked and the race is marked
+  **Ready for Clubspot Export**.
 - Abandoned by mistake? **Undo Abandon: Resume Race** puts the race back.
   If the race was abandoned before the start, it returns to the start, ready
   for a new start sequence. Otherwise it returns to scoring with every finish

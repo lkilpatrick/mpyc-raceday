@@ -10,6 +10,7 @@ import '../../../boat_checkin/presentation/boat_checkin_providers.dart';
 import '../../application/finish_recorder.dart';
 import '../../data/models/timing_models.dart';
 import '../timing_providers.dart';
+import 'finish_sync_status.dart';
 
 class FinishRecordingScreen extends ConsumerStatefulWidget {
   const FinishRecordingScreen({super.key, required this.raceStartId});
@@ -42,6 +43,7 @@ class _FinishRecordingScreenState extends ConsumerState<FinishRecordingScreen> {
   @override
   Widget build(BuildContext context) {
     final finishesAsync = ref.watch(finishRecordsProvider(widget.raceStartId));
+    final finishes = ref.watch(finishRecorderProvider(widget.raceStartId));
     final start = ref.watch(raceStartByIdProvider(widget.raceStartId)).value;
     final closed = start?.isVoid ?? false;
 
@@ -187,79 +189,83 @@ class _FinishRecordingScreenState extends ConsumerState<FinishRecordingScreen> {
 
             // Finish list
             Expanded(
-              child: finishesAsync.when(
-                loading: () => const Center(
-                  child: CircularProgressIndicator(color: Colors.white),
-                ),
-                error: (e, _) => Center(
-                  child: Text(
-                    'Error: $e',
-                    style: const TextStyle(color: Colors.white),
+              child: CustomScrollView(
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: FinishSyncStatus(raceStartId: widget.raceStartId),
                   ),
-                ),
-                data: (_) {
-                  // Includes finishes still on this phone, waiting for signal.
-                  final finishes = ref.watch(
-                    finishRecorderProvider(widget.raceStartId),
-                  );
-                  if (finishes.isEmpty) {
-                    return const Center(
-                      child: Text(
-                        'No finishes recorded yet',
-                        style: TextStyle(color: Colors.white54),
+                  if (finishesAsync.isLoading)
+                    const SliverToBoxAdapter(child: LinearProgressIndicator())
+                  else if (finishesAsync.hasError)
+                    const SliverToBoxAdapter(
+                      child: Center(
+                        child: Text(
+                          'Could not refresh the finish sheet.',
+                          style: TextStyle(color: Colors.white),
+                        ),
                       ),
-                    );
-                  }
-                  return ListView.builder(
+                    )
+                  else if (finishes.isEmpty)
+                    const SliverToBoxAdapter(
+                      child: Center(
+                        child: Text(
+                          'No finishes recorded yet',
+                          style: TextStyle(color: Colors.white54),
+                        ),
+                      ),
+                    ),
+                  SliverPadding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
-                    itemCount: finishes.length,
-                    itemBuilder: (_, i) {
-                      final f = finishes[i];
-                      final elapsed = Duration(
-                        seconds: f.elapsedSeconds.toInt(),
-                      );
-                      final label = f.letterScore == LetterScore.finished
-                          ? '${elapsed.inMinutes}:${(elapsed.inSeconds % 60).toString().padLeft(2, '0')}'
-                          : f.letterScore.name.toUpperCase();
-                      return Card(
-                        color: Colors.white.withValues(alpha: 0.1),
-                        child: ListTile(
-                          leading: CircleAvatar(
-                            backgroundColor: Colors.white24,
-                            child: Text(
-                              '${f.position}',
+                    sliver: SliverList.builder(
+                      itemCount: finishes.length,
+                      itemBuilder: (_, i) {
+                        final f = finishes[i];
+                        final elapsed = Duration(
+                          seconds: f.elapsedSeconds.toInt(),
+                        );
+                        final label = f.letterScore == LetterScore.finished
+                            ? '${elapsed.inMinutes}:${(elapsed.inSeconds % 60).toString().padLeft(2, '0')}'
+                            : f.letterScore.name.toUpperCase();
+                        return Card(
+                          color: Colors.white.withValues(alpha: 0.1),
+                          child: ListTile(
+                            leading: CircleAvatar(
+                              backgroundColor: Colors.white24,
+                              child: Text(
+                                '${f.position}',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                            title: Text(
+                              f.sailNumber,
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontWeight: FontWeight.bold,
+                                fontSize: 18,
                               ),
                             ),
-                          ),
-                          title: Text(
-                            f.sailNumber,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 18,
+                            subtitle: Text(
+                              label,
+                              style: const TextStyle(color: Colors.white70),
                             ),
+                            trailing: i == finishes.length - 1
+                                ? IconButton(
+                                    icon: const Icon(
+                                      Icons.undo,
+                                      color: Colors.orange,
+                                    ),
+                                    onPressed: () => _undoLast(f),
+                                  )
+                                : null,
                           ),
-                          subtitle: Text(
-                            label,
-                            style: const TextStyle(color: Colors.white70),
-                          ),
-                          trailing: i == finishes.length - 1
-                              ? IconButton(
-                                  icon: const Icon(
-                                    Icons.undo,
-                                    color: Colors.orange,
-                                  ),
-                                  onPressed: () => _undoLast(f),
-                                )
-                              : null,
-                        ),
-                      );
-                    },
-                  );
-                },
+                        );
+                      },
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
@@ -386,6 +392,17 @@ class _FinishRecordingScreenState extends ConsumerState<FinishRecordingScreen> {
         setState(() => _pendingFinishTime = null);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('$e'), backgroundColor: Colors.red),
+        );
+      }
+      return false;
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Could not save the result. Check the finish sheet before retrying.',
+            ),
+          ),
         );
       }
       return false;

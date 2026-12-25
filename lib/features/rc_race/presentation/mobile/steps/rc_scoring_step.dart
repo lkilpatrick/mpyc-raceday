@@ -6,12 +6,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mpyc_raceday/shared/utils/sail_badge.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../../../../../core/clock.dart';
+import '../../../../boat_checkin/data/models/boat_checkin.dart';
 import '../../../../boat_checkin/presentation/boat_checkin_providers.dart';
 import '../../../../timing/application/finish_outbox.dart';
 import '../../../../timing/application/finish_recorder.dart';
 import '../../../../timing/data/models/timing_models.dart';
+import '../../../../timing/presentation/mobile/finish_sync_status.dart';
 import '../../../../timing/presentation/timing_providers.dart';
 import '../../../application/race_control.dart';
+import '../../../application/score_sheet.dart';
 import '../../../data/models/race_session.dart';
 import '../../rc_race_providers.dart';
 
@@ -26,8 +30,13 @@ class RcScoringStep extends ConsumerStatefulWidget {
 }
 
 class _RcScoringStepState extends ConsumerState<RcScoringStep> {
-  DateTime? _pendingFinishTime;
+  final _crossings = <DateTime>[];
+  final _scroll = ScrollController();
+  Timer? _reviewTimer;
+  bool _moving = false;
   DateTime? _lastUndoDeadline;
+  Timer? _undoTimer;
+  int _tapOrder = 0;
   String? _lastFinishId;
   bool _autoReviewTriggered = false;
   StreamSubscription<FinishRejection>? _rejections;
@@ -44,13 +53,16 @@ class _RcScoringStepState extends ConsumerState<RcScoringStep> {
 
   @override
   void dispose() {
+    _reviewTimer?.cancel();
+    _scroll.dispose();
+    _undoTimer?.cancel();
     _rejections?.cancel();
     WakelockPlus.disable();
     super.dispose();
   }
 
   void _showRejected(FinishRejection r) {
-    if (!mounted) return;
+    if (!mounted || r.record.raceStartId != _raceStartId) return;
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(SnackBar(content: Text('$r'), backgroundColor: Colors.red));
@@ -62,12 +74,23 @@ class _RcScoringStepState extends ConsumerState<RcScoringStep> {
     final finishesAsync = ref.watch(finishRecordsProvider(raceStartId));
     // Saved finishes plus any taken without signal, still on this phone.
     final allFinishes = ref.watch(finishRecorderProvider(raceStartId));
-    final waiting = ref
-        .watch(finishOutboxProvider)
+    final queue = ref.watch(finishOutboxProvider);
+    final waiting = queue.waiting
         .where((r) => r.raceStartId == raceStartId)
         .map((r) => r.id)
         .toSet();
     final checkinsAsync = ref.watch(eventCheckinsProvider(widget.session.id));
+    final sheet = ScoreSheet(checkinsAsync.value ?? [], allFinishes);
+    final available = sheet.unscored;
+    final ready = _readyForReview();
+    if (ready && !_autoReviewTriggered) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _readyForReview()) _scheduleReview();
+      });
+    } else if (!ready) {
+      _reviewTimer?.cancel();
+      _autoReviewTriggered = false;
+    }
 
     return Column(
       children: [
@@ -82,7 +105,7 @@ class _RcScoringStepState extends ConsumerState<RcScoringStep> {
             width: double.infinity,
             height: 72,
             child: FilledButton(
-              onPressed: _onFinishTap,
+              onPressed: raceStartId.isEmpty || _moving ? null : _onFinishTap,
               style: FilledButton.styleFrom(
                 backgroundColor: Colors.green,
                 shape: RoundedRectangleBorder(
@@ -101,197 +124,223 @@ class _RcScoringStepState extends ConsumerState<RcScoringStep> {
           ),
         ),
 
-        // Pending finish — select boat
-        if (_pendingFinishTime != null)
-          _PendingFinishCard(
-            position: nextPositionOf(
-              ref.watch(finishRecorderProvider(_raceStartId)),
-            ),
-            pendingTime: _pendingFinishTime!,
-            startTime: widget.session.startTime,
-            checkins: checkinsAsync.value ?? [],
-            finishes: allFinishes,
-            onBoatSelected: _confirmFinishForBoat,
-            onCancel: () => setState(() => _pendingFinishTime = null),
-          ),
-
-        if (waiting.isNotEmpty) _WaitingBanner(count: waiting.length),
-
-        // Special score buttons
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-          child: Row(
-            children: [
-              _SpecialBtn(
-                'DNF',
-                Colors.orange,
-                () => _recordSpecial(LetterScore.dnf),
-              ),
-              const SizedBox(width: 6),
-              _SpecialBtn(
-                'DNS',
-                Colors.grey,
-                () => _recordSpecial(LetterScore.dns),
-              ),
-              const SizedBox(width: 6),
-              _SpecialBtn(
-                'DSQ',
-                Colors.red,
-                () => _recordSpecial(LetterScore.dsq),
-              ),
-              const SizedBox(width: 6),
-              _SpecialBtn(
-                'OCS',
-                Colors.red.shade300,
-                () => _recordSpecial(LetterScore.ocs),
-              ),
-            ],
-          ),
-        ),
-
-        // Finish list
+        // Keep the clock and FINISH in reach while scrolling a large fleet.
         Expanded(
-          child: finishesAsync.when(
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (e, _) => Center(child: Text('Error: $e')),
-            data: (_) {
-              final finishes = allFinishes;
-
-              // Auto-move to review when all boats have a finish record
-              final checkins = checkinsAsync.value ?? [];
-              if (checkins.isNotEmpty && finishes.length >= checkins.length) {
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  if (mounted) _autoMoveToReview();
-                });
-              }
-
-              if (finishes.isEmpty) {
-                return const Center(
-                  child: Text(
-                    'No finishes recorded yet',
-                    style: TextStyle(color: Colors.grey),
-                  ),
-                );
-              }
-
-              return ListView.builder(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                itemCount: finishes.length,
-                itemBuilder: (_, i) {
-                  final f = finishes[i];
-                  final elapsed = Duration(seconds: f.elapsedSeconds.toInt());
-                  final isFinished = f.letterScore == LetterScore.finished;
-                  final label = isFinished
-                      ? '${elapsed.inMinutes}:${(elapsed.inSeconds % 60).toString().padLeft(2, '0')}'
-                      : f.letterScore.name.toUpperCase();
-
-                  // Can undo if it's the last finish and within 30 seconds
-                  final canUndo =
-                      i == finishes.length - 1 &&
-                      _lastFinishId == f.id &&
-                      _lastUndoDeadline != null &&
-                      DateTime.now().isBefore(_lastUndoDeadline!);
-
-                  return Card(
-                    color: isFinished ? null : Colors.orange.shade50,
-                    child: ListTile(
-                      leading: CircleAvatar(
-                        backgroundColor: isFinished
-                            ? Colors.green
-                            : Colors.orange,
+          child: CustomScrollView(
+            controller: _scroll,
+            slivers: [
+              SliverToBoxAdapter(
+                child: Column(
+                  children: [
+                    if (_crossings.isNotEmpty)
+                      _PendingFinishCard(
+                        position: nextPositionOf(allFinishes),
+                        pendingTime: _crossings.first,
+                        count: _crossings.length,
+                        startTime: widget.session.startTime,
+                        checkins: available,
+                        onBoatSelected: _confirmFinishForBoat,
+                        onCancel: () => setState(() => _crossings.removeAt(0)),
+                      ),
+                    FinishSyncStatus(raceStartId: raceStartId),
+                    if (checkinsAsync.hasError || finishesAsync.hasError)
+                      const Padding(
+                        padding: EdgeInsets.all(12),
                         child: Text(
-                          isFinished ? '${f.position}' : label[0],
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
+                          'Unable to refresh the fleet or scores. Check your connection and keep a paper backup.',
+                        ),
+                      )
+                    else if (checkinsAsync.isLoading || finishesAsync.isLoading)
+                      const LinearProgressIndicator()
+                    else if (sheet.checkins.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Text(
+                          '${sheet.checkins.length - available.length} of ${sheet.checkins.length} scored · ${available.length} remaining',
+                        ),
+                      ),
+                    if (_crossings.isEmpty)
+                      // Special score buttons
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 4,
+                        ),
+                        child: Row(
+                          children: [
+                            _SpecialBtn(
+                              'DNF',
+                              Colors.orange,
+                              () => _recordSpecial(LetterScore.dnf),
+                            ),
+                            const SizedBox(width: 6),
+                            _SpecialBtn(
+                              'DNS',
+                              Colors.grey,
+                              () => _recordSpecial(LetterScore.dns),
+                            ),
+                            const SizedBox(width: 6),
+                            _SpecialBtn(
+                              'DSQ',
+                              Colors.red,
+                              () => _recordSpecial(LetterScore.dsq),
+                            ),
+                            const SizedBox(width: 6),
+                            _SpecialBtn(
+                              'OCS',
+                              Colors.red.shade300,
+                              () => _recordSpecial(LetterScore.ocs),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                    if (allFinishes.isEmpty &&
+                        _crossings.isEmpty &&
+                        finishesAsync.hasValue)
+                      const Padding(
+                        padding: EdgeInsets.all(20),
+                        child: Text(
+                          'No finishes recorded yet',
+                          style: TextStyle(color: Colors.grey),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                sliver: SliverList.builder(
+                  itemCount: allFinishes.length,
+                  itemBuilder: (_, i) {
+                    final f = allFinishes[i];
+                    final elapsed = Duration(seconds: f.elapsedSeconds.toInt());
+                    final isFinished = f.letterScore == LetterScore.finished;
+                    final label = isFinished
+                        ? '${elapsed.inMinutes}:${(elapsed.inSeconds % 60).toString().padLeft(2, '0')}'
+                        : f.letterScore.name.toUpperCase();
+
+                    // Can undo if it's the last finish and within 30 seconds
+                    final canUndo =
+                        _lastFinishId == f.id &&
+                        _lastUndoDeadline != null &&
+                        ref.read(clockProvider)().isBefore(_lastUndoDeadline!);
+
+                    return Card(
+                      color: isFinished ? null : Colors.orange.shade50,
+                      child: ListTile(
+                        leading: CircleAvatar(
+                          backgroundColor: isFinished
+                              ? Colors.green
+                              : Colors.orange,
+                          child: Text(
+                            isFinished ? '${f.position}' : label[0],
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                         ),
-                      ),
-                      title: Text(
-                        '${f.sailNumber}${f.boatName.isNotEmpty ? ' — ${f.boatName}' : ''}',
-                        style: const TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      subtitle: Text(
-                        waiting.contains(f.id)
-                            ? '$label · saved on this phone'
-                            : label,
-                      ),
-                      trailing: canUndo
-                          ? IconButton(
-                              icon: const Icon(
-                                Icons.undo,
-                                color: Colors.orange,
-                              ),
-                              onPressed: () => _undoFinish(f),
-                            )
-                          : null,
-                    ),
-                  );
-                },
-              );
-            },
-          ),
-        ),
-
-        // Bottom actions
-        Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: SizedBox(
-                      height: 48,
-                      child: OutlinedButton.icon(
-                        onPressed: _confirmAbandon,
-                        icon: const Icon(
-                          Icons.cancel,
-                          color: Colors.red,
-                          size: 16,
+                        title: Text(
+                          '${f.sailNumber}${f.boatName.isNotEmpty ? ' — ${f.boatName}' : ''}',
+                          style: const TextStyle(fontWeight: FontWeight.bold),
                         ),
-                        label: const Text(
-                          'Abandon',
-                          softWrap: false,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: Colors.red, fontSize: 13),
+                        subtitle: Text(
+                          waiting.contains(f.id)
+                              ? '$label · saved on this phone'
+                              : label,
                         ),
-                        style: OutlinedButton.styleFrom(
-                          side: const BorderSide(color: Colors.red),
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                        ),
+                        trailing: canUndo
+                            ? IconButton(
+                                icon: const Icon(
+                                  Icons.undo,
+                                  color: Colors.orange,
+                                ),
+                                onPressed: () => _undoFinish(f),
+                              )
+                            : null,
                       ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    flex: 2,
-                    child: SizedBox(
-                      height: 48,
-                      child: FilledButton.icon(
-                        onPressed: _moveToReview,
-                        icon: const Icon(Icons.rate_review, size: 18),
-                        label: const Text(
-                          'Review Results',
-                          style: TextStyle(fontSize: 14),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              SizedBox(
-                width: double.infinity,
-                height: 40,
-                child: TextButton.icon(
-                  onPressed: _backToRunning,
-                  icon: const Icon(Icons.arrow_back, size: 16),
-                  label: const Text(
-                    'Back to Racing',
-                    style: TextStyle(fontSize: 12),
-                  ),
+                    );
+                  },
                 ),
+              ),
+              SliverToBoxAdapter(
+                child:
+                    // Bottom actions
+                    Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: SizedBox(
+                                  height: 48,
+                                  child: OutlinedButton.icon(
+                                    onPressed: _confirmAbandon,
+                                    icon: const Icon(
+                                      Icons.cancel,
+                                      color: Colors.red,
+                                      size: 16,
+                                    ),
+                                    label: const Text(
+                                      'Abandon',
+                                      softWrap: false,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: Colors.red,
+                                        fontSize: 13,
+                                      ),
+                                    ),
+                                    style: OutlinedButton.styleFrom(
+                                      side: const BorderSide(color: Colors.red),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                flex: 2,
+                                child: SizedBox(
+                                  height: 48,
+                                  child: FilledButton.icon(
+                                    onPressed: _crossings.isEmpty && !_moving
+                                        ? _moveToReview
+                                        : null,
+                                    icon: const Icon(
+                                      Icons.rate_review,
+                                      size: 18,
+                                    ),
+                                    label: const Text(
+                                      'Review Results',
+                                      style: TextStyle(fontSize: 14),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          SizedBox(
+                            width: double.infinity,
+                            height: 40,
+                            child: TextButton.icon(
+                              onPressed: _crossings.isEmpty && !_moving
+                                  ? _backToRunning
+                                  : null,
+                              icon: const Icon(Icons.arrow_back, size: 16),
+                              label: const Text(
+                                'Back to Racing',
+                                style: TextStyle(fontSize: 12),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
               ),
             ],
           ),
@@ -302,9 +351,8 @@ class _RcScoringStepState extends ConsumerState<RcScoringStep> {
 
   void _onFinishTap() {
     HapticFeedback.heavyImpact();
-    setState(() {
-      _pendingFinishTime = DateTime.now();
-    });
+    setState(() => _crossings.add(ref.read(clockProvider)()));
+    if (_scroll.hasClients) _scroll.jumpTo(0);
   }
 
   String get _raceStartId => widget.session.raceStartId ?? '';
@@ -312,32 +360,58 @@ class _RcScoringStepState extends ConsumerState<RcScoringStep> {
   FinishRecorder get _recorder =>
       ref.read(finishRecorderProvider(_raceStartId).notifier);
 
-  Future<void> _confirmFinishForBoat(String sailNumber, String boatName) async {
-    final finishedAt = _pendingFinishTime;
-    if (finishedAt == null) return;
+  Future<void> _confirmFinishForBoat(BoatCheckin boat) async {
+    if (_crossings.isEmpty) return;
+    // Consume just this tap immediately. A second crossing can be timed
+    // while the first write is still on the network.
+    final finishedAt = _crossings.first;
+    final order = ++_tapOrder;
+    setState(() => _crossings.removeAt(0));
+    if (_scroll.hasClients) _scroll.jumpTo(0);
     try {
       final saved = await _recorder.recordFinish(
-        sailNumber: sailNumber,
-        boatName: boatName,
+        sailNumber: boat.sailNumber,
+        boatName: boat.boatName,
+        boatCheckinId: boat.id,
         finishedAt: finishedAt,
         startTime: widget.session.startTime,
       );
-      if (!mounted) return;
+      if (!mounted || order != _tapOrder) return;
+      _undoTimer?.cancel();
+      _undoTimer = Timer(const Duration(seconds: 30), () {
+        if (mounted) setState(() => _lastFinishId = null);
+      });
       setState(() {
-        _pendingFinishTime = null;
         _lastFinishId = saved.id;
-        _lastUndoDeadline = DateTime.now().add(const Duration(seconds: 30));
+        _lastUndoDeadline = ref
+            .read(clockProvider)()
+            .add(const Duration(seconds: 30));
       });
     } on DuplicateFinishException catch (e) {
+      if (mounted) setState(() => _crossings.insert(0, finishedAt));
       _showDuplicate(e);
     } on RaceClosedException catch (e) {
       _showClosed(e);
+    } catch (_) {
+      _showSaveFailure(boat.sailNumber);
     }
+  }
+
+  void _showSaveFailure(String sail) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Could not save sail $sail. Check the result and use the paper sheet.',
+        ),
+        backgroundColor: Colors.red,
+      ),
+    );
   }
 
   void _showClosed(RaceClosedException e) {
     if (!mounted) return;
-    setState(() => _pendingFinishTime = null);
+    setState(_crossings.clear);
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(SnackBar(content: Text('$e'), backgroundColor: Colors.red));
@@ -352,28 +426,39 @@ class _RcScoringStepState extends ConsumerState<RcScoringStep> {
 
   Future<void> _recordSpecial(LetterScore score) async {
     final checkinsAsync = ref.read(eventCheckinsProvider(widget.session.id));
-    final checkins = checkinsAsync.value ?? [];
-
-    final selected = await showDialog<Map<String, String>>(
+    final checkins = ScoreSheet(
+      checkinsAsync.value ?? [],
+      ref.read(finishRecorderProvider(_raceStartId)),
+    ).unscored;
+    if (checkins.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No unscored boats are available.')),
+      );
+      return;
+    }
+    final selected = await showDialog<BoatCheckin>(
       context: context,
       builder: (dialogContext) => _BoatPickerDialog(
         title: score.name.toUpperCase(),
         checkins: checkins,
       ),
     );
-    if (selected == null) return;
+    if (selected == null || !mounted) return;
 
     try {
       await _recorder.recordCode(
-        sailNumber: selected['sailNumber']!,
-        boatName: selected['boatName'] ?? '',
+        sailNumber: selected.sailNumber,
+        boatName: selected.boatName,
+        boatCheckinId: selected.id,
         code: score,
-        at: DateTime.now(),
+        at: ref.read(clockProvider)(),
       );
     } on DuplicateFinishException catch (e) {
       _showDuplicate(e);
     } on RaceClosedException catch (e) {
       _showClosed(e);
+    } catch (_) {
+      _showSaveFailure(selected.sailNumber);
     }
   }
 
@@ -397,8 +482,21 @@ class _RcScoringStepState extends ConsumerState<RcScoringStep> {
         ],
       ),
     );
-    if (confirm == true) {
-      await _recorder.undo(record);
+    if (confirm == true && mounted) {
+      try {
+        await _recorder.undo(record);
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Could not undo the finish. Check the sheet before trying again.',
+              ),
+            ),
+          );
+        }
+        return;
+      }
       if (!mounted) return;
       setState(() {
         _lastFinishId = null;
@@ -458,32 +556,68 @@ class _RcScoringStepState extends ConsumerState<RcScoringStep> {
     }
   }
 
-  Future<void> _autoMoveToReview() async {
+  bool _readyForReview() {
+    final queue = ref.read(finishOutboxProvider);
+    final checkins = ref
+        .read(eventCheckinsProvider(widget.session.id))
+        .asData
+        ?.value;
+    final finishes = ref
+        .read(finishRecordsProvider(_raceStartId))
+        .asData
+        ?.value;
+    return !_moving &&
+        _crossings.isEmpty &&
+        _raceStartId.isNotEmpty &&
+        !queue.waiting.any((f) => f.raceStartId == _raceStartId) &&
+        queue.rejectedFor(_raceStartId).isEmpty &&
+        checkins != null &&
+        finishes != null &&
+        ScoreSheet(checkins, finishes).complete;
+  }
+
+  void _scheduleReview() {
     if (_autoReviewTriggered) return;
     _autoReviewTriggered = true;
-    // Show a snackbar and auto-transition after a short delay
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('All boats scored — moving to review...'),
-          duration: Duration(seconds: 2),
-        ),
-      );
-    }
-    await Future.delayed(const Duration(seconds: 2));
-    if (mounted) {
-      await ref.read(rcRaceRepositoryProvider).moveToReview(widget.session.id);
-    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('All boats scored — moving to review...'),
+        duration: Duration(seconds: 2),
+      ),
+    );
+    _reviewTimer = Timer(const Duration(seconds: 2), () {
+      if (mounted &&
+          ModalRoute.isCurrentOf(context) == true &&
+          _readyForReview()) {
+        _moveToReview();
+      }
+    });
   }
 
   Future<void> _backToRunning() async {
+    _reviewTimer?.cancel();
     await ref
         .read(rcRaceRepositoryProvider)
         .updateStatus(widget.session.id, RaceSessionStatus.running);
   }
 
   Future<void> _moveToReview() async {
-    await ref.read(rcRaceRepositoryProvider).moveToReview(widget.session.id);
+    if (_moving || _crossings.isNotEmpty) return;
+    _reviewTimer?.cancel();
+    setState(() => _moving = true);
+    try {
+      await ref.read(rcRaceRepositoryProvider).moveToReview(widget.session.id);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not open review. Reconnect and try again.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _moving = false);
+    }
   }
 }
 
@@ -527,7 +661,7 @@ class _PendingFinishCard extends StatelessWidget {
     required this.pendingTime,
     required this.startTime,
     required this.checkins,
-    required this.finishes,
+    required this.count,
     required this.onBoatSelected,
     required this.onCancel,
   });
@@ -535,19 +669,13 @@ class _PendingFinishCard extends StatelessWidget {
   final int position;
   final DateTime pendingTime;
   final DateTime? startTime;
-  final List checkins;
-  final List<FinishRecord> finishes;
-  final void Function(String sailNumber, String boatName) onBoatSelected;
+  final List<BoatCheckin> checkins;
+  final int count;
+  final ValueChanged<BoatCheckin> onBoatSelected;
   final VoidCallback onCancel;
 
   @override
   Widget build(BuildContext context) {
-    // Filter out boats that already finished
-    final finishedSails = finishes.map((f) => f.sailNumber).toSet();
-    final available = checkins
-        .where((c) => !finishedSails.contains(c.sailNumber))
-        .toList();
-
     final elapsed = startTime != null
         ? pendingTime.difference(startTime!).inSeconds
         : 0;
@@ -567,14 +695,15 @@ class _PendingFinishCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text(
-                'Position $position',
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 16,
+              Expanded(
+                child: Text(
+                  'Position $position',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
                 ),
               ),
-              const Spacer(),
               Text(
                 '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}',
                 style: const TextStyle(
@@ -586,6 +715,7 @@ class _PendingFinishCard extends StatelessWidget {
               const SizedBox(width: 8),
               IconButton(
                 icon: const Icon(Icons.close, size: 20),
+                tooltip: 'Discard this crossing',
                 onPressed: onCancel,
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(),
@@ -593,15 +723,19 @@ class _PendingFinishCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          const Text(
-            'Tap a boat:',
-            style: TextStyle(fontSize: 12, color: Colors.grey),
+          Text(
+            checkins.isEmpty
+                ? 'No unscored boats available'
+                : count > 1
+                ? '$count times waiting · Select the first boat'
+                : 'Select the boat that crossed',
+            style: const TextStyle(fontSize: 13, color: Colors.black87),
           ),
           const SizedBox(height: 4),
           Wrap(
             spacing: 6,
             runSpacing: 6,
-            children: available.map<Widget>((c) {
+            children: checkins.map<Widget>((c) {
               return ActionChip(
                 label: Text(
                   c.sailNumber,
@@ -611,43 +745,9 @@ class _PendingFinishCard extends StatelessWidget {
                   ),
                 ),
                 avatar: const Icon(Icons.sailing, size: 16),
-                onPressed: () => onBoatSelected(c.sailNumber, c.boatName),
+                onPressed: () => onBoatSelected(c),
               );
             }).toList(),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Shown while finishes taken without signal are still on this phone.
-class _WaitingBanner extends StatelessWidget {
-  const _WaitingBanner({required this.count});
-
-  final int count;
-
-  @override
-  Widget build(BuildContext context) {
-    final noun = count == 1 ? 'finish is' : 'finishes are';
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: Colors.amber.shade100,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.cloud_off, size: 18),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              '$count $noun saved on this phone and will send when '
-              'signal returns.',
-              style: const TextStyle(fontSize: 12),
-            ),
           ),
         ],
       ),
@@ -690,7 +790,7 @@ class _BoatPickerDialog extends StatelessWidget {
   const _BoatPickerDialog({required this.title, required this.checkins});
 
   final String title;
-  final List checkins;
+  final List<BoatCheckin> checkins;
 
   @override
   Widget build(BuildContext context) {
@@ -711,10 +811,7 @@ class _BoatPickerDialog extends StatelessWidget {
                 ),
               ),
               title: Text('${c.boatName} (${c.sailNumber})'),
-              onTap: () => Navigator.pop(context, {
-                'sailNumber': c.sailNumber as String,
-                'boatName': c.boatName as String,
-              }),
+              onTap: () => Navigator.pop(context, c),
             );
           },
         ),

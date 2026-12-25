@@ -138,7 +138,7 @@ each club needs a Firebase project, APNs key and Worker secrets. See
 
 ## 2026-12-16 · Offline finishes and tracks are kept on the phone
 
-Status: on branch `claude/offline-finishes-tracks`, not merged. Finishes get a
+Status: merged in PR #45. Finishes get a
 client-generated UUID and go to a SharedPreferences outbox when a save fails
 for lack of signal, so a resend is an idempotent upsert. A save the server
 refuses (Postgres or PostgREST error) is not queued; the RC is told to put
@@ -149,7 +149,7 @@ DNF. Consequence: queued data lives on one phone until it sends.
 
 ## 2026-12-24 · Google Analytics on the docs site only
 
-Status: on branch `add-google-analytics-site`, draft PR, not merged. The
+Status: merged in PR #47. The
 docs site (`site/`, served at `/docs/`) loads GA4 measurement ID
 G-Z80TDK5XGK from `site/src/layout.html`, with Google signals and ad
 personalization off. Custom events in `site/src/site.js` record only which
@@ -157,3 +157,17 @@ link or page was used, never typed input. The Flutter app, the web dashboard,
 the mobile entry page and `/watch/` are not tagged. The privacy page says so.
 Consequence: the website now sets analytics cookies; no CSP change was needed
 because neither the Worker nor the static assets send a CSP header today.
+
+## 2026-12-24 · Keep assigned finishes until the server confirms them
+
+Implemented on `codex/raceday-reliability`. This updates the December 16
+offline decision. Save the assigned result locally before the first network
+attempt. Keep a refusal separate from automatic retries so its timestamp
+survives a restart, even if no scoring screen was open. The committee can
+retry the original ID or explicitly discard the local copy. Unassigned
+crossing times remain in the Scoring screen until matched to a boat.
+
+Review checks a fresh race, roster of check-ins and finish sheet before
+confirmation and again before writing. Batch any confirmed DNFs together.
+The final event update is still a separate request. This reduces conflicts
+between phones but does not provide a database transaction across devices.
