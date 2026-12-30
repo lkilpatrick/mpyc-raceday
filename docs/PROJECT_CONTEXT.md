@@ -1,5 +1,10 @@
 # MPYC RaceDay
 
+The live MPYC 2027 calendar is in Supabase (`season_series`,
+`race_events`, `event_crew_slots`). The website and phones read the
+same rows. Keep calendar exports with contact details outside Git and
+app bundles. Use synthetic rows to test calendar imports.
+
 [Clubspot roster](CLUBSPOT.md) uses Supabase Vault, the clubspot-roster Edge
 Function and the web Sync Dashboard. No key is needed for sample preview.
 

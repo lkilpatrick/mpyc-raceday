@@ -1,4 +1,32 @@
-# RaceDay handoff · 2026-12-13
+# RaceDay handoff · 2026-12-29
+
+## MPYC 2027 schedule · `codex/mpyc-2027-schedule`
+
+**Codex · Razer PC · 2026-12-29 20:24 PST · from `origin/main` at `14f2873`**
+
+- **Live database complete.** Owner approved the calendar replacement and
+  cleanup of demo races, boats, incidents and maintenance. MPYC had only
+  two demo events. Exported the affected rows to a verified Windows
+  user-encrypted archive outside Git on Razer before changing anything.
+  Preserved members, all role grants, review login and boat, courses,
+  settings, on-water safety records, weather and audit history.
+- The Dec 17 schedule has 97 entries. The July 17–18 FYI regatta covers
+  two dates. Verified all 98 listings against the source, including 76
+  local times, 22 unspecified times, 13 series and 348 unassigned slots.
+  No member assignments or push messages. The clubhouse tab repeats the
+  calendar and is not an import source. The March 20 practicum time is TBD.
+- Tested the transaction in isolated PGlite with synthetic records and
+  the relevant schema, audit and notification triggers. Checked stale
+  exports, duplicates, partial input, rollback, reruns and isolation.
+  Rechecked every live field, cleanup and retained accounts. No schema
+  changes. **Do not reimport** or run the demo seeds against production.
+- WIP on the app. Remove the old CSV and fictional public archive entries,
+  handle paired dates, and verify calendar views. Flutter pub get passed
+  on 3.38.5. Remaining CI and device builds pending. Main needs approval.
+  Keep the existing Razer firebase.json edit and the independent
+  `codex/raceday-reliability` branch untouched.
+
+---
 
 ## Branch checkpoint (`add-google-analytics-site`)
 
