@@ -20,9 +20,13 @@
   exports, duplicates, partial input, rollback, reruns and isolation.
   Rechecked every live field, cleanup and retained accounts. No schema
   changes. **Do not reimport** or run the demo seeds against production.
-- WIP on the app. Remove the old CSV and fictional public archive entries,
-  handle paired dates, and verify calendar views. Flutter pub get passed
-  on 3.38.5. Remaining CI and device builds pending. Main needs approval.
+- **20:42 PST · Public replays.** Moved three fictional December races
+  into test fixtures. The public archive uses only club publications.
+  Kept the standalone Course 29 simulator. Excluded a stale fixture from
+  Worker staging. Weather tests and all 46 Worker tests passed, including
+  empty, unavailable and published archives.
+- WIP on the Flutter calendar and builds. Flutter pub get passed on 3.38.5.
+  Main needs approval. The Worker changes are on this branch only.
   Keep the existing Razer firebase.json edit and the independent
   `codex/raceday-reliability` branch untouched.
 

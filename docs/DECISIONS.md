@@ -11,9 +11,11 @@ The verified pre-change archive covers both old races, which were demos.
 Removed only the identified test records. The reviewer and Role Test
 grants remain active. A later access review is separate from the calendar.
 
-## Public season replay archive
+## 2026-12-29 · Public season replay archive
 
-Keep the three fictional December tracks as MPYC Worker assets.
+The season change retires the fictional December races from the public
+catalog. Keep those tracks in the test suite and the optional Course 29
+simulator on its own page.
 On live data, RC chairs and web admins explicitly publish finalized
 events. Store a separate snapshot, with per-race boat aliases and
 20-second positions confined to the race window. Remove the snapshot

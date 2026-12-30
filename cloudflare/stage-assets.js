@@ -9,7 +9,9 @@ const docs = new URL("../site/dist/", import.meta.url);
 for (const name of ["index.html", "main.dart.js", "flutter_bootstrap.js"]) {
   accessSync(new URL(name, source));
 }
-const safe = path => !/^(?:\.env|service-account)|\.(?:csv|xlsx?|key|pem|map)$/i.test(basename(path));
+// A reused Flutter output directory may still have the retired demo archive.
+const safe = path => basename(path) !== "december-replays.json" &&
+  !/^(?:\.env|service-account)|\.(?:csv|xlsx?|key|pem|map)$/i.test(basename(path));
 // Only clear this script's generated copy. Keep the Flutter build intact.
 rmSync(target, { recursive: true, force: true });
 cpSync(source, target, { recursive: true, filter: safe });
