@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import 'package:raceday_domain/data.dart' as d;
 
 import '../../../../core/backend_providers.dart';
+import '../../../../core/clock.dart';
 import '../../../../core/race_day_providers.dart';
 
 import '../../../app_mode/data/app_mode.dart';
@@ -830,6 +831,8 @@ class _UpcomingRacesCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final docs = ref.watch(nextEventsProvider).value ?? const <d.RaceEvent>[];
+    final now = ref.watch(clockProvider)();
+    final today = DateTime.utc(now.year, now.month, now.day);
     return Builder(
       builder: (context) {
         if (docs.isEmpty) return const SizedBox.shrink();
@@ -840,16 +843,22 @@ class _UpcomingRacesCard extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Row(
+                Row(
                   children: [
-                    Icon(Icons.event, color: Colors.teal, size: 20),
-                    SizedBox(width: 6),
-                    Text(
-                      'Upcoming Races',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
+                    const Icon(Icons.event, color: Colors.teal, size: 20),
+                    const SizedBox(width: 6),
+                    const Expanded(
+                      child: Text(
+                        'Upcoming events',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                        ),
                       ),
+                    ),
+                    TextButton(
+                      onPressed: () => context.push('/schedule'),
+                      child: const Text('Calendar'),
                     ),
                   ],
                 ),
@@ -857,8 +866,14 @@ class _UpcomingRacesCard extends ConsumerWidget {
                 ...docs.map((doc) {
                   final name = doc.name;
                   final ts = doc.eventDate;
-                  const series = '';
-                  final daysAway = ts.difference(DateTime.now()).inDays;
+                  // Count calendar dates, not 24-hour periods from this instant.
+                  final daysAway = DateTime.utc(ts.year, ts.month, ts.day)
+                      .difference(today).inDays;
+                  final minutes = doc.startTime;
+                  final time = minutes == null
+                      ? 'Time not listed'
+                      : TimeOfDay(hour: minutes ~/ 60, minute: minutes % 60)
+                            .format(context);
 
                   return InkWell(
                     onTap: () => context.push('/schedule/event/${doc.id}'),
@@ -906,14 +921,12 @@ class _UpcomingRacesCard extends ConsumerWidget {
                                     fontSize: 13,
                                   ),
                                 ),
-                                if (series.isNotEmpty)
-                                  Text(
-                                    series,
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      color: Colors.grey,
-                                    ),
+                                Text(
+                                  time,
+                                  style: const TextStyle(
+                                    fontSize: 12,
                                   ),
+                                ),
                               ],
                             ),
                           ),

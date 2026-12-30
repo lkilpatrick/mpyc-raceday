@@ -188,8 +188,9 @@ here can't be chosen on race day.
 
 ![The season calendar](../../site/src/img/dashboard/season-calendar.jpg)
 
-**Season Calendar** shows a month at a time with the upcoming events beside
-it. **Today** jumps back to the current month.
+**Season Calendar** shows a month at a time with upcoming events beside
+it. If the current month has no events, it opens on the next scheduled
+month. **Today** jumps back to the current month.
 
 ### Add events one at a time
 
@@ -204,15 +205,19 @@ choose **Save**, or **Delete Event**.
 
 ![Import Calendar](../../site/src/img/admin/import-calendar.jpg)
 
-1. Choose **Import**. The importer takes a .csv file. If your schedule is a
-   spreadsheet, save it as CSV first.
+1. Choose **Import**. Export just the race schedule tab as a CSV file.
+   Keep the file private if it contains contact details.
 2. **Upload CSV:** choose **Choose .csv file**. The dialog shows how many rows
    it read.
 3. **Column Mapping:** match your columns to Title, Start Date, Start Time,
    Description, Location, Contact, Race Committee, RC Fleet and Extra Info.
-4. **Validation Preview:** check the rows before anything is saved. Fix the
-   file and upload it again if dates or titles look wrong.
-5. **Confirm & Import** saves the events.
+4. In **Validation Preview**, check the event count. A weekend listed as
+   `July 17 & 18, 2027` creates an entry for each day. Fix invalid dates,
+   times or duplicate title and date pairs in the file and upload it again.
+5. **Confirm & Import** saves the events. Existing events with the same
+   title and date keep their status, notes and crew assignments. Use
+   `TBD` to withdraw a scheduled start time. Events marked `FYI only` in
+   the title appear on the calendar without new RC duty slots.
 
 **Export** downloads the calendar.
 

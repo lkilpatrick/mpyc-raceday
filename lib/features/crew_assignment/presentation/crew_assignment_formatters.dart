@@ -2,6 +2,26 @@ import 'package:flutter/material.dart';
 
 import '../domain/crew_assignment_repository.dart';
 
+List<String> calendarSeries(Iterable<RaceEvent> events) => {
+  for (final e in events)
+    if (e.seriesName.isNotEmpty) e.seriesName,
+}.toList()..sort();
+
+/// Between seasons open on the next event instead of an empty month.
+/// Keep the current month visible when it contains any club listings.
+DateTime calendarMonth(Iterable<RaceEvent> events, DateTime today) {
+  final current = DateTime(today.year, today.month);
+  DateTime? next;
+  for (final event in events) {
+    if (DateUtils.isSameMonth(event.date, current)) return current;
+    if (event.date.isAfter(current) &&
+        (next == null || event.date.isBefore(next))) {
+      next = event.date;
+    }
+  }
+  return next == null ? current : DateTime(next.year, next.month);
+}
+
 String roleLabel(CrewRole role) {
   switch (role) {
     case CrewRole.pro:

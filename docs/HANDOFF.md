@@ -33,8 +33,17 @@
   directly on days when the clocks change.
   The parser matched all 98 live entries. Passed Flutter pub get on 3.38.5,
   534 app tests and 32 domain, 5 UI and 11 Supabase package tests.
-- WIP on calendar navigation and final build verification.
-  Main needs approval. The Worker changes are on this branch only.
+- **20:49 PST · Calendar views.** Open the next month with events when
+  this month is empty. Filters use the club's series. Added More > Season
+  Calendar and an Onshore shortcut. Tested every listing at 320×568 on
+  mobile and 1050×525 on web, plus mobile navigation to an event and back.
+  Rechecked the unchanged source sheet and all 98 records in production.
+- Flutter analyze clean. Passed 534 app tests, the package and Worker
+  suites above, 5 Edge Function tests and 8 docs tests. Release web and
+  Android debug builds passed. Verified both builds and Worker staging
+  exclude the old CSV and replay fixture and retain the PDFs and horn.
+  iOS requires a Mac. Mobile navigation needs a future app release.
+- Main needs approval. The Worker changes are on this branch only.
   Keep the existing Razer firebase.json edit and the independent
   `codex/raceday-reliability` branch untouched.
 

@@ -17,7 +17,7 @@ class EventManagementPage extends ConsumerStatefulWidget {
 }
 
 class _EventManagementPageState extends ConsumerState<EventManagementPage> {
-  String _seriesFilter = 'All';
+  String _seriesFilter = '';
   EventStatus? _statusFilter;
   DateTimeRange? _range;
   String _crewMemberFilter = '';
@@ -27,6 +27,8 @@ class _EventManagementPageState extends ConsumerState<EventManagementPage> {
   @override
   Widget build(BuildContext context) {
     final eventsAsync = ref.watch(upcomingEventsProvider);
+    final series = calendarSeries(eventsAsync.value ?? const []);
+    final selectedSeries = series.contains(_seriesFilter) ? _seriesFilter : '';
 
     return Column(
       children: [
@@ -35,19 +37,13 @@ class _EventManagementPageState extends ConsumerState<EventManagementPage> {
           runSpacing: 8,
           children: [
             DropdownButton<String>(
-              value: _seriesFilter,
-              items: const [
-                DropdownMenuItem(value: 'All', child: Text('All Series')),
-                DropdownMenuItem(
-                  value: 'Spring Series',
-                  child: Text('Spring Series'),
-                ),
-                DropdownMenuItem(
-                  value: 'Summer Series',
-                  child: Text('Summer Series'),
-                ),
+              value: selectedSeries,
+              items: [
+                const DropdownMenuItem(value: '', child: Text('All Series')),
+                for (final name in series)
+                  DropdownMenuItem(value: name, child: Text(name)),
               ],
-              onChanged: (v) => setState(() => _seriesFilter = v ?? 'All'),
+              onChanged: (v) => setState(() => _seriesFilter = v ?? ''),
             ),
             DropdownButton<EventStatus?>(
               value: _statusFilter,
@@ -106,7 +102,9 @@ class _EventManagementPageState extends ConsumerState<EventManagementPage> {
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (e, _) => Center(child: Text('Error: $e')),
             data: (events) {
-              final filtered = events.where(_matchesFilter).toList();
+              final filtered = events
+                  .where((e) => _matchesFilter(e, selectedSeries))
+                  .toList();
               return DataTable2(
                 columns: const [
                   DataColumn2(label: Text('Date')),
@@ -175,11 +173,11 @@ class _EventManagementPageState extends ConsumerState<EventManagementPage> {
     );
   }
 
-  bool _matchesFilter(RaceEvent event) {
+  bool _matchesFilter(RaceEvent event, String selectedSeries) {
     // Open on upcoming events; past ones only when asked for (or when the
     // user picked a date range that covers them).
     if (!_showPast && _range == null && isPastEvent(event)) return false;
-    if (_seriesFilter != 'All' && event.seriesName != _seriesFilter) {
+    if (selectedSeries.isNotEmpty && event.seriesName != selectedSeries) {
       return false;
     }
     if (_statusFilter != null && event.status != _statusFilter) return false;
