@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:mpyc_raceday/core/clock.dart';
 import 'package:mpyc_raceday/core/club_branding_provider.dart';
 import 'package:mpyc_raceday/core/theme.dart';
 
 import '../../domain/crew_assignment_repository.dart';
+import '../crew_assignment_formatters.dart';
 import '../crew_assignment_providers.dart';
 import 'calendar_import_dialog.dart';
 import 'csv_download_stub.dart'
@@ -19,33 +21,30 @@ class SeasonCalendarPage extends ConsumerStatefulWidget {
 }
 
 class _SeasonCalendarPageState extends ConsumerState<SeasonCalendarPage> {
-  DateTime _focusedMonth = DateTime(DateTime.now().year, DateTime.now().month);
+  DateTime? _focusedMonth;
   RaceEvent? _selectedEvent;
 
-  void _prevMonth() {
+  void _showMonth(DateTime month) {
     setState(() {
-      _focusedMonth = DateTime(_focusedMonth.year, _focusedMonth.month - 1);
+      _focusedMonth = DateTime(month.year, month.month);
       _selectedEvent = null;
     });
   }
 
-  void _nextMonth() {
+  void _selectEvent(RaceEvent event) {
     setState(() {
-      _focusedMonth = DateTime(_focusedMonth.year, _focusedMonth.month + 1);
-      _selectedEvent = null;
+      _focusedMonth = DateTime(event.date.year, event.date.month);
+      _selectedEvent = event;
     });
   }
 
-  void _goToToday() {
-    setState(() {
-      _focusedMonth = DateTime(DateTime.now().year, DateTime.now().month);
-      _selectedEvent = null;
-    });
-  }
+  void _goToToday() => _showMonth(ref.read(clockProvider)());
 
   @override
   Widget build(BuildContext context) {
     final eventsAsync = ref.watch(upcomingEventsProvider);
+    final month = _focusedMonth ??
+        calendarMonth(eventsAsync.value ?? const [], ref.watch(clockProvider)());
     final theme = Theme.of(context);
 
     return Column(
@@ -55,32 +54,44 @@ class _SeasonCalendarPageState extends ConsumerState<SeasonCalendarPage> {
           padding: const EdgeInsets.only(bottom: 12),
           child: Row(
             children: [
-              // Month navigation
-              IconButton(
-                onPressed: _prevMonth,
-                icon: const Icon(Icons.chevron_left),
-                tooltip: 'Previous month',
-              ),
-              GestureDetector(
-                onTap: _goToToday,
-                child: Text(
-                  DateFormat.yMMMM().format(_focusedMonth),
-                  style: theme.textTheme.headlineSmall
-                      ?.copyWith(fontWeight: FontWeight.bold),
+              Expanded(
+                child: Row(
+                  children: [
+                    IconButton(
+                      onPressed: () =>
+                          _showMonth(DateUtils.addMonthsToMonthDate(month, -1)),
+                      icon: const Icon(Icons.chevron_left),
+                      tooltip: 'Previous month',
+                    ),
+                    Flexible(
+                      child: GestureDetector(
+                        onTap: _goToToday,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            DateFormat.yMMMM().format(month),
+                            style: theme.textTheme.headlineSmall
+                                ?.copyWith(fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () =>
+                          _showMonth(DateUtils.addMonthsToMonthDate(month, 1)),
+                      icon: const Icon(Icons.chevron_right),
+                      tooltip: 'Next month',
+                    ),
+                    const SizedBox(width: 8),
+                    OutlinedButton.icon(
+                      onPressed: _goToToday,
+                      icon: const Icon(Icons.today, size: 18),
+                      label: const Text('Today'),
+                    ),
+                  ],
                 ),
               ),
-              IconButton(
-                onPressed: _nextMonth,
-                icon: const Icon(Icons.chevron_right),
-                tooltip: 'Next month',
-              ),
               const SizedBox(width: 8),
-              OutlinedButton.icon(
-                onPressed: _goToToday,
-                icon: const Icon(Icons.today, size: 18),
-                label: const Text('Today'),
-              ),
-              const Spacer(),
               // Actions
               FilledButton.icon(
                 onPressed: () => _showAddEventDialog(null),
@@ -120,11 +131,10 @@ class _SeasonCalendarPageState extends ConsumerState<SeasonCalendarPage> {
                   child: Card(
                     clipBehavior: Clip.antiAlias,
                     child: _MonthGrid(
-                      month: _focusedMonth,
+                      month: month,
                       events: events,
                       selectedEvent: _selectedEvent,
-                      onEventTap: (e) =>
-                          setState(() => _selectedEvent = e),
+                      onEventTap: _selectEvent,
                       onDayDoubleTap: _showAddEventDialog,
                     ),
                   ),
@@ -144,8 +154,7 @@ class _SeasonCalendarPageState extends ConsumerState<SeasonCalendarPage> {
                         )
                       : _UpcomingEventsCard(
                           events: events,
-                          onEventTap: (e) =>
-                              setState(() => _selectedEvent = e),
+                          onEventTap: _selectEvent,
                         ),
                 ),
               ],
@@ -178,7 +187,7 @@ class _SeasonCalendarPageState extends ConsumerState<SeasonCalendarPage> {
     if (result == null) return;
     final repo = ref.read(crewAssignmentRepositoryProvider);
     await repo.saveEvent(result);
-    setState(() => _selectedEvent = result);
+    if (mounted) _selectEvent(result);
   }
 
   Future<void> _confirmDeleteEvent(RaceEvent event) async {
@@ -509,38 +518,47 @@ class _EventDetailCard extends StatelessWidget {
               ],
             ),
             const Divider(),
-            _detailRow(Icons.calendar_today,
-                DateFormat.yMMMMEEEEd().format(event.date)),
-            if (event.startTime != null)
-              _detailRow(Icons.access_time, event.startTime!.format(context)),
-            if (event.seriesName.isNotEmpty)
-              _detailRow(Icons.category, event.seriesName),
-            if (event.location.isNotEmpty)
-              _detailRow(Icons.location_on, event.location),
-            if (event.description.isNotEmpty)
-              _detailRow(Icons.description, event.description),
-            if (event.contact.isNotEmpty)
-              _detailRow(Icons.person, event.contact),
-            if (event.rcFleet.isNotEmpty)
-              _detailRow(Icons.sailing, 'RC Fleet: ${event.rcFleet}'),
-            if (event.raceCommittee.isNotEmpty)
-              _detailRow(Icons.groups, 'RC: ${event.raceCommittee}'),
-            if (event.extraInfo.isNotEmpty)
-              _detailRow(Icons.info_outline, event.extraInfo),
-            if (event.notes != null && event.notes!.isNotEmpty)
-              _detailRow(Icons.note, event.notes!),
-            const SizedBox(height: 8),
-            _statusChip(event.status),
-            if (event.status == EventStatus.completed)
-              OutlinedButton.icon(
-                onPressed: () => context.push(Uri(
-                  path: '/race-replay/${event.id}',
-                  queryParameters: {'name': event.name},
-                ).toString()),
-                icon: const Icon(Icons.replay, size: 16),
-                label: const Text('Race Replay'),
+            Expanded(
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _detailRow(Icons.calendar_today,
+                        DateFormat.yMMMMEEEEd().format(event.date)),
+                    _detailRow(Icons.access_time,
+                        event.startTime?.format(context) ?? 'Time not listed'),
+                    if (event.seriesName.isNotEmpty)
+                      _detailRow(Icons.category, event.seriesName),
+                    if (event.location.isNotEmpty)
+                      _detailRow(Icons.location_on, event.location),
+                    if (event.description.isNotEmpty)
+                      _detailRow(Icons.description, event.description),
+                    if (event.contact.isNotEmpty)
+                      _detailRow(Icons.person, event.contact),
+                    if (event.rcFleet.isNotEmpty)
+                      _detailRow(Icons.sailing, 'RC Fleet: ${event.rcFleet}'),
+                    if (event.raceCommittee.isNotEmpty)
+                      _detailRow(Icons.groups, 'RC: ${event.raceCommittee}'),
+                    if (event.extraInfo.isNotEmpty)
+                      _detailRow(Icons.info_outline, event.extraInfo),
+                    if (event.notes != null && event.notes!.isNotEmpty)
+                      _detailRow(Icons.note, event.notes!),
+                    const SizedBox(height: 8),
+                    _statusChip(event.status),
+                    if (event.status == EventStatus.completed)
+                      OutlinedButton.icon(
+                        onPressed: () => context.push(Uri(
+                          path: '/race-replay/${event.id}',
+                          queryParameters: {'name': event.name},
+                        ).toString()),
+                        icon: const Icon(Icons.replay, size: 16),
+                        label: const Text('Race Replay'),
+                      ),
+                  ],
+                ),
               ),
-            const Spacer(),
+            ),
+            const SizedBox(height: 8),
             Row(
               children: [
                 Expanded(

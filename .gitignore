@@ -105,6 +105,10 @@ service-account-key.json
 
 
 
+# Club calendar exports contain contact details.
+/assets/racecalendar/*.csv
+/assets/racecalendar/*.xls*
+
 # Cloudflare Worker & Supabase
 cloudflare/node_modules/
 cloudflare/dist/

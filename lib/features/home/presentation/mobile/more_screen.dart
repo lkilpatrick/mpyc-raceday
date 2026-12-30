@@ -29,6 +29,12 @@ class MoreScreen extends ConsumerWidget {
         ),
         const Divider(),
         _MoreItem(
+          icon: Icons.calendar_month,
+          label: 'Season Calendar',
+          subtitle: 'Browse race dates, start times and series',
+          onTap: () => context.push('/schedule'),
+        ),
+        _MoreItem(
           icon: Icons.gavel,
           label: 'Racing Rules',
           subtitle: 'RRS reference & situation advisor',

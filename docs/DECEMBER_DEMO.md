@@ -42,11 +42,10 @@ membership. Use sample preview only. No Clubspot key is needed.
 
 ## Public archive
 
-[Past race replays](https://mpyc-raceday.app/watch/?replays=1) on MPYC
-contains the three fictional replays as static files. Guests can select
-a season and race, play, scrub, or step by 20 seconds. The looping demo
-has its own link on the same page. The deployment fixtures contain only
-the three completed demo races and their course and boat data.
+[Past race replays](https://mpyc-raceday.app/watch/?replays=1) lists races
+the club has published. The fictional December tracks live in
+`cloudflare/test/fixtures/` for automated tests. The looping Course 29 demo
+has its own link on the same page.
 
 To publish a recorded race, open its event details after finalizing it
 and choose **Public replay** as an RC chair or web administrator. The
@@ -104,7 +103,7 @@ python -m http.server 8175 --bind 127.0.0.1 --directory build/web
 
 On macOS use `python3` for both Python commands and run Flutter 3.38.5 through mise.
 The local static files stand in for an idle broadcast and an empty published
-catalog. The three bundled replays and the Course 29 link still work. Never
+catalog. The separate Course 29 link still works. Never
 deploy this local build. Use a fresh output directory for the release.
 
 Sign in at [Local web app](http://127.0.0.1:8175/). In Season Calendar,

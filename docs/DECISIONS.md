@@ -1,8 +1,21 @@
 # RaceDay decision log
 
-## Public season replay archive
+## 2026-12-29 · MPYC season change · Owner approved and applied
 
-Keep the three fictional December tracks as MPYC Worker assets.
+Use the racing tab as the schedule of record. Its dates are club-local,
+one entry per day, including both days of the two-day FYI regatta. Leave
+unspecified times unset. Keep contacts and RC notes on the event without
+granting anyone access. FYI-only listings need no duty slots.
+
+The verified pre-change archive covers both old races, which were demos.
+Removed only the identified test records. The reviewer and Role Test
+grants remain active. A later access review is separate from the calendar.
+
+## 2026-12-29 · Public season replay archive
+
+The season change retires the fictional December races from the public
+catalog. Keep those tracks in the test suite and the optional Course 29
+simulator on its own page.
 On live data, RC chairs and web admins explicitly publish finalized
 events. Store a separate snapshot, with per-race boat aliases and
 20-second positions confined to the race window. Remove the snapshot

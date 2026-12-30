@@ -200,7 +200,8 @@ final boatChatProvider = StreamProvider.autoDispose
 
 /// The next event from today on (today's included), or null.
 final nextEventProvider = StreamProvider.autoDispose<RaceEvent?>((ref) {
-  final now = DateTime.now();
+  refreshAtMidnight(ref);
+  final now = ref.watch(clockProvider)();
   return _withClub(
     ref,
     (clubId) => ref
@@ -210,13 +211,14 @@ final nextEventProvider = StreamProvider.autoDispose<RaceEvent?>((ref) {
           from: DateTime(now.year, now.month, now.day),
           to: DateTime(now.year + 1, now.month, now.day),
         )
-        .map((e) => e.isEmpty ? null : e.first),
+        .map((events) => events.where((e) => !isFyiOnly(e.name)).firstOrNull),
   );
 });
 
 /// The next [3] events from now on.
 final nextEventsProvider = StreamProvider.autoDispose<List<RaceEvent>>((ref) {
-  final now = DateTime.now();
+  refreshAtMidnight(ref);
+  final now = ref.watch(clockProvider)();
   return _withClub(
     ref,
     (clubId) => ref

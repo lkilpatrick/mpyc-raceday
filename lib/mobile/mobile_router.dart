@@ -20,6 +20,7 @@ import 'package:mpyc_raceday/features/courses/presentation/mobile/fleet_broadcas
 import 'package:mpyc_raceday/features/crew/presentation/mobile/crew_incident_screen.dart';
 import 'package:mpyc_raceday/features/crew/presentation/mobile/crew_profile_screen.dart';
 import 'package:mpyc_raceday/features/crew_assignment/presentation/mobile/event_detail_screen.dart';
+import 'package:mpyc_raceday/features/crew_assignment/presentation/mobile/full_calendar_screen.dart';
 import 'package:mpyc_raceday/features/demo/presentation/demo_mode_screen.dart';
 import 'package:mpyc_raceday/features/incidents/presentation/mobile/incident_detail_screen.dart';
 import 'package:mpyc_raceday/features/incidents/presentation/mobile/incident_list_screen.dart';
@@ -110,6 +111,10 @@ final GoRouter mobileRouter = GoRouter(
     GoRoute(
       path: '/more',
       builder: (context, state) => const MobileShell(initialIndex: 4),
+    ),
+    GoRoute(
+      path: '/schedule',
+      builder: (context, state) => const FullCalendarScreen(),
     ),
     GoRoute(
       path: '/schedule/event/:eventId',

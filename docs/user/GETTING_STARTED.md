@@ -47,6 +47,11 @@ current mode. Tap it to switch. You only see the modes your roles allow.
 Race Committee mode appears on the day you are assigned to RC duty, and at
 any time for RC Chairs and Web Admins.
 
+Open **More > Season Calendar** in any mode. Choose a series or browse
+by month. A dot marks each event. Tap a date, then an event to see the
+start time, location and crew. Onshore viewers can also tap **Calendar**
+on Home.
+
 ## 4. Allow permissions
 
 The app asks for these on a phone. Each one has a reason:

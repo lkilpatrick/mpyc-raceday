@@ -11,7 +11,7 @@ export function replayFrame(replay, seconds) {
   });
 }
 
-export function mountReplays({ $, chart, element, clock, color }, selectedId) {
+export async function mountReplays({ $, chart, element, clock, color }, selectedId) {
   const replayFetch = (url) => fetch(url, { signal: AbortSignal.timeout(8000) })
     .then((r) => { if (!r.ok) throw Error("Replay unavailable"); return r.json(); });
   const season = $("replay-season"), race = $("replay-race"), scrubber = $("replay-time");
@@ -60,7 +60,7 @@ export function mountReplays({ $, chart, element, clock, color }, selectedId) {
     $("count").textContent = "";
     $("title").textContent = entry.title;
     try {
-      const data = entry.boats ? entry : await replayFetch("/api/replays?race=" + encodeURIComponent(id));
+      const data = await replayFetch("/api/replays?race=" + encodeURIComponent(id));
       if (request !== selection) return;
       if (!data?.boats?.length) throw Error("Replay unavailable");
       replay = data;
@@ -69,7 +69,7 @@ export function mountReplays({ $, chart, element, clock, color }, selectedId) {
       $("course").textContent = replay.marks.map((m) => m.code).join(" → ");
       $("notice").hidden = true;
       $("replay-controls").hidden = false;
-      $("note").textContent = entry.boats ? "Simulated boats and results." : "Published race positions use anonymous boat numbers.";
+      $("note").textContent = "Published race positions use anonymous boat numbers.";
       history.replaceState(null, "", "?replays=1&race=" + encodeURIComponent(id));
       draw();
     } catch {
@@ -80,7 +80,7 @@ export function mountReplays({ $, chart, element, clock, color }, selectedId) {
     race.replaceChildren(...catalog.filter((item) => item.season === current).map((item) =>
       new Option(item.date + " · " + item.title, item.id)));
     if ([...race.options].some((option) => option.value === raceId)) race.value = raceId;
-    open(race.value);
+    return open(race.value);
   }
   function jump(target) {
     if (!replay) return;
@@ -112,16 +112,21 @@ export function mountReplays({ $, chart, element, clock, color }, selectedId) {
   $("timerTitle").textContent = "REPLAY CLOCK";
   $("live-link").hidden = false;
   $("demoLink").hidden = false;
-  Promise.allSettled([replayFetch("./december-replays.json"), replayFetch("/api/replays")]).then(([demos, real]) => {
-    const data = (result) => result.status === "fulfilled" && Array.isArray(result.value) ? result.value : [];
-    catalog = [...data(demos), ...data(real)];
-    if (!catalog.length) {
-      $("notice").textContent = "No public replays are available.";
-      return;
-    }
-    $("replay-picker").hidden = false;
-    for (const name of new Set(catalog.map((item) => item.season))) season.add(new Option(name));
-    season.value = catalog.find((item) => item.id === selectedId)?.season ?? catalog[0].season;
-    chooseSeason(season.value, selectedId);
-  });
+  $("replay-picker").hidden = true;
+  $("replay-controls").hidden = true;
+  try {
+    catalog = await replayFetch("/api/replays");
+    if (!Array.isArray(catalog)) throw Error("Invalid catalog");
+  } catch {
+    $("notice").textContent = "The replay archive is unavailable. Please try again later.";
+    return;
+  }
+  if (!catalog.length) {
+    $("notice").textContent = "No races have been published yet.";
+    return;
+  }
+  $("replay-picker").hidden = false;
+  for (const name of new Set(catalog.map((item) => item.season))) season.add(new Option(name));
+  season.value = catalog.find((item) => item.id === selectedId)?.season ?? catalog[0].season;
+  return chooseSeason(season.value, selectedId);
 }

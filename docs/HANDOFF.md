@@ -1,4 +1,65 @@
-# RaceDay handoff · 2026-12-13
+# RaceDay handoff · 2026-12-29
+
+## MPYC 2027 schedule · `codex/mpyc-2027-schedule`
+
+**Codex · Razer PC · 2026-12-29 20:24 PST · from `origin/main` at `14f2873`**
+
+- **Live database complete.** Owner approved the calendar replacement and
+  cleanup of demo races, boats, incidents and maintenance. MPYC had only
+  two demo events. Exported the affected rows to a verified Windows
+  user-encrypted archive outside Git on Razer before changing anything.
+  Preserved members, all role grants, review login and boat, courses,
+  settings, on-water safety records, weather and audit history.
+- The Dec 17 schedule has 97 entries. The July 17–18 FYI regatta covers
+  two dates. Verified all 98 listings against the source, including 76
+  local times, 22 unspecified times, 13 series and 348 unassigned slots.
+  No member assignments or push messages. The clubhouse tab repeats the
+  calendar and is not an import source. The March 20 practicum time is TBD.
+- Tested the transaction in isolated PGlite with synthetic records and
+  the relevant schema, audit and notification triggers. Checked stale
+  exports, duplicates, partial input, rollback, reruns and isolation.
+  Rechecked every live field, cleanup and retained accounts. No schema
+  changes. **Do not reimport** or run the demo seeds against production.
+- **20:42 PST · Public replays.** Moved three fictional December races
+  into test fixtures. The public archive uses only club publications.
+  Kept the standalone Course 29 simulator. Excluded a stale fixture from
+  Worker staging. Weather tests and all 46 Worker tests passed, including
+  empty, unavailable and published archives.
+- **20:46 PST · Calendar imports.** Removed the old export from Flutter.
+  The preview and import both expand weekend dates. Repeated rows, invalid
+  dates and invalid times block confirmation. An explicit TBD can retract a
+  scheduled time. Preserve status, notes and crew on matching events.
+  FYI-only listings stay out of race-day selection. Construct local starts
+  directly on days when the clocks change.
+  The parser matched all 98 live entries. Passed Flutter pub get on 3.38.5,
+  534 app tests and 32 domain, 5 UI and 11 Supabase package tests.
+- **20:49 PST · Calendar views.** Open the next month with events when
+  this month is empty. Filters use the club's series. Added More > Season
+  Calendar and an Onshore shortcut. Tested every listing at 320×568 on
+  mobile and 1050×525 on web, plus mobile navigation to an event and back.
+  Rechecked the unchanged source sheet and all 98 records in production.
+- Flutter analyze clean. Passed 534 app tests, the package and Worker
+  suites above, 5 Edge Function tests and 8 docs tests. Release web and
+  Android debug builds passed. Verified both builds and Worker staging
+  exclude the old CSV and replay fixture and retain the PDFs and horn.
+  iOS requires a Mac. Mobile navigation needs a future app release.
+- **20:58 PST · Web live.** Both checks passed on draft PR #48 at
+  `0ab60c4`. Deployed that commit from the development branch for the
+  approved MPYC update via [Cloudflare run 52682520955](https://github.com/lkilpatrick/mpyc-raceday/actions/runs/52682520955).
+  Verified production health, calendar code, updated guide and replay
+  module. The old sample URL serves no JSON. Confirmed January 2027 and
+  the Jan 10 2 pm start in the signed-in web calendar in Chrome. Confirmed
+  an empty public replay list with the separate demo link still available.
+  Verified the encrypted archive and source copy and removed temporary
+  plaintext copies on Razer.
+- **Main remains at `14f2873`.** Owner approval is still needed to merge
+  [PR #48](https://github.com/lkilpatrick/mpyc-raceday/pull/48). An unrelated
+  deployment from main before that merge could restore the old web code.
+  The live database will retain the 2027 schedule.
+  Keep the existing Razer firebase.json edit and the independent
+  `codex/raceday-reliability` branch untouched.
+
+---
 
 ## Branch checkpoint (`add-google-analytics-site`)
 

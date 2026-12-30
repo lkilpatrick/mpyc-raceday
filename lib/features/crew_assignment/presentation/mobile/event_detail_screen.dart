@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
 import '../../domain/crew_assignment_repository.dart';
 import '../crew_assignment_formatters.dart';
@@ -48,11 +49,22 @@ class _EventDetailScreenState extends ConsumerState<EventDetailScreen> {
                 style: Theme.of(context).textTheme.headlineSmall,
               ),
               const SizedBox(height: 8),
-              Text(
-                '${event.date.month}/${event.date.day}/${event.date.year} • ${event.seriesName}',
-              ),
+              Text([
+                DateFormat.yMMMMEEEEd().format(event.date),
+                event.startTime?.format(context) ?? 'Time not listed',
+              ].join(' · ')),
+              if (event.status == EventStatus.cancelled)
+                Text('Cancelled', style: TextStyle(color: Theme.of(context).colorScheme.error)),
+              if (event.seriesName.isNotEmpty) Text(event.seriesName),
+              if (event.location.isNotEmpty && event.location != 'NA')
+                Text(event.location),
+              if (event.description.isNotEmpty && event.description != 'NA')
+                Text(event.description),
+              if (event.extraInfo.isNotEmpty && event.extraInfo != 'NA')
+                Text(event.extraInfo),
               const SizedBox(height: 12),
-              Text('Crew', style: Theme.of(context).textTheme.titleMedium),
+              if (event.crewSlots.isNotEmpty)
+                Text('Crew', style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 6),
               ...event.crewSlots.map(
                 (slot) => ListTile(

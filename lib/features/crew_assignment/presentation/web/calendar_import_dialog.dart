@@ -68,7 +68,7 @@ class _CalendarImportDialogState extends ConsumerState<CalendarImportDialog> {
     final canAdvance = switch (_step) {
       0 => _rows.isNotEmpty && _parseError == null,
       1 => _mapping['Title'] != null && _mapping['Start Date'] != null,
-      2 => _validRowCount > 0,
+      2 => _validRowCount > 0 && _validationErrors.isEmpty,
       3 => !_importing && _result == null,
       _ => false,
     };
@@ -250,8 +250,10 @@ class _CalendarImportDialogState extends ConsumerState<CalendarImportDialog> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Ready to import $_validRowCount event(s)'
-          '${_skippedRowCount > 0 ? ' ($_skippedRowCount blank/banner row(s) skipped)' : ''}.',
+          _validationErrors.isNotEmpty
+              ? 'Fix the errors below before importing.'
+              : 'Ready to import $_validRowCount event(s)'
+                    '${_skippedRowCount > 0 ? ' ($_skippedRowCount blank/banner row(s) skipped)' : ''}.',
           style: const TextStyle(fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 8),
@@ -283,8 +285,9 @@ class _CalendarImportDialogState extends ConsumerState<CalendarImportDialog> {
     }
     if (_result == null) {
       return Text(
-        'Ready to import $_validRowCount race event(s) and create default '
-        'crew slots for new events (existing events on the same date will be updated).',
+        'Ready to import $_validRowCount event(s). Matching titles and dates '
+        'will be updated. New events get unassigned crew slots unless '
+        'marked “FYI only”.',
       );
     }
     return Column(
@@ -349,23 +352,22 @@ class _CalendarImportDialogState extends ConsumerState<CalendarImportDialog> {
 
   void _validate() {
     final errors = <String>[];
-    final seen = <String>{};
+    final seen = <(String, DateTime)>{};
     var valid = 0;
     var skipped = 0;
 
-    for (final row in _mappedRows()) {
-      switch (CrewCalendarCsv.parseRow(row)) {
+    for (final parsed in CrewCalendarCsv.parseRows(_mappedRows())) {
+      switch (parsed) {
         case CsvSkip():
           skipped++;
         case CsvError(:final message):
           errors.add(message);
         case CsvEvent(:final event):
-          final key =
-              '${event.name}-${event.date.year}-${event.date.month}-${event.date.day}';
-          if (!seen.add(key)) {
+          if (!seen.add((event.name, event.date))) {
             errors.add(
               'Duplicate row: ${event.name} (${CrewCalendarCsv.formatDate(event.date)})',
             );
+            continue;
           }
           valid++;
       }

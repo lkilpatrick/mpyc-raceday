@@ -58,4 +58,6 @@ This is a proposed sequence. Current open items are in [HANDOFF](HANDOFF.md).
 
 - [ ] iOS device signing and TestFlight; Android release signing and Play.
 - [ ] Replace deprecated `FirebaseMessaging.getToken()` (FID migration).
-- [ ] Remove the Demo Race Day event and Role Test grants when testing ends.
+- [x] Load the 2027 MPYC calendar and clear the archived demo races, boats,
+      incidents and maintenance from the live club.
+- [ ] Review the Role Test grants and app-review access with the owner when testing ends.

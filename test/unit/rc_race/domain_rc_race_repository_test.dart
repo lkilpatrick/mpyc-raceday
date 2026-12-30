@@ -4,6 +4,20 @@ import 'package:mpyc_raceday/features/rc_race/data/rc_race_repository_domain.dar
 import 'package:raceday_domain/data.dart' as d;
 
 void main() {
+  test('scheduled 1 pm stays at 1 pm on both Pacific DST changeovers', () {
+    for (final day in [DateTime(2027, 3, 14), DateTime(2027, 11, 7)]) {
+      final event = d.RaceEvent(
+        id: 'event',
+        clubId: 'club',
+        name: 'Series',
+        eventDate: day,
+        startTime: 13 * 60,
+      );
+      final session = DomainRcRaceRepository.sessionFrom(event, {});
+      expect(session.date, DateTime(day.year, day.month, day.day, 13));
+    }
+  });
+
   test('session statuses map both ways', () {
     for (final s in RaceSessionStatus.values) {
       expect(
