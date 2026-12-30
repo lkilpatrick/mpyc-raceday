@@ -1,5 +1,11 @@
 import 'package:meta/meta.dart';
 
+/// A visiting regatta marked “FYI only” belongs on the calendar but
+/// should never replace a club race in today's check-in and timing flows.
+bool isFyiOnly(String title) => _fyiOnly.hasMatch(title);
+
+final _fyiOnly = RegExp(r'\bFYI\s+only\b', caseSensitive: false);
+
 enum EventStatus {
   scheduled,
   active,
@@ -150,6 +156,7 @@ class RaceEvent {
     DateTime? eventDate,
     String? seriesId,
     int? startTime,
+    bool clearStartTime = false,
     EventStatus? status,
     String? description,
     String? location,
@@ -184,7 +191,7 @@ class RaceEvent {
     name: name ?? this.name,
     eventDate: eventDate ?? this.eventDate,
     seriesId: seriesId ?? this.seriesId,
-    startTime: startTime ?? this.startTime,
+    startTime: clearStartTime ? null : startTime ?? this.startTime,
     status: status ?? this.status,
     description: description ?? this.description,
     location: location ?? this.location,

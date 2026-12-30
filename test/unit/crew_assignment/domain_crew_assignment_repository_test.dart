@@ -320,6 +320,65 @@ void main() {
     },
   );
 
+  test(
+    'a revision can explicitly retract a start time without erasing history',
+    () async {
+      final row = {'Title': 'Club race', 'Start Date': '2027-07-18'};
+      Future<void> importTime(String? time) async {
+        await repo.importCalendar([
+          {...row, 'Start Time': ?time},
+        ]);
+      }
+
+      await importTime('2:00 PM');
+      await importTime(null);
+      expect(events.events.values.single.startTime, 14 * 60);
+      await importTime('TBD');
+      expect(events.events.values.single.startTime, isNull);
+      await importTime('12:30 PM');
+      final race = events.events.values.single;
+      events.events[race.id] = race.copyWith(status: d.EventStatus.completed);
+      await importTime('NA');
+      expect(events.events.values.single.startTime, 12 * 60 + 30);
+      expect(events.slots, hasLength(4));
+    },
+  );
+
+  test(
+    'FYI days have no duty slots and reimport preserves race history',
+    () async {
+      final rows = [
+        {
+          'Title': 'Guest weekend (FYI only)',
+          'Start Date': 'Saturday/Sunday, July 17 & 18, 2027',
+        },
+        {'Title': 'Club race', 'Start Date': 'Sunday, July 18, 2027'},
+      ];
+      final first = await repo.importCalendar([...rows, rows.last]);
+      expect((first.created, first.skipped), (3, 1));
+      expect(first.errors.single, contains('Duplicate row'));
+      final race = events.events.values.singleWhere(
+        (e) => e.name == 'Club race',
+      );
+      expect(events.slots, hasLength(4));
+      expect(events.slots.every((s) => s.eventId == race.id), isTrue);
+      events.events[race.id] = race.copyWith(
+        status: d.EventStatus.completed,
+        sessionStatus: d.RaceSessionStatus.finalized,
+        notes: 'Final',
+      );
+      final again = await repo.importCalendar(rows);
+      expect((again.created, again.updated, again.errors.length), (0, 3, 0));
+      expect(events.slots, hasLength(4));
+      expect(events.events[race.id]!.status, d.EventStatus.completed);
+      expect(
+        events.events[race.id]!.sessionStatus,
+        d.RaceSessionStatus.finalized,
+      );
+      expect(events.events[race.id]!.notes, 'Final');
+    },
+  );
+
   test('series colour and weekday round trip', () async {
     await repo.saveSeries(
       SeriesDefinition(

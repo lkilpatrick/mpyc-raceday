@@ -25,7 +25,15 @@
   Kept the standalone Course 29 simulator. Excluded a stale fixture from
   Worker staging. Weather tests and all 46 Worker tests passed, including
   empty, unavailable and published archives.
-- WIP on the Flutter calendar and builds. Flutter pub get passed on 3.38.5.
+- **20:46 PST · Calendar imports.** Removed the old export from Flutter.
+  The preview and import both expand weekend dates. Repeated rows, invalid
+  dates and invalid times block confirmation. An explicit TBD can retract a
+  scheduled time. Preserve status, notes and crew on matching events.
+  FYI-only listings stay out of race-day selection. Construct local starts
+  directly on days when the clocks change.
+  The parser matched all 98 live entries. Passed Flutter pub get on 3.38.5,
+  534 app tests and 32 domain, 5 UI and 11 Supabase package tests.
+- WIP on calendar navigation and final build verification.
   Main needs approval. The Worker changes are on this branch only.
   Keep the existing Razer firebase.json edit and the independent
   `codex/raceday-reliability` branch untouched.

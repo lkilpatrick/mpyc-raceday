@@ -17,8 +17,10 @@ class CsvError extends CsvRow {
 }
 
 class CsvEvent extends CsvRow {
-  const CsvEvent(this.event);
+  const CsvEvent(this.event, {this.clearStartTime = false});
   final RaceEvent event;
+  // An explicit TBD supersedes a scheduled time. A skipped column does not.
+  final bool clearStartTime;
 }
 
 /// Reads and writes the MPYC season calendar CSV format.
@@ -32,9 +34,9 @@ abstract final class CrewCalendarCsv {
     String text,
   ) {
     final clean = text.startsWith('\uFEFF') ? text.substring(1) : text;
-    final rawRows = _splitCsvRecords(clean)
-        .where((r) => r.any((c) => c.trim().isNotEmpty))
-        .toList();
+    final rawRows = _splitCsvRecords(
+      clean,
+    ).where((r) => r.any((c) => c.trim().isNotEmpty)).toList();
     if (rawRows.isEmpty) {
       return (headers: const <String>[], rows: const <Map<String, String>>[]);
     }
@@ -122,7 +124,35 @@ abstract final class CrewCalendarCsv {
     return records;
   }
 
-  /// Parses one mapped row. The event has an empty id and no crew slots.
+  // Some weekend events list two days in a single Start Date cell.
+  static final _pairedDate = RegExp(
+    r'^(?:[a-z]+\s*/\s*[a-z]+,\s*)?([a-z]+)\s+(\d{1,2})\s*&\s*(\d{1,2}),\s*(\d{4})$',
+    caseSensitive: false,
+  );
+
+  /// Expand dates the same way for the preview and the actual import.
+  /// Reject a bad pair as a unit to avoid a partial weekend.
+  static Iterable<CsvRow> parseRows(Iterable<Map<String, String>> rows) sync* {
+    for (final row in rows) {
+      final raw = (row['Start Date'] ?? row['Date'] ?? '').trim();
+      final pair = _pairedDate.firstMatch(raw);
+      if (pair == null) {
+        yield parseRow(row);
+        continue;
+      }
+      final first = parseDate('${pair[1]} ${pair[2]}, ${pair[4]}');
+      final second = parseDate('${pair[1]} ${pair[3]}, ${pair[4]}');
+      if (first == null || second == null || !second.isAfter(first)) {
+        yield CsvError('Invalid dates: $raw');
+        continue;
+      }
+      for (final day in [first, second]) {
+        yield parseRow({...row, 'Start Date': formatDate(day)});
+      }
+    }
+  }
+
+  /// Parses one mapped, single-day row. New events have no id or crew.
   static CsvRow parseRow(Map<String, String> row) {
     final name = (row['Title'] ?? row['Event Name'] ?? '').trim();
     final dateRaw = (row['Start Date'] ?? row['Date'] ?? '').trim();
@@ -133,6 +163,16 @@ abstract final class CrewCalendarCsv {
     if (name.toLowerCase().startsWith('revision')) return const CsvSkip();
     final date = parseDate(dateRaw);
     if (date == null) return CsvError('Invalid date for "$name": $dateRaw');
+    final clearTime = const {
+      'TBD',
+      'NA',
+      'N/A',
+      '?',
+    }.contains(timeRaw.toUpperCase());
+    final start = parseTime(timeRaw);
+    if (timeRaw.isNotEmpty && !clearTime && start == null) {
+      return CsvError('Invalid time for "$name": $timeRaw');
+    }
     final seriesName = deriveSeries(name, description);
     return CsvEvent(
       RaceEvent(
@@ -142,7 +182,7 @@ abstract final class CrewCalendarCsv {
         seriesId: seriesName.toLowerCase().replaceAll(' ', '_'),
         seriesName: seriesName,
         status: EventStatus.scheduled,
-        startTime: parseTime(timeRaw),
+        startTime: start,
         description: description,
         location: (row['Location'] ?? '').trim(),
         contact: (row['Contact'] ?? '').trim(),
@@ -150,6 +190,7 @@ abstract final class CrewCalendarCsv {
         rcFleet: (row['RC Fleet'] ?? '').trim(),
         raceCommittee: (row['Race Committee'] ?? '').trim(),
       ),
+      clearStartTime: clearTime,
     );
   }
 
@@ -171,15 +212,16 @@ abstract final class CrewCalendarCsv {
     final s = raw.trim();
     if (s.isEmpty || s == 'TBD' || s == '?') return null;
 
-    // Try "H:MM AM/PM" format
+    // Accept the club's 12-hour time or a 24-hour time from a CSV export.
     final match = RegExp(
-      r'(\d{1,2}):(\d{2})\s*(AM|PM)',
+      r'^(\d{1,2}):([0-5]\d)\s*(AM|PM)?$',
       caseSensitive: false,
     ).firstMatch(s);
     if (match != null) {
       var hour = int.parse(match.group(1)!);
       final minute = int.parse(match.group(2)!);
-      final amPm = match.group(3)!.toUpperCase();
+      final amPm = match.group(3)?.toUpperCase();
+      if (amPm == null ? hour > 23 : hour < 1 || hour > 12) return null;
       if (amPm == 'PM' && hour != 12) hour += 12;
       if (amPm == 'AM' && hour == 12) hour = 0;
       return TimeOfDay(hour: hour, minute: minute);
@@ -193,14 +235,8 @@ abstract final class CrewCalendarCsv {
     var s = raw.trim();
     if (s.isEmpty) return null;
 
-    // Remove leading day name (e.g. "Sunday, ")
-    final commaIdx = s.indexOf(',');
-    if (commaIdx > 0) {
-      s = s.substring(commaIdx + 1).trim();
-    }
-
-    // Normalize: "June 6,2026" -> "June 6, 2026"
-    s = s.replaceAll(RegExp(r',\s*'), ', ');
+    // Only strip a weekday prefix. "June 5,2027" has no weekday.
+    s = s.replaceFirst(RegExp(r'^[a-zA-Z]+,\s*'), '');
 
     // Try "Month DD, YYYY"
     final months = {
@@ -218,24 +254,33 @@ abstract final class CrewCalendarCsv {
       'december': 12,
     };
 
-    final match = RegExp(r'(\w+)\s+(\d{1,2}),?\s*(\d{4})').firstMatch(s);
+    final match = RegExp(r'^(\w+)\s+(\d{1,2}),?\s*(\d{4})$').firstMatch(s);
     if (match != null) {
       final month = months[match.group(1)!.toLowerCase()];
       final day = int.tryParse(match.group(2)!);
       final year = int.tryParse(match.group(3)!);
       if (month != null && day != null && year != null) {
-        return DateTime(year, month, day);
+        final date = DateTime(year, month, day);
+        return date.month == month && date.day == day ? date : null;
       }
     }
 
-    // Fallback to DateTime.tryParse
-    return DateTime.tryParse(raw);
+    // DateTime.tryParse alone rolls impossible dates into the next month.
+    final iso = RegExp(r'^(\d{4})-?(\d\d)-?(\d\d)$').firstMatch(s);
+    if (iso == null) return null;
+    final date = DateTime.tryParse(s);
+    return date != null &&
+            date.month == int.parse(iso[2]!) &&
+            date.day == int.parse(iso[3]!)
+        ? date
+        : null;
   }
 
   /// Derive a series name from the event title.
   static String deriveSeries(String name, String description) {
     final lower = name.toLowerCase();
     if (lower.contains('sunset series')) return 'Sunset Series';
+    if (lower.contains('chowder')) return 'Chowder Cup';
     if (lower.contains('phrf spring')) return 'PHRF Spring';
     if (lower.contains('phrf fall')) return 'PHRF Fall';
     if (lower.contains('one design spring')) return 'One Design Spring';

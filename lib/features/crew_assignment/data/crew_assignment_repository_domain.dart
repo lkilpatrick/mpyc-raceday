@@ -242,7 +242,11 @@ class DomainCrewAssignmentRepository implements CrewAssignmentRepository {
 
   /// Upserts the event row, keeping race-day session fields. Ids that are
   /// not uuids (imports, generated series dates) create a new row.
-  Future<String> _saveEventRow(RaceEvent event, {String? seriesId}) async {
+  Future<String> _saveEventRow(
+    RaceEvent event, {
+    String? seriesId,
+    bool clearStartTime = false,
+  }) async {
     final existing = isUuid(event.id) ? await events.getEvent(event.id) : null;
     final resolvedSeries = seriesId ?? await _resolveSeries(event);
     final status = switch (event.status) {
@@ -267,6 +271,7 @@ class DomainCrewAssignmentRepository implements CrewAssignmentRepository {
         eventDate: event.date,
         seriesId: resolvedSeries,
         startTime: minutesFromTime(event.startTime),
+        clearStartTime: clearStartTime && status == d.EventStatus.scheduled,
         status: status,
         description: event.description,
         location: event.location,
@@ -461,15 +466,22 @@ class DomainCrewAssignmentRepository implements CrewAssignmentRepository {
     final errors = <String>[];
     final existing = await events.watchEvents(clubId).first;
 
-    for (final row in mappedRows) {
-      final parsed = CrewCalendarCsv.parseRow(row);
+    final seen = <(String, DateTime)>{};
+    for (final parsed in CrewCalendarCsv.parseRows(mappedRows)) {
       switch (parsed) {
         case CsvSkip():
           skipped++;
         case CsvError(:final message):
           errors.add(message);
           skipped++;
-        case CsvEvent(:final event):
+        case CsvEvent(:final event, :final clearStartTime):
+          if (!seen.add((event.name, event.date))) {
+            errors.add(
+              'Duplicate row: ${event.name} (${CrewCalendarCsv.formatDate(event.date)})',
+            );
+            skipped++;
+            continue;
+          }
           final dup = existing
               .where(
                 (e) =>
@@ -478,11 +490,20 @@ class DomainCrewAssignmentRepository implements CrewAssignmentRepository {
               )
               .firstOrNull;
           if (dup != null) {
-            await _saveEventRow(event.copyWith(id: dup.id, notes: dup.notes));
+            await _saveEventRow(
+              event.copyWith(
+                id: dup.id,
+                notes: dup.notes,
+                status: statusFromDomain(dup.status),
+              ),
+              clearStartTime: clearStartTime,
+            );
             updated++;
           } else {
             final id = await _saveEventRow(event);
-            await _saveSlots(id, defaultSlots);
+            if (!d.isFyiOnly(event.name)) {
+              await _saveSlots(id, defaultSlots);
+            }
             created++;
           }
       }

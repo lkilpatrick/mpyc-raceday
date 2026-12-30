@@ -53,7 +53,11 @@ class SupabaseRaceEventRepository extends SupabaseRepo
   @override
   Stream<List<RaceEvent>> watchTodaysEvents(String clubId) {
     final today = _now();
-    return watchEvents(clubId, from: today, to: today);
+    return watchEvents(
+      clubId,
+      from: today,
+      to: today,
+    ).map((events) => events.where((e) => !isFyiOnly(e.name)).toList());
   }
 
   @override

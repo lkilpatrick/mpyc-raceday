@@ -40,7 +40,14 @@ class DomainRcRaceRepository implements RcRaceRepository {
       name: e.name,
       date: start == null
           ? e.eventDate
-          : e.eventDate.add(Duration(minutes: start)),
+          // A club start is a wall-clock time, even on a DST changeover.
+          : DateTime(
+              e.eventDate.year,
+              e.eventDate.month,
+              e.eventDate.day,
+              start ~/ 60,
+              start % 60,
+            ),
       status: statusFrom(e.sessionStatus),
       courseId: e.courseId,
       courseName: course?.name,
