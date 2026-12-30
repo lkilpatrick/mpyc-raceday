@@ -43,7 +43,19 @@
   Android debug builds passed. Verified both builds and Worker staging
   exclude the old CSV and replay fixture and retain the PDFs and horn.
   iOS requires a Mac. Mobile navigation needs a future app release.
-- Main needs approval. The Worker changes are on this branch only.
+- **20:58 PST · Web live.** Both checks passed on draft PR #48 at
+  `0ab60c4`. Deployed that commit from the development branch for the
+  approved MPYC update via [Cloudflare run 52682520955](https://github.com/lkilpatrick/mpyc-raceday/actions/runs/52682520955).
+  Verified production health, calendar code, updated guide and replay
+  module. The old sample URL serves no JSON. Confirmed January 2027 and
+  the Jan 10 2 pm start in the signed-in web calendar in Chrome. Confirmed
+  an empty public replay list with the separate demo link still available.
+  Verified the encrypted archive and source copy and removed temporary
+  plaintext copies on Razer.
+- **Main remains at `14f2873`.** Owner approval is still needed to merge
+  [PR #48](https://github.com/lkilpatrick/mpyc-raceday/pull/48). An unrelated
+  deployment from main before that merge could restore the old web code.
+  The live database will retain the 2027 schedule.
   Keep the existing Razer firebase.json edit and the independent
   `codex/raceday-reliability` branch untouched.
 
